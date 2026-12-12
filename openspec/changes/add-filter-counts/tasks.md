@@ -14,8 +14,8 @@
 
 ## 3. Abschluss
 
-- [ ] 3.1 Gesamtlauf: alle Tests + `ruff check .` + `ruff format --check .` + `pip check`; GUI-Checklist um Filter-Zähler erweitern
-- [ ] 3.2 Doku: todos.md 16 abhaken, KONZEPT.md §9 (Facetten-Zähler, Teststand) aktualisieren
+- [x] 3.1 Gesamtlauf: alle Tests + `ruff check .` + `ruff format --check .` + `pip check`; GUI-Checklist um Filter-Zähler erweitern
+- [x] 3.2 Doku: todos.md 16 abhaken, KONZEPT.md §9 (Facetten-Zähler, Teststand) aktualisieren
 
 ## Workflow follow-up
 

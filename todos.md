@@ -30,7 +30,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 - [x] **13 · „Zuletzt exportiert“-Vermerk** (S) – ✅ 12.12.2026: DB-Spalte `last_exported_at` (idempotente Migration für Alt-DBs), `Repository.mark_exported`, gesetzt bei Einzel- und Massen-Export; Detailansicht zeigt lokale Zeit bzw. „–“, aktualisiert sich nach Einzel-Export. *(orig #10)*
 - [ ] **14 · Import-UI** (M) – Menü-Buttons für Import, Ordnerauswahl, Import aller EPUBs, Duplikatprüfung (SHA-256 im Core vorhanden). Bei sicherer Dublette nur Hinweistext, kein Import. *(orig #18)*
 - [/] **15 · Sprachcodes normalisieren** (S–M) – `de`/`de-DE`/`deu`/`ger` → „Deutsch" gruppieren. Normalisierung beim Import + einmalige Migration; macht den Sprachfilter erst sinnvoll. Offener Datenqualitäts-Punkt aus KONZEPT §9. *(orig #13)*
-- [ ] **16 · Filter mit Anzahl** (S) – z. B. Autor-Name und Anzahl der Einträge anzeigen (Facetten-Zähler aus DB, in KONZEPT schon vorgesehen). *(orig #15)*
+- [x] **16 · Filter mit Anzahl** (S) – ✅ 12.12.2026: `Repository.author_counts`/`language_counts` (Facetten-Scope: Suche + jeweils anderer Filter, `COUNT(DISTINCT id)`) und `count_matching`; Dropdowns zeigen „Wert (n)“/„Alle (n)“, gewählter Wert bleibt bei 0 Treffern. *(orig #15)*
 
 ## Phase D – Reader (größter Brocken, bewusst spät)
 
