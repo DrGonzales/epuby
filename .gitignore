@@ -8,10 +8,11 @@ build/
 dist/
 
 # Persönliche Bibliotheksdaten (liegen laut Konfig in ~/epuby)
-data/
-archive/
-import/*
-!import/.gitkeep
+# Nur im Projektwurzel-Verzeichnis ignorieren – openspec/changes/archive/ bleibt versioniert.
+/data/
+/archive/
+/import/*
+!/import/.gitkeep
 metadata.json
 
 # OS / Editor
