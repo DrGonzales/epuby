@@ -16,9 +16,9 @@
 
 ## 3. Auswahl-Infrastruktur (UI)
 
-- [ ] 3.1 `LibraryView.state`: `select_mode` + `selected: set[int]`; Toolbar-Button „Auswahl“; Auswahl-Leiste (Anzahl, Exportieren, Bearbeiten, Löschen, Alle sichtbaren, Aufheben) statt Filter-Toolbar im Modus
-- [ ] 3.2 Checkboxen: Kachel als Overlay oben rechts (nur im Modus), Zeile als Row [Checkbox, Cover] im `leading`; Kachel-Tap im Modus toggelt statt Detail-Dialog; Auswahl-Prune bei Refresh
-- [ ] 3.3 Headless-Tests (Stub-Page): Modus-Toggle, Auswahl bleibt über Filter/Ansichtswechsel, Aufheben, Prune; Tests + ruff
+- [x] 3.1 `LibraryView.state`: `select_mode` + `selected: set[int]`; Toolbar-Button „Auswahl“; Auswahl-Leiste (Anzahl, Exportieren, Bearbeiten, Löschen, Alle sichtbaren, Aufheben) statt Filter-Toolbar im Modus
+- [x] 3.2 Checkboxen: Kachel als Overlay oben rechts (nur im Modus), Zeile als Row [Checkbox, Cover] im `leading`; Kachel-Tap im Modus toggelt statt Detail-Dialog; Auswahl-Prune bei Refresh
+- [x] 3.3 Headless-Tests (Stub-Page): Modus-Toggle, Auswahl bleibt über Filter/Ansichtswechsel, Aufheben, Prune; Tests + ruff
 
 ## 4. Massen-Export + Export-Vermerk (UI)
 

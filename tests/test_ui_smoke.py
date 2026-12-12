@@ -153,5 +153,100 @@ class SplashTest(unittest.TestCase):
             self.assertTrue((assets / "splash" / f"{season}.png").exists())
 
 
+class SelectionTest(unittest.TestCase):
+    """Auswahl-Modus headless: Toggle, Persistenz über Filter, Prune, Leiste."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+
+        from epuby.core.config import Config
+        from epuby.core.library import Library
+        from epuby.ui.context import AppContext
+        from epuby.ui.views.library import LibraryView
+
+        class StubPage:
+            def __init__(self):
+                self.services = []
+
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.cfg = Config(db_dir=root / "db", archive_dir=root / "arch", export_dir=root / "exp")
+        self.lib = Library(config=self.cfg)
+        for title, lang, author in (
+            ("Alpha", "de", "Müller, Anna"),
+            ("Beta", "en", "Kang, Han"),
+            ("Gamma", "de", "Müller, Anna"),
+        ):
+            self.lib.repo.upsert_book(
+                {
+                    "title": title,
+                    "language": lang,
+                    "authors": [author],
+                    "file_path": f"{title.lower()}.epub",
+                }
+            )
+        self.ctx = AppContext(page=StubPage(), lib=self.lib, cfg=self.cfg)
+        self.view = LibraryView(self.ctx, lambda b: None, lambda b: None)
+        self.view.refresh()
+
+    def tearDown(self):
+        self.lib.close()
+        self.tmp.cleanup()
+
+    def _books(self):
+        return {b.title: b for b in self.lib.books()}
+
+    def test_mode_toggle_and_exit_clears(self):
+        self.view.toggle_select_mode()
+        self.assertTrue(self.view.state["select_mode"])
+        self.assertTrue(self.view.selection_bar.visible)
+        self.assertFalse(self.view.toolbar.visible)
+        self.view._toggle_selection(self._books()["Alpha"])
+        self.assertEqual(len(self.view.state["selected"]), 1)
+        self.view.toggle_select_mode()  # Modus verlassen hebt Auswahl auf (Spec)
+        self.assertFalse(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], set())
+        self.assertFalse(self.view.selection_bar.visible)
+
+    def test_selection_survives_filter_and_view_change(self):
+        books = self._books()
+        self.view.toggle_select_mode()
+        self.view._toggle_selection(books["Alpha"])
+        self.view._set_filter("language", "en")  # Alpha (de) wird ausgeblendet
+        self.assertIn(books["Alpha"].id, self.view.state["selected"])
+        self.view.toggle_view()  # Raster -> Liste
+        self.assertIn(books["Alpha"].id, self.view.state["selected"])
+
+    def test_select_all_visible_and_clear(self):
+        self.view.toggle_select_mode()
+        self.view._set_filter("language", "en")
+        self.view.select_all_visible()
+        self.assertEqual(self.view.state["selected"], {self._books()["Beta"].id})
+        self.view.clear_selection()
+        self.assertEqual(self.view.state["selected"], set())
+
+    def test_prune_removes_deleted_ids(self):
+        books = self._books()
+        self.view.toggle_select_mode()
+        self.view._toggle_selection(books["Alpha"])
+        self.lib.repo.delete_book(books["Alpha"].id)
+        self.view.refresh()
+        self.assertNotIn(books["Alpha"].id, self.view.state["selected"])
+
+    def test_selection_bar_count_and_buttons(self):
+        books = self._books()
+        self.view.toggle_select_mode()
+        self.assertTrue(self.view.export_sel_btn.disabled)
+        self.view._toggle_selection(books["Alpha"])
+        self.view._toggle_selection(books["Beta"])
+        self.assertEqual(self.view.selection_count.value, "2 ausgewählt")
+        self.assertFalse(self.view.export_sel_btn.disabled)
+        self.assertFalse(self.view.edit_sel_btn.disabled)
+        self.assertFalse(self.view.delete_sel_btn.disabled)
+        self.view.clear_selection()
+        self.assertTrue(self.view.delete_sel_btn.disabled)
+
+
 if __name__ == "__main__":
     unittest.main()

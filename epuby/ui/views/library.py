@@ -1,4 +1,8 @@
-"""Bibliotheks-Ansicht: Toolbar (Suche/Filter/Sortierung), Cover-Raster, Liste, Statuszeile."""
+"""Bibliotheks-Ansicht: Toolbar (Suche/Filter/Sortierung), Cover-Raster, Liste, Statuszeile.
+
+Auswahl-Modus (Todo 10): Checkboxen an Kacheln/Zeilen, Auswahl-Leiste mit
+Massen-Aktionen; Auswahl als ID-Menge bleibt über Filter/Ansichtswechsel erhalten.
+"""
 
 from __future__ import annotations
 
@@ -12,8 +16,14 @@ from epuby.ui.components.books import book_card, book_row
 from epuby.ui.context import AppContext
 
 
+def _update(control: ft.Control) -> None:
+    """Update nur, wenn der Control am Page-Baum hängt (headless-tolerant)."""
+    if control.parent is not None:
+        control.update()
+
+
 class LibraryView:
-    """Raster-/Listenansicht der Sammlung mit Suche und Filtern."""
+    """Raster-/Listenansicht der Sammlung mit Suche, Filtern und Auswahl."""
 
     def __init__(
         self,
@@ -32,6 +42,8 @@ class LibraryView:
             "sort": "title",
             "grid": True,
             "seq": 0,
+            "select_mode": False,
+            "selected": set(),
         }
         self.total_covers = self.lib.repo.covers_count()
         self._build()
@@ -65,10 +77,54 @@ class LibraryView:
         self.view_btn = ft.IconButton(
             ft.Icons.VIEW_LIST, tooltip="Listenansicht", on_click=lambda e: self.toggle_view()
         )
+        self.select_btn = ft.IconButton(
+            ft.Icons.CHECKLIST,
+            tooltip="Auswahl-Modus",
+            on_click=lambda e: self.toggle_select_mode(),
+        )
         self.toolbar = ft.Container(
             padding=ft.Padding(left=20, right=20, top=16, bottom=6),
             content=ft.Row([self.search, self.author_dd, self.lang_dd, self.sort_dd], spacing=10),
         )
+
+        # Auswahl-Leiste (ersetzt die Filter-Toolbar im Auswahl-Modus)
+        self.selection_count = ft.Text("0 ausgewählt", size=13, weight=ft.FontWeight.W_600)
+        self.export_sel_btn = ft.FilledTonalButton(
+            "Exportieren …",
+            icon=ft.Icons.DOWNLOAD,
+            disabled=True,
+            on_click=self._export_selected,
+        )
+        self.edit_sel_btn = ft.OutlinedButton(
+            "Bearbeiten", icon=ft.Icons.EDIT, disabled=True, on_click=self._edit_selected
+        )
+        self.delete_sel_btn = ft.TextButton(
+            "Löschen",
+            icon=ft.Icons.DELETE_OUTLINE,
+            disabled=True,
+            style=ft.ButtonStyle(color=ft.Colors.ERROR),
+            on_click=self._delete_selected,
+        )
+        self.selection_bar = ft.Container(
+            visible=False,
+            padding=ft.Padding(left=20, right=20, top=16, bottom=6),
+            content=ft.Row(
+                [
+                    self.selection_count,
+                    ft.Container(width=8),
+                    self.export_sel_btn,
+                    self.edit_sel_btn,
+                    self.delete_sel_btn,
+                    ft.Container(expand=True),
+                    ft.TextButton("Alle sichtbaren", on_click=lambda e: self.select_all_visible()),
+                    ft.TextButton("Aufheben", on_click=lambda e: self.clear_selection()),
+                ],
+                spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+        )
+        self.toolbar_area = ft.Column([self.toolbar, self.selection_bar], spacing=0)
+
         self.grid = ft.GridView(
             expand=True,
             max_extent=230,
@@ -126,7 +182,63 @@ class LibraryView:
         self.state["grid"] = not self.state["grid"]
         self.view_btn.icon = ft.Icons.VIEW_LIST if self.state["grid"] else ft.Icons.GRID_VIEW
         self.view_btn.tooltip = "Listenansicht" if self.state["grid"] else "Rasteransicht"
+        _update(self.view_btn)
         self.refresh()
+
+    # ---------------------------------------------------------- Auswahl
+
+    def toggle_select_mode(self) -> None:
+        mode = not self.state["select_mode"]
+        self.state["select_mode"] = mode
+        if not mode:
+            self.state["selected"].clear()  # Modus verlassen = Auswahl aufheben (Spec)
+        self.toolbar.visible = not mode
+        self.selection_bar.visible = mode
+        self.select_btn.icon = ft.Icons.CLOSE if mode else ft.Icons.CHECKLIST
+        self.select_btn.tooltip = "Auswahl-Modus beenden" if mode else "Auswahl-Modus"
+        _update(self.select_btn)
+        self.refresh()
+
+    def _toggle_selection(self, b: Book) -> None:
+        selected = self.state["selected"]
+        if b.id in selected:
+            selected.discard(b.id)
+        else:
+            selected.add(b.id)
+        self.refresh()
+
+    def select_all_visible(self) -> None:
+        self.state["selected"].update(b.id for b in self._shown_books())
+        self.refresh()
+
+    def clear_selection(self) -> None:
+        self.state["selected"].clear()
+        self.refresh()
+
+    def _selected_books(self) -> list[Book]:
+        """Frische Book-Objekte der Auswahl (DB ist Quelle der Wahrheit)."""
+        ids = self.state["selected"]
+        return [b for b in self.lib.books() if b.id in ids]
+
+    def _refresh_selection_bar(self) -> None:
+        n = len(self.state["selected"])
+        self.selection_count.value = f"{n} ausgewählt"
+        for btn in (self.export_sel_btn, self.edit_sel_btn, self.delete_sel_btn):
+            btn.disabled = n == 0
+            _update(btn)
+        _update(self.selection_count)
+
+    # Platzhalter – Verdrahtung folgt in Task 4.2 (Export) bzw. 5.1/5.2 (Edit/Löschen)
+    async def _export_selected(self, e) -> None:
+        pass
+
+    def _edit_selected(self, e) -> None:
+        pass
+
+    def _delete_selected(self, e) -> None:
+        pass
+
+    # ---------------------------------------------------------- Refresh
 
     def refresh_filters(self) -> None:
         self.author_dd.options = [ft.dropdown.Option("", "Alle")] + [
@@ -135,27 +247,52 @@ class LibraryView:
         self.lang_dd.options = [ft.dropdown.Option("", "Alle")] + [
             ft.dropdown.Option(v, v) for v in self.lib.repo.languages()
         ]
-        self.author_dd.update()
-        self.lang_dd.update()
+        _update(self.author_dd)
+        _update(self.lang_dd)
 
-    def refresh(self) -> None:
-        shown = self.lib.books(
+    def _shown_books(self) -> list[Book]:
+        return self.lib.books(
             self.state["query"], self.state["author"], self.state["language"], self.state["sort"]
         )
+
+    def refresh(self) -> None:
+        shown = self._shown_books()
+        # Auswahl prunen: entfernte Bücher fliegen aus der ID-Menge
+        self.state["selected"] &= {b.id for b in self.lib.books()}
+        mode = self.state["select_mode"]
+        selected = self.state["selected"]
         self.grid.visible = self.state["grid"]
         self.list_view.visible = not self.state["grid"]
         # Nur die aktive Ansicht neu bauen; gezielte Updates statt page.update()
         if self.state["grid"]:
-            self.grid.controls = [book_card(b, self.on_open_detail) for b in shown]
-        else:
-            self.list_view.controls = [
-                book_row(b, self.on_open_detail, self.on_open_reader, self.ctx.export_book)
+            self.grid.controls = [
+                book_card(
+                    b,
+                    self.on_open_detail,
+                    on_toggle=self._toggle_selection,
+                    select_mode=mode,
+                    selected=b.id in selected,
+                )
                 for b in shown
             ]
-        self.grid.update()
-        self.list_view.update()
+        else:
+            self.list_view.controls = [
+                book_row(
+                    b,
+                    self.on_open_detail,
+                    self.on_open_reader,
+                    self.ctx.export_book,
+                    on_toggle=self._toggle_selection,
+                    select_mode=mode,
+                    selected=b.id in selected,
+                )
+                for b in shown
+            ]
+        _update(self.grid)
+        _update(self.list_view)
+        self._refresh_selection_bar()
         self.status.value = (
             f"{len(shown)} von {self.lib.repo.count()} Büchern · "
             f"{self.total_covers} Cover · FTS5-Suche aktiv"
         )
-        self.status.update()
+        _update(self.status)

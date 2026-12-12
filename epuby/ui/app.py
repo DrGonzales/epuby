@@ -74,11 +74,11 @@ def main(page: ft.Page) -> None:
             ],
             spacing=10,
         ),
-        actions=[view.view_btn, theme_btn, ft.Container(width=8)],
+        actions=[view.select_btn, view.view_btn, theme_btn, ft.Container(width=8)],
         bgcolor=ft.Colors.with_opacity(0.04, ft.Colors.ON_SURFACE),
     )
 
-    page.add(view.toolbar, view.content, view.footer)
+    page.add(view.toolbar_area, view.content, view.footer)
     view.refresh()
 
     if migration["db_moved"] or migration["epubs_moved"]:

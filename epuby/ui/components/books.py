@@ -32,18 +32,41 @@ def cover_widget(b: Book, height: float | None = None) -> ft.Control:
     )
 
 
-def book_card(b: Book, on_open: Callable[[Book], None]) -> ft.Control:
+def book_card(
+    b: Book,
+    on_open: Callable[[Book], None],
+    on_toggle: Callable[[Book], None] | None = None,
+    select_mode: bool = False,
+    selected: bool = False,
+) -> ft.Control:
     # Cover expand=True + fester Textblock: Text läuft nie über die Kachelränder,
     # auch wenn die Spalten schmaler werden (Todo 6/7).
     # STRETCH: Cover füllt die Kachelbreite, Bild sitzt zentriert (nicht linksbündig).
+    cover: ft.Control = cover_widget(b)
+    if select_mode:
+        # Checkbox als Overlay oben rechts; Tap auf die Kachel toggelt ebenfalls
+        cover = ft.Stack(
+            [
+                cover_widget(b),
+                ft.Container(
+                    top=8,
+                    right=8,
+                    content=ft.Checkbox(
+                        value=selected,
+                        on_change=lambda e: on_toggle(b) if on_toggle else None,
+                    ),
+                ),
+            ],
+            expand=True,
+        )
     return ft.GestureDetector(
-        on_tap=lambda e: on_open(b),
+        on_tap=lambda e: on_toggle(b) if select_mode and on_toggle else on_open(b),
         content=ft.Card(
             elevation=2,
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             content=ft.Column(
                 [
-                    cover_widget(b),
+                    cover,
                     ft.Container(
                         padding=14,
                         content=ft.Column(
@@ -99,8 +122,11 @@ def book_row(
     on_open: Callable[[Book], None],
     on_read: Callable[[Book], None],
     on_export: Callable[[Book], None],
+    on_toggle: Callable[[Book], None] | None = None,
+    select_mode: bool = False,
+    selected: bool = False,
 ) -> ft.Control:
-    leading = (
+    cover = (
         ft.Image(
             src=b.cover_src,
             width=56,
@@ -112,6 +138,19 @@ def book_row(
         if b.has_cover
         else ft.Icon(ft.Icons.BOOK, size=44)
     )
+    leading: ft.Control = cover
+    if select_mode:
+        leading = ft.Row(
+            [
+                ft.Checkbox(
+                    value=selected,
+                    on_change=lambda e: on_toggle(b) if on_toggle else None,
+                ),
+                cover,
+            ],
+            spacing=8,
+            tight=True,
+        )
     return ft.ListTile(
         leading=leading,
         content_padding=ft.Padding.symmetric(horizontal=12, vertical=6),
@@ -128,5 +167,5 @@ def book_row(
             spacing=4,
             tight=True,
         ),
-        on_click=lambda e: on_open(b),
+        on_click=lambda e: on_toggle(b) if select_mode and on_toggle else on_open(b),
     )
