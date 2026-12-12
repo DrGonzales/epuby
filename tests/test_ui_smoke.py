@@ -378,6 +378,54 @@ class ExportUiTest(UiLibraryBase):
         self.assertRegex(text, r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}")
 
 
+class FilterCountsUiTest(UiLibraryBase):
+    """Facetten-Zähler in den Autor-/Sprachfiltern (Todo 16)."""
+
+    def _labels(self, dropdown) -> dict[str, str]:
+        return {o.key: o.text for o in dropdown.options}
+
+    def test_initial_options_show_counts(self):
+        authors = self._labels(self.view.author_dd)
+        self.assertEqual(authors[""], "Alle (3)")
+        self.assertEqual(authors["Autor, Test"], "Autor, Test (3)")
+        langs = self._labels(self.view.lang_dd)
+        self.assertEqual(langs[""], "Alle (3)")
+        self.assertEqual(langs["de"], "de (3)")
+
+    def test_counts_respect_other_filter(self):
+        b = self.lib.books()[1]
+        self.lib.repo.update_book(b.id, authors=["Kang, Han"], language="en")
+        self.view.state["language"] = "en"
+        self.view.refresh_filters()
+        authors = self._labels(self.view.author_dd)
+        self.assertEqual(authors["Kang, Han"], "Kang, Han (1)")
+        self.assertEqual(authors[""], "Alle (1)")
+        self.assertNotIn("Autor, Test", authors)
+
+        self.view.state["author"] = "Autor, Test"
+        self.view.state["language"] = ""
+        self.view.refresh_filters()
+        langs = self._labels(self.view.lang_dd)
+        self.assertEqual(langs["de"], "de (2)")
+        self.assertEqual(langs[""], "Alle (2)")
+        self.assertNotIn("en", langs)
+
+    def test_counts_follow_search_query(self):
+        self.view.state["query"] = "seefahrt"
+        self.view.refresh_filters()
+        self.assertEqual(self._labels(self.view.author_dd)[""], "Alle (1)")
+        self.assertEqual(self._labels(self.view.lang_dd)[""], "Alle (1)")
+
+    def test_selected_value_stays_at_zero(self):
+        self.view.author_dd.value = "Niemand"
+        self.view.state["author"] = "Niemand"
+        self.view.refresh_filters()
+        authors = self._labels(self.view.author_dd)
+        self.assertEqual(authors["Niemand"], "Niemand (0)")
+        self.assertEqual(self.view.author_dd.value, "Niemand")
+        self.assertEqual(self.view._shown_books(), [])
+
+
 def _children(control):
     """Direkte Kind-Controls (content, title, controls, actions)."""
     import flet as ft

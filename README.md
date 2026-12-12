@@ -9,7 +9,9 @@ keine Cloud.
 - **Bibliothek:** Scannt den Archiv-Ordner, liest Metadaten und Cover aus jedem EPUB
   und hält alles in einer SQLite-Datenbank (`library.db`) mit Cover-Cache.
 - **Suchen & Filtern:** Volltextsuche über Titel, Autor, Verlag, Beschreibung, Tags
-  (FTS5, Präfix-Suche); Filter nach Autor und Sprache; Sortierung nach Titel, Autor, Jahr.
+  (FTS5, Präfix-Suche); Autor- und Sprachfilter mit Trefferzahlen („Wert (n)“,
+  berücksichtigen Suche und den jeweils anderen Filter); Sortierung nach Titel,
+  Autor, Jahr.
 - **Ansichten:** Cover-Raster und Listenansicht, Light/Dark-Toggle.
 - **Mehrfachauswahl:** Auswahl-Modus mit Checkboxen an Kacheln/Zeilen und
   Auswahl-Leiste (Exportieren, Bearbeiten, Löschen); die Auswahl bleibt bei
@@ -132,6 +134,9 @@ einmal mit `epuby` prüfen:
    `~/epuby/archive/.trash/`; „Abbrechen“ lässt alles unverändert.
 6. **Detailansicht:** „Zuletzt exportiert“ zeigt Datum/Uhrzeit bzw. „–“;
    Einzel-Export aktualisiert den Wert sofort.
+7. **Filter-Zähler:** Autor-/Sprach-Dropdown zeigen „Wert (n)“, „Alle (n)“ die
+   Gesamtzahl; Suche oder der jeweils andere Filter verändert die Zahlen; ein
+   gewählter Wert bleibt bei 0 Treffern als „Wert (0)“ ausgewählt.
 
 ### Entwicklungs-Workflow (OpenSpec)
 

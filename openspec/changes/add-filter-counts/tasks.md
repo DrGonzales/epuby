@@ -8,9 +8,9 @@
 
 ## 2. UI-Anbindung
 
-- [ ] 2.1 `LibraryView.refresh_filters()` auf Zähler umstellen: Labels „Wert (n)“ und „Alle (n)“, gewählten Wert bei 0 Treffern als `Wert (0)` ergänzen und ausgewählt lassen; Filterverhalten unverändert
-- [ ] 2.2 Headless-Tests: Options-Labels mit Anzahl, „Alle“-Summe, gewählter Wert bei 0 Treffern, Aktualisierung nach Edit/Import; danach ruff + Testlauf
-- [ ] 2.3 README (Filter-Feature, manueller Prüfpunkt) und KONZEPT-Hinweis zu Facetten ergänzen und gegen die Implementierung prüfen
+- [x] 2.1 `LibraryView.refresh_filters()` auf Zähler umstellen: Labels „Wert (n)“ und „Alle (n)“, gewählten Wert bei 0 Treffern als `Wert (0)` ergänzen und ausgewählt lassen; Filterverhalten unverändert
+- [x] 2.2 Headless-Tests: Options-Labels mit Anzahl, „Alle“-Summe, gewählter Wert bei 0 Treffern, Aktualisierung nach Edit/Import; danach ruff + Testlauf
+- [x] 2.3 README (Filter-Feature, manueller Prüfpunkt) und KONZEPT-Hinweis zu Facetten ergänzen und gegen die Implementierung prüfen
 
 ## 3. Abschluss
 

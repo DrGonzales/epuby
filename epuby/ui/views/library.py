@@ -64,8 +64,19 @@ class LibraryView:
             border=ft.OutlineInputBorder(border_radius=12),
             on_change=self._on_search,
         )
-        self.author_dd = self._dropdown("Autor", self.lib.repo.authors(), "author")
-        self.lang_dd = self._dropdown("Sprache", self.lib.repo.languages(), "language", width=140)
+        self.author_dd = self._dropdown(
+            "Autor",
+            self.lib.repo.author_counts(),
+            "author",
+            total=self.lib.repo.count_matching(),
+        )
+        self.lang_dd = self._dropdown(
+            "Sprache",
+            self.lib.repo.language_counts(),
+            "language",
+            width=150,
+            total=self.lib.repo.count_matching(),
+        )
         self.sort_dd = ft.Dropdown(
             label="Sortierung",
             width=170,
@@ -157,16 +168,34 @@ class LibraryView:
             ),
         )
 
-    def _dropdown(self, label: str, values: list[str], key: str, width: int = 190) -> ft.Dropdown:
+    def _dropdown(
+        self,
+        label: str,
+        counts: list[tuple[str, int]],
+        key: str,
+        width: int = 190,
+        total: int = 0,
+    ) -> ft.Dropdown:
         return ft.Dropdown(
             label=label,
             width=width,
             dense=True,
             border=ft.OutlineInputBorder(border_radius=12),
             value="",
-            options=[ft.dropdown.Option("", "Alle")] + [ft.dropdown.Option(v, v) for v in values],
+            options=self._options(counts, "", total),
             on_select=lambda e: self._set_filter(key, e.control.value),
         )
+
+    @staticmethod
+    def _options(
+        counts: list[tuple[str, int]], selected: str, total: int
+    ) -> list[ft.dropdown.Option]:
+        """Optionen „Wert (n)“ / „Alle (n)“; gewählter Wert bleibt bei 0 Treffern."""
+        options = [ft.dropdown.Option("", f"Alle ({total})")]
+        options += [ft.dropdown.Option(value, f"{value} ({n})") for value, n in counts]
+        if selected and selected not in {value for value, _ in counts}:
+            options.append(ft.dropdown.Option(selected, f"{selected} (0)"))
+        return options
 
     # ---------------------------------------------------------- Aktionen
 
@@ -177,10 +206,12 @@ class LibraryView:
         self.state["query"] = e.control.value
         await asyncio.sleep(0.25)
         if seq == self.state["seq"]:
+            self.refresh_filters()
             self.refresh()
 
     def _set_filter(self, key: str, value: str) -> None:
         self.state[key] = value
+        self.refresh_filters()
         self.refresh()
 
     def toggle_view(self) -> None:
@@ -399,12 +430,17 @@ class LibraryView:
     # ---------------------------------------------------------- Refresh
 
     def refresh_filters(self) -> None:
-        self.author_dd.options = [ft.dropdown.Option("", "Alle")] + [
-            ft.dropdown.Option(v, v) for v in self.lib.repo.authors()
-        ]
-        self.lang_dd.options = [ft.dropdown.Option("", "Alle")] + [
-            ft.dropdown.Option(v, v) for v in self.lib.repo.languages()
-        ]
+        query = self.state["query"]
+        self.author_dd.options = self._options(
+            self.lib.repo.author_counts(query, self.state["language"]),
+            self.state["author"],
+            self.lib.repo.count_matching(query, "", self.state["language"]),
+        )
+        self.lang_dd.options = self._options(
+            self.lib.repo.language_counts(query, self.state["author"]),
+            self.state["language"],
+            self.lib.repo.count_matching(query, self.state["author"], ""),
+        )
         _update(self.author_dd)
         _update(self.lang_dd)
 
