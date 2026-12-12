@@ -136,6 +136,67 @@ class RepositoryTest(unittest.TestCase):
         self.assertEqual(self.repo.get_setting("archive_dir"), "/neu")
         self.assertEqual(self.repo.get_setting("fehlt", "std"), "std")
 
+    def test_author_counts_scope(self):
+        self.repo.upsert_book(
+            {
+                "title": "Nocturnes",
+                "authors": ["Ishiguro, Kazuo"],
+                "language": "en",
+                "file_path": "nocturnes.epub",
+            }
+        )
+        self.assertEqual(
+            self.repo.author_counts(),
+            [("Ishiguro, Kazuo", 1), ("Kang, Han", 1), ("Müller, Anna", 1)],
+        )
+        self.assertEqual(
+            self.repo.author_counts(language="de"),
+            [("Kang, Han", 1), ("Müller, Anna", 1)],
+        )
+        self.assertEqual(self.repo.author_counts(query="drachen"), [("Müller, Anna", 1)])
+
+    def test_language_counts_scope(self):
+        self.repo.upsert_book(
+            {
+                "title": "Nocturnes",
+                "authors": ["Ishiguro, Kazuo"],
+                "language": "en",
+                "file_path": "nocturnes.epub",
+            }
+        )
+        self.assertEqual(self.repo.language_counts(), [("de", 2), ("en", 1)])
+        self.assertEqual(self.repo.language_counts(author="Kang, Han"), [("de", 1)])
+        self.assertEqual(self.repo.language_counts(query="vegetarierin"), [("de", 1)])
+
+    def test_count_matching_combines_query_and_filters(self):
+        self.repo.upsert_book(
+            {
+                "title": "Nocturnes",
+                "authors": ["Ishiguro, Kazuo"],
+                "language": "en",
+                "file_path": "nocturnes.epub",
+            }
+        )
+        self.assertEqual(self.repo.count_matching(), 3)
+        self.assertEqual(self.repo.count_matching(query="drachen"), 1)
+        self.assertEqual(self.repo.count_matching(language="en"), 1)
+        self.assertEqual(self.repo.count_matching(query="drachen", language="en"), 0)
+
+    def test_counts_handle_multiple_authors_and_empty_language(self):
+        self.repo.upsert_book(
+            {
+                "title": "Gemeinschaftswerk",
+                "authors": ["Müller, Anna", "Kang, Han"],
+                "language": "",
+                "file_path": "gemeinsam.epub",
+            }
+        )
+        # Ein Buch mit mehreren Autoren zählt je Autor genau einmal.
+        self.assertEqual(self.repo.author_counts()[0], ("Kang, Han", 2))
+        # Leere Sprache wird nicht als Option geführt, zählt aber zu „Alle".
+        self.assertEqual(self.repo.language_counts(), [("de", 2)])
+        self.assertEqual(self.repo.count_matching(), 3)
+
 
 class LibraryTest(unittest.TestCase):
     def setUp(self):

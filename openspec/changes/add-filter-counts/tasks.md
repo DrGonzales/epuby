@@ -2,9 +2,9 @@
 
 ## 1. Repository-Facetten
 
-- [ ] 1.1 WHERE-Aufbau aus `list_books()` in einen gemeinsamen Helfer ziehen (FTS inkl. LIKE-Fallback) und sicherstellen, dass die bestehenden Such-/Filter-Tests unverändert grün sind
-- [ ] 1.2 `author_counts(query, language)` und `language_counts(query, author)` ergänzen (Anzahl je Wert, Scope ohne eigenen Filter, `COUNT(DISTINCT id)`) sowie eine Gesamtzahl-Abfrage für „Alle“; Tests für Kombinationen, Mehrfachautoren und leere Sprache
-- [ ] 1.3 Tests + `ruff check .` + `ruff format --check .` + kompletter Testlauf
+- [x] 1.1 WHERE-Aufbau aus `list_books()` in einen gemeinsamen Helfer ziehen (FTS inkl. LIKE-Fallback) und sicherstellen, dass die bestehenden Such-/Filter-Tests unverändert grün sind
+- [x] 1.2 `author_counts(query, language)` und `language_counts(query, author)` ergänzen (Anzahl je Wert, Scope ohne eigenen Filter, `COUNT(DISTINCT id)`) sowie eine Gesamtzahl-Abfrage für „Alle“; Tests für Kombinationen, Mehrfachautoren und leere Sprache
+- [x] 1.3 Tests + `ruff check .` + `ruff format --check .` + kompletter Testlauf
 
 ## 2. UI-Anbindung
 

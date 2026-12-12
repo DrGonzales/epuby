@@ -118,41 +118,107 @@ class Repository:
         self.conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
         self.conn.commit()
 
-    def list_books(
-        self, query: str = "", author: str = "", language: str = "", sort: str = "title"
-    ) -> list[dict]:
+    def _where(
+        self, query: str, author: str = "", language: str = "", use_fts: bool = True
+    ) -> tuple[list[str], list]:
+        """Gemeinsamer WHERE-Aufbau für Liste und Filter-Zähler.
+
+        ``use_fts=False`` nutzt die LIKE-Ersatzsuche für exotische FTS-Eingaben.
+        """
         where, params = [], []
         if query.strip():
-            tokens = re.findall(r"\w+", query, re.UNICODE)
-            if tokens:
-                match = " ".join(f'"{t}"*' for t in tokens)
-                where.append("b.id IN (SELECT rowid FROM books_fts WHERE books_fts MATCH ?)")
-                params.append(match)
+            if use_fts:
+                tokens = re.findall(r"\w+", query, re.UNICODE)
+                if tokens:
+                    match = " ".join(f'"{t}"*' for t in tokens)
+                    where.append("b.id IN (SELECT rowid FROM books_fts WHERE books_fts MATCH ?)")
+                    params.append(match)
+            else:
+                like = f"%{query}%"
+                where.append(
+                    "(b.title LIKE ? OR b.authors LIKE ? OR b.publisher LIKE ? OR b.series LIKE ?)"
+                )
+                params.extend([like] * 4)
         if author:
             where.append("EXISTS (SELECT 1 FROM json_each(b.authors) WHERE value = ?)")
             params.append(author)
         if language:
             where.append("b.language = ?")
             params.append(language)
+        return where, params
+
+    def _query_filtered(
+        self,
+        select: str,
+        from_clause: str,
+        extra_where: list[str],
+        tail: str,
+        query: str,
+        author: str,
+        language: str,
+    ) -> list[sqlite3.Row]:
+        """Führt eine gefilterte Abfrage aus (FTS, mit LIKE-Fallback)."""
+
+        def build(use_fts: bool) -> tuple[str, list]:
+            where, params = self._where(query, author, language, use_fts=use_fts)
+            where += extra_where
+            sql = f"{select} FROM {from_clause}"
+            if where:
+                sql += " WHERE " + " AND ".join(where)
+            return sql + tail, params
+
+        sql, params = build(True)
+        try:
+            return self.conn.execute(sql, params).fetchall()
+        except sqlite3.OperationalError:
+            # Fallback bei exotischer FTS-Eingabe: einfache LIKE-Suche
+            sql, params = build(False)
+            return self.conn.execute(sql, params).fetchall()
+
+    def list_books(
+        self, query: str = "", author: str = "", language: str = "", sort: str = "title"
+    ) -> list[dict]:
         order = {
             "author": "lower(COALESCE(NULLIF(b.author_sort, ''), b.authors))",
             "year": "b.pubdate DESC",
         }.get(sort, "lower(b.title)")
-        sql = "SELECT b.* FROM books b"
-        if where:
-            sql += " WHERE " + " AND ".join(where)
-        sql += f" ORDER BY {order}"
-        try:
-            rows = self.conn.execute(sql, params).fetchall()
-        except sqlite3.OperationalError:
-            # Fallback bei exotischer FTS-Eingabe: einfache LIKE-Suche
-            like = f"%{query}%"
-            sql = (
-                "SELECT b.* FROM books b WHERE (b.title LIKE ? OR b.authors LIKE ? "
-                "OR b.publisher LIKE ? OR b.series LIKE ?) ORDER BY " + order
-            )
-            rows = self.conn.execute(sql, [like] * 4).fetchall()
+        rows = self._query_filtered(
+            "SELECT b.*", "books b", [], f" ORDER BY {order}", query, author, language
+        )
         return [_decode(r) for r in rows]
+
+    def author_counts(self, query: str = "", language: str = "") -> list[tuple[str, int]]:
+        """Autoren mit Anzahl im Scope aus Suche + Sprachfilter (ohne Autorfilter)."""
+        rows = self._query_filtered(
+            "SELECT j.value AS name, COUNT(DISTINCT b.id) AS n",
+            "books b, json_each(b.authors) AS j",
+            ["j.value != ''"],
+            " GROUP BY j.value ORDER BY n DESC, j.value COLLATE NOCASE",
+            query,
+            "",
+            language,
+        )
+        return [(r["name"], r["n"]) for r in rows]
+
+    def language_counts(self, query: str = "", author: str = "") -> list[tuple[str, int]]:
+        """Sprachen mit Anzahl im Scope aus Suche + Autorfilter (ohne Sprachfilter)."""
+        rows = self._query_filtered(
+            "SELECT b.language AS name, COUNT(*) AS n",
+            "books b",
+            ["b.language != ''"],
+            " GROUP BY b.language ORDER BY n DESC, b.language",
+            query,
+            author,
+            "",
+        )
+        return [(r["name"], r["n"]) for r in rows]
+
+    def count_matching(self, query: str = "", author: str = "", language: str = "") -> int:
+        """Anzahl der Bücher, die Suche und beide Filter treffen."""
+        rows = self._query_filtered(
+            "SELECT COUNT(*) AS n", "books b", [], "", query, author, language
+        )
+        return rows[0]["n"]
 
     def all_books(self) -> list[dict]:
         return [_decode(r) for r in self.conn.execute("SELECT * FROM books ORDER BY id").fetchall()]
