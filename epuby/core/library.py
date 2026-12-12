@@ -95,6 +95,7 @@ class Library:
             archive_dir = archive_dir if archive_dir is not None else cfg.archive_dir
             data_dir = data_dir if data_dir is not None else cfg.db_dir
         self.archive_dir = Path(archive_dir)
+        self.archive_dir.mkdir(parents=True, exist_ok=True)
         self.data_dir = Path(data_dir)
         self.covers_dir = self.data_dir / "covers"
         self.covers_dir.mkdir(parents=True, exist_ok=True)

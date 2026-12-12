@@ -161,6 +161,19 @@ class LibraryConfigTest(unittest.TestCase):
             finally:
                 lib.close()
 
+    def test_library_creates_missing_archive_dir(self):
+        """Frische Installation: Archiv-Ordner existiert noch nicht (kein Crash)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = Config(db_dir=root / "db", archive_dir=root / "arch", export_dir=root / "exp")
+            lib = Library(config=cfg)
+            try:
+                self.assertTrue(cfg.archive_dir.is_dir())
+                stats = lib.sync()
+                self.assertEqual(stats["added"], 0)
+            finally:
+                lib.close()
+
 
 if __name__ == "__main__":
     unittest.main()
