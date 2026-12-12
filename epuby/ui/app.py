@@ -74,7 +74,7 @@ def main(page: ft.Page) -> None:
             ],
             spacing=10,
         ),
-        actions=[view.select_btn, view.view_btn, theme_btn, ft.Container(width=8)],
+        actions=[view.import_btn, view.select_btn, view.view_btn, theme_btn, ft.Container(width=8)],
         bgcolor=ft.Colors.with_opacity(0.04, ft.Colors.ON_SURFACE),
     )
 

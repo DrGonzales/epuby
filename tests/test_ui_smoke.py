@@ -5,6 +5,7 @@ Aufruf:  .venv/bin/python -m unittest discover -s tests -v
 
 import asyncio
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -424,6 +425,72 @@ class FilterCountsUiTest(UiLibraryBase):
         self.assertEqual(authors["Niemand"], "Niemand (0)")
         self.assertEqual(self.view.author_dd.value, "Niemand")
         self.assertEqual(self.view._shown_books(), [])
+
+
+class ImportUiTest(UiLibraryBase):
+    """Import-Aktion: Picker, Kopieren, Dubletten, Teilausfall (Todo 14)."""
+
+    def _source(self) -> Path:
+        source = Path(self.tmp.name) / "import"
+        source.mkdir()
+        return source
+
+    def test_picker_and_import(self):
+        from test_epuby import make_epub
+
+        source = self._source()
+        make_epub(source / "a.epub", title="Neues Buch")
+        make_epub(source / "b.epub", title="Noch eins")
+        self.ctx.file_picker = self.StubPicker(source)
+
+        asyncio.run(self.view._import_clicked(None))
+
+        self.assertEqual(len(self.ctx.file_picker.calls), 1)
+        kind, kwargs = self.ctx.file_picker.calls[0]
+        self.assertEqual(kind, "get_directory_path")
+        self.assertIn("initial_directory", kwargs)
+        self.assertEqual(self.lib.repo.count(), 5)
+        self.assertEqual(len(list(source.iterdir())), 2)  # Quelle unverändert
+        self.assertIn("2 importiert, 0 Dubletten", self._snack_texts()[-1])
+        self.assertIn("2 importiert", self.view.status.value)
+        self.assertFalse(self.view.import_btn.disabled)
+
+    def test_cancel_changes_nothing(self):
+        self.ctx.file_picker = self.StubPicker(None)
+        asyncio.run(self.view._import_clicked(None))
+        self.assertEqual(self.lib.repo.count(), 3)
+        self.assertEqual(self._snack_texts(), [])
+
+    def test_duplicate_is_skipped(self):
+        source = self._source()
+        shutil.copy2(self.lib.books()[0].path, source / "kopie.epub")
+        self.ctx.file_picker = self.StubPicker(source)
+
+        asyncio.run(self.view._import_clicked(None))
+
+        self.assertEqual(self.lib.repo.count(), 3)
+        self.assertIn("0 importiert, 1 Dubletten", self._snack_texts()[-1])
+
+    def test_broken_file_reported(self):
+        from test_epuby import make_epub
+
+        source = self._source()
+        make_epub(source / "gut.epub", title="Gutes Buch")
+        (source / "kaputt.epub").write_bytes(b"kein epub")
+        self.ctx.file_picker = self.StubPicker(source)
+
+        asyncio.run(self.view._import_clicked(None))
+
+        self.assertEqual(self.lib.repo.count(), 4)
+        msg = self._snack_texts()[-1]
+        self.assertIn("1 importiert", msg)
+        self.assertIn("1 fehlgeschlagen: kaputt.epub", msg)
+
+    def test_empty_folder(self):
+        self.ctx.file_picker = self.StubPicker(self._source())
+        asyncio.run(self.view._import_clicked(None))
+        self.assertEqual(self.lib.repo.count(), 3)
+        self.assertIn("Keine EPUB-Dateien", self._snack_texts()[-1])
 
 
 def _children(control):

@@ -8,9 +8,9 @@
 
 ## 2. UI-Anbindung
 
-- [ ] 2.1 AppBar-Aktion „Importieren …“ mit `get_directory_path` (Start: `~/epuby/import`, falls vorhanden), Statuszeile „Importiere …“, Datei-I/O via `asyncio.to_thread`, danach `sync()` + `refresh_filters()`/`refresh()` und Ergebnis-Snack; manuell per Code-Review + Import-Smoke prüfen
-- [ ] 2.2 Headless-Tests: Import-Button öffnet Picker, Auswahl startet Import und setzt Zeitstempel/Snack, Abbruch ändert nichts, Fehler werden gemeldet; danach ruff + Testlauf
-- [ ] 2.3 README um Import-Feature und manuellen Prüfpunkt ergänzen (Ordner wählen → Bücher erscheinen, Quelle unverändert, Dublette wird übersprungen) und Text gegen die Implementierung prüfen
+- [x] 2.1 AppBar-Aktion „Importieren …“ mit `get_directory_path` (Start: `~/epuby/import`, falls vorhanden), Statuszeile „Importiere …“, Datei-I/O via `asyncio.to_thread`, danach `sync()` + `refresh_filters()`/`refresh()` und Ergebnis-Snack; manuell per Code-Review + Import-Smoke prüfen
+- [x] 2.2 Headless-Tests: Import-Button öffnet Picker, Auswahl startet Import und setzt Zeitstempel/Snack, Abbruch ändert nichts, Fehler werden gemeldet; danach ruff + Testlauf
+- [x] 2.3 README um Import-Feature und manuellen Prüfpunkt ergänzen (Ordner wählen → Bücher erscheinen, Quelle unverändert, Dublette wird übersprungen) und Text gegen die Implementierung prüfen
 
 ## 3. Abschluss
 

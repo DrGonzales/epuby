@@ -98,6 +98,11 @@ class LibraryView:
             tooltip="Auswahl-Modus",
             on_click=lambda e: self.toggle_select_mode(),
         )
+        self.import_btn = ft.IconButton(
+            ft.Icons.UPLOAD_FILE,
+            tooltip="Importieren …",
+            on_click=self._import_clicked,
+        )
         self.toolbar = ft.Container(
             padding=ft.Padding(left=20, right=20, top=16, bottom=6),
             content=ft.Row([self.search, self.author_dd, self.lang_dd, self.sort_dd], spacing=10),
@@ -279,6 +284,66 @@ class LibraryView:
             btn.disabled = n == 0
             _update(btn)
         _update(self.selection_count)
+
+    # ---------------------------------------------------------- Import
+
+    @staticmethod
+    def _import_start_dir() -> str:
+        """Startordner: ``~/epuby/import``, falls vorhanden, sonst Home."""
+        candidate = Path.home() / "epuby" / "import"
+        return str(candidate if candidate.is_dir() else Path.home())
+
+    async def _import_clicked(self, e) -> None:
+        """Ordner wählen, EPUBs im Worker kopieren, danach indizieren."""
+        source = await self.ctx.file_picker.get_directory_path(
+            dialog_title="EPUB-Ordner wählen",
+            initial_directory=self._import_start_dir(),
+        )
+        if not source:
+            return
+        self.import_btn.disabled = True
+        _update(self.import_btn)
+        self._set_status(f"Importiere EPUBs aus {source} …")
+        try:
+            result = await asyncio.to_thread(
+                self.lib.import_books, Path(source), self.lib.repo.file_hashes()
+            )
+        except Exception as exc:  # Ordner nicht lesbar o. Ä.
+            log.error("Import fehlgeschlagen: %s", exc)
+            self.import_btn.disabled = False
+            _update(self.import_btn)
+            self.refresh()
+            self.ctx.snack(f"Import fehlgeschlagen: {exc}")
+            return
+        self.import_btn.disabled = False
+        _update(self.import_btn)
+
+        imported = len(result["imported"])
+        duplicates = len(result["duplicates"])
+        failed = result["failed"]
+        if imported or failed:
+            self.lib.sync()
+            self.total_covers = self.lib.repo.covers_count()
+            self.refresh_filters()
+            self.refresh()
+        else:
+            self.refresh()
+        self.ctx.snack(self._import_message(imported, duplicates, failed))
+        self._set_status(self._import_message(imported, duplicates, failed))
+
+    @staticmethod
+    def _import_message(imported: int, duplicates: int, failed: list[tuple[str, str]]) -> str:
+        if not imported and not duplicates and not failed:
+            return "Keine EPUB-Dateien im Ordner gefunden"
+        parts = [f"{imported} importiert", f"{duplicates} Dubletten übersprungen"]
+        if failed:
+            failed = list(failed)
+            names = ", ".join(name for name, _ in failed[:3])
+            suffix = f" (+{len(failed) - 3} weitere)" if len(failed) > 3 else ""
+            parts.append(f"{len(failed)} fehlgeschlagen: {names}{suffix}")
+        return ", ".join(parts)
+
+    # ---------------------------------------------------------- Export
 
     async def _export_selected(self, e) -> None:
         await self._export_books(self._selected_books())
