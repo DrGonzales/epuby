@@ -42,6 +42,6 @@
 
 ## 7. Abschluss
 
-- [ ] 7.1 Gesamtlauf: alle Tests + `ruff check .` + `ruff format --check .` + `pip check`; manuelle GUI-Checkliste für den Nutzer dokumentieren (Auswahl, Export, Menü, Löschen)
-- [ ] 7.2 Doku: todos.md 10–13 abhaken, KONZEPT.md §9 (M3 fertig, Phase-C-Stand), README-Features ergänzen
-- [ ] 7.3 `openspec validate add-selection-workflows --strict` + `openspec archive add-selection-workflows` (Specs mergen), danach `openspec validate --all`
+- [x] 7.1 Gesamtlauf: alle Tests + `ruff check .` + `ruff format --check .` + `pip check`; manuelle GUI-Checkliste für den Nutzer dokumentieren (Auswahl, Export, Menü, Löschen)
+- [x] 7.2 Doku: todos.md 10–13 abhaken, KONZEPT.md §9 (M3 fertig, Phase-C-Stand), README-Features ergänzen
+- [x] 7.3 `openspec validate add-selection-workflows --strict` + `openspec archive add-selection-workflows` (Specs mergen), danach `openspec validate --all`
