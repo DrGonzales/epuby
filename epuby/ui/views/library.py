@@ -271,10 +271,101 @@ class LibraryView:
         self.ctx.snack(msg)
 
     def _edit_selected(self, e) -> None:
-        pass
+        """Gruppen-Edit: Serie/Tags für alle ausgewählten Bücher setzen."""
+        books = self._selected_books()
+        if not books:
+            return
+        ids = [b.id for b in books]
+        # Vorbefüllung nur bei einheitlichem Wert über alle ausgewählten Bücher
+        series_values = {b.series for b in books}
+        tags_values = {tuple(b.tags) for b in books}
+        series_init = next(iter(series_values)) if len(series_values) == 1 else ""
+        tags_init = ", ".join(next(iter(tags_values))) if len(tags_values) == 1 else ""
+
+        page = self.ctx.page
+        series_f = ft.TextField(label="Serie (leer = unverändert)", value=series_init, dense=True)
+        tags_f = ft.TextField(
+            label="Tags, kommagetrennt (leer = unverändert)", value=tags_init, dense=True
+        )
+
+        def apply(e2) -> None:
+            series = series_f.value.strip()
+            tags = [t.strip() for t in tags_f.value.split(",") if t.strip()]
+            changed = self.lib.save_edits_many(ids, series=series, tags=tags)
+            page.pop_dialog()
+            self.refresh_filters()
+            self.refresh()
+            if changed:
+                word = "Buch" if changed == 1 else "Bücher"
+                self.ctx.snack(f"Serie/Tags für {changed} {word} aktualisiert")
+            else:
+                self.ctx.snack("Keine Änderung – leere Felder bleiben unberührt")
+
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"Serie/Tags bearbeiten ({len(books)} ausgewählt)"),
+            content=ft.Column(
+                [
+                    series_f,
+                    tags_f,
+                    ft.Text(
+                        "Nur ausgefüllte Felder werden angewendet; Tags ersetzen "
+                        "bisherige Tags der Auswahl.",
+                        size=11,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                    ),
+                ],
+                spacing=12,
+                tight=True,
+                width=460,
+            ),
+            actions=[
+                ft.TextButton("Abbrechen", on_click=lambda e2: page.pop_dialog()),
+                ft.FilledButton("Übernehmen", icon=ft.Icons.SAVE, on_click=apply),
+            ],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        page.show_dialog(dlg)
 
     def _delete_selected(self, e) -> None:
-        pass
+        """Mehrfach-Löschen mit einer gemeinsamen Rückfrage (Papierkorb)."""
+        books = self._selected_books()
+        if not books:
+            return
+        n = len(books)
+        page = self.ctx.page
+        trash = self.lib.archive_dir / ".trash"
+
+        def do_delete(e2) -> None:
+            page.pop_dialog()
+            self.lib.delete_many(books)
+            self.state["selected"].clear()
+            self.refresh_filters()
+            self.refresh()
+            word = "Buch" if n == 1 else "Bücher"
+            self.ctx.snack(f"{n} {word} gelöscht – wiederherstellbar in {trash}")
+
+        subject = "Das ausgewählte Buch" if n == 1 else f"Die {n} ausgewählten Bücher"
+        dlg = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"{n} {'Buch' if n == 1 else 'Bücher'} löschen?"),
+            content=ft.Text(
+                f"{subject} werden aus der Bibliothek entfernt. Die EPUB-Dateien "
+                f"wandern in den Papierkorb ({trash}) und können von dort "
+                "wiederhergestellt werden."
+            ),
+            actions=[
+                ft.TextButton("Abbrechen", on_click=lambda e2: page.pop_dialog()),
+                ft.FilledButton(
+                    "Löschen",
+                    icon=ft.Icons.DELETE,
+                    on_click=do_delete,
+                    style=ft.ButtonStyle(bgcolor=ft.Colors.ERROR, color=ft.Colors.ON_ERROR),
+                ),
+            ],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        page.show_dialog(dlg)
 
     def _set_status(self, text: str) -> None:
         self.status.value = text

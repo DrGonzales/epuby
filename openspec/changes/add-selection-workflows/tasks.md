@@ -29,9 +29,9 @@
 
 ## 5. Gruppen-Edit + Mehrfach-Löschen (UI)
 
-- [ ] 5.1 Gruppen-Edit-Dialog (Serie, Tags; Vorbefüllung nur bei einheitlichem Wert) → `save_edits_many`, danach `on_changed()` + Snack
-- [ ] 5.2 Mehrfach-Löschen: eine Rückfrage mit Anzahl → `delete_many`, beide Dialoge poppen, `on_changed()` + Snack
-- [ ] 5.3 Headless-Tests (Dialog-Konstruktion, Callback-Verdrahtung); Tests + ruff
+- [x] 5.1 Gruppen-Edit-Dialog (Serie, Tags; Vorbefüllung nur bei einheitlichem Wert) → `save_edits_many`, danach `on_changed()` + Snack
+- [x] 5.2 Mehrfach-Löschen: eine Rückfrage mit Anzahl → `delete_many`, beide Dialoge poppen, `on_changed()` + Snack
+- [x] 5.3 Headless-Tests (Dialog-Konstruktion, Callback-Verdrahtung); Tests + ruff
 
 ## 6. Kontextmenü + Internet-Suche (UI)
 

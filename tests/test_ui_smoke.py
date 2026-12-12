@@ -251,8 +251,8 @@ class SelectionTest(unittest.TestCase):
         self.assertTrue(self.view.delete_sel_btn.disabled)
 
 
-class ExportUiTest(unittest.TestCase):
-    """Detail-Vermerk, Massen-Export-Verdrahtung und Einzel-Export (Todo 10/13)."""
+class UiLibraryBase(unittest.TestCase):
+    """Gemeinsames Setup: Archiv mit drei EPUBs, LibraryView und Stub-Page."""
 
     class StubPage:
         def __init__(self):
@@ -313,6 +313,10 @@ class ExportUiTest(unittest.TestCase):
         from flet import SnackBar
 
         return [d.content.value for d in self.page.dialogs if isinstance(d, SnackBar)]
+
+
+class ExportUiTest(UiLibraryBase):
+    """Detail-Vermerk, Massen-Export-Verdrahtung und Einzel-Export (Todo 10/13)."""
 
     def test_export_many_via_selection(self):
         books = self.lib.books()
@@ -376,6 +380,37 @@ class ExportUiTest(unittest.TestCase):
         self.assertRegex(text, r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}")
 
 
+def _children(control):
+    """Direkte Kind-Controls (content, title, controls, actions)."""
+    import flet as ft
+
+    for attr in ("content", "title"):
+        child = getattr(control, attr, None)
+        if isinstance(child, ft.Control):
+            yield child
+    for attr in ("controls", "actions"):
+        for child in getattr(control, attr, None) or []:
+            if isinstance(child, ft.Control):
+                yield child
+
+
+def _all_controls(control) -> list:
+    controls = [control]
+    for child in _children(control):
+        controls.extend(_all_controls(child))
+    return controls
+
+
+def _find_button(dialog, label: str):
+    for control in _all_controls(dialog):
+        if (
+            getattr(control, "content", None) == label
+            and getattr(control, "on_click", None) is not None
+        ):
+            return control
+    raise AssertionError(f"Button {label!r} nicht gefunden")
+
+
 def _all_texts(control) -> list[str]:
     """Sammelt alle Text-Werte eines Control-Baums (für Dialog-Assertions)."""
     import flet as ft
@@ -383,12 +418,95 @@ def _all_texts(control) -> list[str]:
     texts: list[str] = []
     if isinstance(control, ft.Text):
         texts.append(control.value)
-    content = getattr(control, "content", None)
-    if content is not None:
-        texts.extend(_all_texts(content))
-    for child in getattr(control, "controls", None) or []:
+    for child in _children(control):
         texts.extend(_all_texts(child))
     return texts
+
+
+class GroupWorkflowTest(UiLibraryBase):
+    """Gruppen-Edit und Mehrfach-Löschen über die Auswahl-Leiste (Todo 10)."""
+
+    def _fields(self):
+        import flet as ft
+
+        return [c for c in _all_controls(self.page.dialogs[-1]) if isinstance(c, ft.TextField)]
+
+    def test_group_edit_prefill_only_when_uniform(self):
+        books = self.lib.books()
+        for b in books[:2]:
+            self.lib.repo.update_book(b.id, series="Saga", tags=["abenteuer"])
+        self.view.state["selected"] = {b.id for b in books[:2]}
+        self.view._edit_selected(None)
+        fields = self._fields()
+        self.assertEqual(fields[0].value, "Saga")
+        self.assertEqual(fields[1].value, "abenteuer")
+
+        # Drittes Buch weicht ab -> keine Vorbefüllung
+        self.page.pop_dialog()
+        self.view.state["selected"] = {b.id for b in books}
+        self.view._edit_selected(None)
+        fields = self._fields()
+        self.assertEqual(fields[0].value, "")
+        self.assertEqual(fields[1].value, "")
+
+    def test_group_edit_applies_only_filled_fields(self):
+        books = self.lib.books()
+        ids = [b.id for b in books]
+        for book_id in ids:
+            self.lib.repo.update_book(book_id, series="Alt", tags=["alt"])
+        self.view.state["selected"] = set(ids)
+        self.view._edit_selected(None)
+        fields = self._fields()
+        fields[0].value = ""  # Serie bleibt unverändert
+        fields[1].value = "urlaub, favorit"
+        _find_button(self.page.dialogs[-1], "Übernehmen").on_click(None)
+
+        for b in self.lib.books():
+            self.assertEqual(b.series, "Alt")
+            self.assertEqual(b.tags, ["urlaub", "favorit"])
+        self.assertEqual(len(self.lib.books(query="urlaub")), 3)  # FTS sofort wirksam
+        self.assertIn("3 Bücher aktualisiert", self._snack_texts()[-1])
+        self.assertEqual(len(self.page.dialogs), 1)  # Dialog geschlossen, nur Snack
+
+    def test_group_edit_empty_fields_is_noop(self):
+        books = self.lib.books()
+        for b in books:
+            self.lib.repo.update_book(b.id, tags=["bleibt"])
+        self.view.state["selected"] = {b.id for b in books}
+        self.view._edit_selected(None)
+        fields = self._fields()
+        fields[0].value = "   "
+        fields[1].value = ""
+        _find_button(self.page.dialogs[-1], "Übernehmen").on_click(None)
+        for b in self.lib.books():
+            self.assertEqual(b.tags, ["bleibt"])
+        self.assertIn("Keine Änderung", self._snack_texts()[-1])
+
+    def test_multi_delete_confirm_moves_to_trash(self):
+        books = self.lib.books()
+        self.view.state["selected"] = {b.id for b in books}
+        self.view._delete_selected(None)
+        dialog = self.page.dialogs[-1]
+        self.assertIn("3 Bücher löschen?", _all_texts(dialog))
+        _find_button(dialog, "Löschen").on_click(None)
+
+        self.assertEqual(self.lib.repo.count(), 0)
+        self.assertEqual(self.view.state["selected"], set())
+        trash_files = list((self.archive / ".trash").iterdir())
+        self.assertEqual(len(trash_files), 3)
+        self.assertEqual([p for p in self.archive.iterdir() if p.suffix == ".epub"], [])
+        self.assertIn("3 Bücher gelöscht", self._snack_texts()[-1])
+        self.assertEqual(len(self.page.dialogs), 1)  # nur der Snack
+
+    def test_multi_delete_cancel_keeps_everything(self):
+        books = self.lib.books()
+        self.view.state["selected"] = {b.id for b in books}
+        self.view._delete_selected(None)
+        _find_button(self.page.dialogs[-1], "Abbrechen").on_click(None)
+        self.assertEqual(self.lib.repo.count(), 3)
+        self.assertEqual(len(self.view.state["selected"]), 3)
+        self.assertEqual(self._snack_texts(), [])
+        self.assertEqual(len([p for p in self.archive.iterdir() if p.suffix == ".epub"]), 3)
 
 
 if __name__ == "__main__":
