@@ -1,0 +1,159 @@
+# epuby
+
+Eine Desktop-App zur Verwaltung der eigenen EPUB-Sammlung: moderne Dark-Mode-Oberfläche
+(Flet), SQLite mit Volltextsuche (FTS5), integrierter Lesemodus. Lokal, single-user,
+keine Cloud.
+
+## Was macht es?
+
+- **Bibliothek:** Scannt den Archiv-Ordner, liest Metadaten und Cover aus jedem EPUB
+  und hält alles in einer SQLite-Datenbank (`library.db`) mit Cover-Cache.
+- **Suchen & Filtern:** Volltextsuche über Titel, Autor, Verlag, Beschreibung, Tags
+  (FTS5, Präfix-Suche); Filter nach Autor und Sprache; Sortierung nach Titel, Autor, Jahr.
+- **Ansichten:** Cover-Raster und Listenansicht, Light/Dark-Toggle.
+- **Metadaten bearbeiten:** Titel, Autor(en), Serie, Tags – gespeichert in der DB;
+  die EPUB-Datei bleibt unangetastet (bewusste Entscheidung, siehe `KONZEPT.md`).
+- **Export:** Einzelne Bücher per Dialog an einen Zielort kopieren
+  (Startordner = konfigurierter Export-Pfad); das Original bleibt erhalten.
+- **Lesen:** Integrierter Reader mit Kapitel-Navigation (EPUB3-Nav/EPUB2-NCX),
+  Schriftgröße 12–28 px, Markdown-Rendering; „Extern öffnen“ als Fallback für
+  volles Original-Layout.
+- **Löschen mit Rückfrage:** Die EPUB wandert in den Papierkorb (`.trash/` im Archiv)
+  und ist wiederherstellbar; der Bibliothekseintrag wird entfernt.
+- **Import (CLI):** `epuby-import` kopiert EPUBs aus `import/` nach `archive/`,
+  benennt sie nach „Titel - Autor.epub“ und überspringt bereits importierte Dateien.
+
+## Wie wird es benutzt?
+
+Voraussetzungen: Python ≥ 3.10 (empfohlen: 3.12), Linux oder Windows.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e .
+epuby                            # startet die Desktop-App
+```
+
+Beim **ersten Start**:
+
+1. wird `~/epuby/config.toml` mit Defaults angelegt,
+2. werden vorhandene Projektdaten (`data/`, `archive/` im Projektordner) einmalig
+   nach `~/epuby` migriert (nur wenn das Ziel noch leer ist),
+3. startet die App mit Archiv-Sync, Suche und Cover-Grid.
+
+### Konfiguration
+
+Reihenfolge der Konfigdatei: `EPUBY_CONFIG` (Umgebungsvariable) →
+`epuby.toml` im Projektordner (portabler Modus) → `~/epuby/config.toml` (Default).
+
+```toml
+[paths]
+db = "~/epuby/db"            # library.db, covers/, reader-Cache
+archive = "~/epuby/archive"  # EPUB-Sammlung (Quelle der Wahrheit)
+export = "~/epuby/export"    # Default-Ziel für Exporte
+```
+
+Relative Pfade gelten relativ zur Konfigdatei, `~` wird expandiert.
+**Portabel** (alles im Projektordner, z. B. auf einem USB-Stick): eine `epuby.toml`
+neben die App legen und relative Pfade setzen (`db = "data"`, `archive = "archive"`,
+`export = "export"`).
+
+### CLI-Import
+
+```bash
+epuby-import --dry-run                 # nur anzeigen, was kopiert würde
+epuby-import                           # import/ -> Archiv (aus der Konfig)
+epuby-import --import-dir PFAD --archive-dir PFAD --json PFAD
+```
+
+### Datenablage
+
+| Ort | Inhalt |
+|---|---|
+| `~/epuby/db/library.db` | Metadaten, FTS5-Index, Einstellungen |
+| `~/epuby/db/covers/` | Cover-Cache (aus den EPUBs extrahiert) |
+| `~/epuby/db/reader/` | Entpackte EPUBs für den Lesemodus |
+| `~/epuby/archive/` | EPUB-Dateien („Titel - Autor.epub“) |
+| `~/epuby/archive/.trash/` | Papierkorb (gelöschte Bücher, wiederherstellbar) |
+| `~/epuby/export/` | Default-Ziel für Exporte |
+
+Backup = `library.db` + `archive/` kopieren.
+
+## Wie kann es geklont und selbst gebaut werden?
+
+```bash
+git clone <repo-url> epuby
+cd epuby
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
+
+python -m unittest discover -s tests   # Tests (29+)
+ruff check .                     # Lint
+ruff format --check .            # Format-Check
+
+epuby                            # App starten
+```
+
+- Die Kernlogik (`epuby/core`, `epuby/db`) ist framework-unabhängig und nur mit
+  Standardbibliothek + `markdownify`/`beautifulsoup4` gebaut; die UI liegt in `epuby/ui`.
+- Tests laufen ohne Fenster (headless), UI-Module werden per Smoke-Test geprüft.
+- **Packaging als Single-Binary** (Meilenstein M5, in Arbeit): geplant über
+  `flet build linux` bzw. `flet build windows` (in `flet[all]` bereits enthalten).
+  Daten liegen bewusst außerhalb der Binary (`~/epuby` bzw. portabel per Konfig).
+
+### Entwicklungs-Workflow (OpenSpec)
+
+Spec-getriebene Entwicklung mit [OpenSpec](https://openspec.dev) (CLI ≥ 2.4,
+`npm install -g @fission-ai/openspec`):
+
+- `openspec/specs/` – Baseline-Specs des Ist-Zustands (8 Fähigkeiten, z. B.
+  `library-sync`, `export`, `reader`); Anforderungen mit WHEN/THEN-Szenarien.
+- `openspec/changes/` – geplante Änderungen als Proposal + Spec-Deltas + Design +
+  Tasks; fertig implementierte Changes werden archiviert und mergen ihre Deltas
+  in die Specs.
+- `openspec/config.yaml` – Projektkontext und Regeln für die Artefakte.
+- Skills in `.agents/skills/` (OpenCode): `/openspec-propose`,
+  `/openspec-apply-change`, `/openspec-archive-change` u. a.
+- Nützlich: `openspec view` (Dashboard), `openspec list`, `openspec validate --all`.
+
+Aktuell: Change `add-selection-workflows` (Mehrfachauswahl, Massen-Export/Meta-Edit,
+Kontextmenü, Export-Vermerk) ist geplant und validiert – Review ausstehend.
+
+### Commit-Konvention (Git)
+
+Es werden [Conventional Commits](https://www.conventionalcommits.org) verwendet:
+`<typ>(<scope>): <Beschreibung>` (Imperativ, ≤ 72 Zeichen).
+
+- Typen: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`, `build`, `ci`
+- Scopes optional, z. B. `core`, `db`, `ui`, `reader`, `config`, `openspec`
+- Breaking Changes: `feat!:` oder `BREAKING CHANGE:`-Footer
+- Ein Commit pro abgeschlossener Task-Gruppe; Tests + ruff laufen vor jedem Commit
+- Beispiele: `feat(ui): Mehrfachauswahl mit Auswahl-Leiste`,
+  `fix(core): Archiv-Ordner bei Bedarf anlegen`
+
+Persönliche Bibliotheksdaten (`archive/`, `data/`, `import/`, `metadata.json`) sind
+per `.gitignore` ausgeschlossen.
+
+### Projektstruktur
+
+```
+epuby/
+├── epuby/
+│   ├── core/        # epub.py (Metadaten/Cover), library.py (Sync/Export/Löschen),
+│   │                # naming.py, reader.py (Markdown-Lesemodus), config.py
+│   ├── db/          # schema.sql, repository.py (SQLite + FTS5)
+│   └── ui/          # app.py, context.py, theme.py
+│       ├── views/   # library (Raster/Liste), detail, reader
+│       └── components/  # books (Cover/Karte/Zeile), splash
+├── import_epubs.py  # CLI-Import (epuby-import)
+├── prototype.py     # Kompatibilitäts-Shim -> epuby.ui.app
+├── tests/           # unittest (core, db, config, ui-smoke)
+├── resources/       # Jahreszeiten-Bilder für den Splashscreen
+└── KONZEPT.md       # Anforderungen, Framework-/DB-Prüfung, Roadmap, Stand
+```
+
+### Tech-Stack
+
+[Flet](https://flet.dev) 1.1.4 (Material 3, Dark Mode) · SQLite/FTS5 (`sqlite3`) ·
+`markdownify` + `BeautifulSoup` für den Lesemodus · `ruff` für Lint/Format.
