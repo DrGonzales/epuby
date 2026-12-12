@@ -238,6 +238,13 @@ class Repository:
         ).fetchall()
         return [r["value"] for r in rows]
 
+    def file_hashes(self) -> set[str]:
+        """Alle bekannten SHA-256-Hashes (für die Dublettenprüfung beim Import)."""
+        rows = self.conn.execute(
+            "SELECT file_hash FROM books WHERE file_hash IS NOT NULL AND file_hash != ''"
+        ).fetchall()
+        return {r["file_hash"] for r in rows}
+
     def languages(self) -> list[str]:
         rows = self.conn.execute(
             "SELECT DISTINCT language FROM books WHERE language != '' ORDER BY language"

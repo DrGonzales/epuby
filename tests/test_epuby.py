@@ -4,6 +4,7 @@ Aufruf:  .venv/bin/python -m unittest discover -s tests -v
 """
 
 import base64
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -128,6 +129,11 @@ class RepositoryTest(unittest.TestCase):
         self.repo.delete_book(self.id)
         self.assertEqual(self.repo.count(), 1)
         self.assertEqual(len(self.repo.list_books(query="drachen")), 0)
+
+    def test_file_hashes(self):
+        self.assertFalse(self.repo.file_hashes())
+        self.repo.update_book(self.id, file_hash="abc123")
+        self.assertEqual(self.repo.file_hashes(), {"abc123"})
 
     def test_settings(self):
         self.repo.set_setting("archive_dir", "/tmp/archiv")
@@ -505,6 +511,99 @@ class ReaderTest(unittest.TestCase):
             # interne Links (Inhaltsverzeichnis) einem Kapitel zuordnen
             self.assertEqual(reader.find_chapter("ch2.xhtml", relative_to="OEBPS/ch1.xhtml"), 1)
             self.assertIsNone(reader.find_chapter("gibtsnicht.xhtml"))
+
+
+class ImportTest(unittest.TestCase):
+    """Ordnerbasierter Import: Kopieren, Kollisionen, Dubletten, Teilausfall."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.archive = root / "archive"
+        self.archive.mkdir()
+        self.source = root / "quelle"
+        self.source.mkdir()
+        self.lib = Library(self.archive, root / "data")
+
+    def tearDown(self):
+        self.lib.close()
+        self.tmp.cleanup()
+
+    def test_import_copies_and_leaves_source_untouched(self):
+        for i, title in enumerate(("Drachenbuch", "Ritterbuch", "Seefahrtbuch"), start=1):
+            make_epub(self.source / f"original{i}.epub", title=title)
+        before = {p.name: p.read_bytes() for p in self.source.iterdir()}
+
+        result = self.lib.import_books(self.source, self.lib.repo.file_hashes())
+
+        self.assertEqual(len(result["imported"]), 3)
+        self.assertEqual(result["duplicates"], [])
+        self.assertEqual(result["failed"], [])
+        self.assertEqual({p.name: p.read_bytes() for p in self.source.iterdir()}, before)
+        self.assertEqual(
+            sorted(p.name for p in self.archive.iterdir()),
+            [
+                "Drachenbuch - Autor, Test.epub",
+                "Ritterbuch - Autor, Test.epub",
+                "Seefahrtbuch - Autor, Test.epub",
+            ],
+        )
+        self.lib.sync()
+        self.assertEqual(self.lib.repo.count(), 3)
+
+    def test_name_collision_gets_numbered(self):
+        existing = self.archive / "Testbuch - Autor, Test.epub"
+        make_epub(existing, title="Testbuch", description="alt")
+        original = existing.read_bytes()
+        make_epub(self.source / "neu.epub", title="Testbuch", description="neu")
+
+        result = self.lib.import_books(self.source, self.lib.repo.file_hashes())
+
+        self.assertEqual(len(result["imported"]), 1)
+        self.assertEqual(result["imported"][0].name, "Testbuch - Autor, Test (2).epub")
+        self.assertEqual(existing.read_bytes(), original)
+
+    def test_duplicate_against_existing_library(self):
+        make_epub(self.archive / "bestand.epub", title="Bestandsbuch")
+        self.lib.sync()
+        shutil.copy2(self.archive / "bestand.epub", self.source / "kopie.epub")
+
+        result = self.lib.import_books(self.source, self.lib.repo.file_hashes())
+
+        self.assertEqual(result["imported"], [])
+        self.assertEqual(result["duplicates"], ["kopie.epub"])
+        self.assertEqual(len(list(self.archive.iterdir())), 1)
+
+    def test_duplicate_within_batch(self):
+        make_epub(self.source / "a.epub", title="Doppelt")
+        shutil.copy2(self.source / "a.epub", self.source / "b.epub")
+
+        result = self.lib.import_books(self.source, self.lib.repo.file_hashes())
+
+        self.assertEqual(len(result["imported"]), 1)
+        self.assertEqual(result["duplicates"], ["b.epub"])
+
+    def test_broken_epub_does_not_abort(self):
+        make_epub(self.source / "gut.epub", title="Gutes Buch")
+        (self.source / "kaputt.epub").write_bytes(b"kein epub")
+
+        result = self.lib.import_books(self.source, self.lib.repo.file_hashes())
+
+        self.assertEqual(len(result["imported"]), 1)
+        self.assertEqual(len(result["failed"]), 1)
+        self.assertEqual(result["failed"][0][0], "kaputt.epub")
+        self.lib.sync()
+        self.assertEqual(self.lib.repo.count(), 1)
+
+    def test_empty_folder(self):
+        result = self.lib.import_books(self.source, self.lib.repo.file_hashes())
+        self.assertEqual(result, {"imported": [], "duplicates": [], "failed": []})
+
+    def test_source_is_archive_skips_all(self):
+        make_epub(self.archive / "da.epub", title="Schon da")
+        result = self.lib.import_books(self.archive, set())
+        self.assertEqual(result["imported"], [])
+        self.assertEqual(result["duplicates"], ["da.epub"])
 
 
 class ImportCliTest(unittest.TestCase):

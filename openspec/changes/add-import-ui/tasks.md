@@ -2,9 +2,9 @@
 
 ## 1. Core-Import (worker-tauglich)
 
-- [ ] 1.1 `Repository.file_hashes()` ergänzen (alle nicht-leeren `file_hash`) und per Test abdecken; `.venv/bin/python -m unittest discover -s tests`
-- [ ] 1.2 `Library.import_books(source_dir, known_hashes)` implementieren: oberste Ebene scannen, Metadaten lesen, SHA-256 gegen Bestand + Batch, `copy2` mit `build_filename`/`_unique_path`, Ergebnis-Dict (importiert/Dubletten/fehlerhaft); Quelle bleibt unverändert
-- [ ] 1.3 Tests für Import (drei Bücher, Quelle unverändert), Namenskollision, Dublette im Bestand, Dublette im Batch, defektes EPUB (Teilausfall), leerer Ordner; danach `ruff check .` + `ruff format --check .` + Testlauf
+- [x] 1.1 `Repository.file_hashes()` ergänzen (alle nicht-leeren `file_hash`) und per Test abdecken; `.venv/bin/python -m unittest discover -s tests`
+- [x] 1.2 `Library.import_books(source_dir, known_hashes)` implementieren: oberste Ebene scannen, Metadaten lesen, SHA-256 gegen Bestand + Batch, `copy2` mit `build_filename`/`_unique_path`, Ergebnis-Dict (importiert/Dubletten/fehlerhaft); Quelle bleibt unverändert
+- [x] 1.3 Tests für Import (drei Bücher, Quelle unverändert), Namenskollision, Dublette im Bestand, Dublette im Batch, defektes EPUB (Teilausfall), leerer Ordner; danach `ruff check .` + `ruff format --check .` + Testlauf
 
 ## 2. UI-Anbindung
 

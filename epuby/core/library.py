@@ -174,6 +174,47 @@ class Library:
             target.write_bytes(cover)
         return rel
 
+    def import_books(self, source_dir: Path, known_hashes: set[str] | None = None) -> dict:
+        """Kopiert EPUBs aus ``source_dir`` ins Archiv (ohne DB-Zugriff).
+
+        Nach dem Kopieren indiziert ``sync()`` die neuen Bücher. Inhaltlich
+        identische Dateien (SHA-256) werden übersprungen – sowohl gegen den
+        Bestand (``known_hashes``) als auch innerhalb des Laufs. Die Quelle
+        bleibt unverändert; vorhandene Zieldateien werden nie überschrieben.
+
+        Ergebnis: ``{"imported": [Pfade], "duplicates": [Namen],
+        "failed": [(Name, Fehler)]}``.
+        """
+        source_dir = Path(source_dir)
+        known = set(known_hashes or ())
+        batch: set[str] = set()
+        archive = self.archive_dir.resolve()
+        result: dict = {"imported": [], "duplicates": [], "failed": []}
+
+        for path in sorted(source_dir.iterdir()):
+            if not path.is_file() or path.suffix.lower() != ".epub":
+                continue
+            try:
+                # Quelle liegt bereits im Archiv: nichts kopieren (sonst auf sich selbst).
+                if path.resolve().parent == archive:
+                    result["duplicates"].append(path.name)
+                    continue
+                file_hash = sha256_of(path)
+                if file_hash in known or file_hash in batch:
+                    result["duplicates"].append(path.name)
+                    continue
+                meta = read_metadata(path)
+                title = meta["title"] or path.stem
+                filename = build_filename({"title": title, "authors": meta["authors"]})
+                target = _unique_path(self.archive_dir / filename)
+                shutil.copy2(path, target)
+                batch.add(file_hash)
+                result["imported"].append(target)
+            except Exception as exc:
+                log.error("Import fehlgeschlagen: %s: %s", path.name, exc)
+                result["failed"].append((path.name, str(exc)))
+        return result
+
     # ------------------------------------------------------------ Lesen
 
     def _to_book(self, d: dict) -> Book:
