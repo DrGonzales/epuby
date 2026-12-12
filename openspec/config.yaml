@@ -32,7 +32,7 @@ operations:
   apply:
     guidance:
       - Nach jeder Task-Gruppe Tests und ruff ausfuehren, bevor die naechste Gruppe beginnt
-      - Nach gruenen Tests + ruff je Task-Gruppe ein Conventional-Commit (z. B. feat(ui): …)
+      - "Nach gruenen Tests + ruff je Task-Gruppe ein Conventional-Commit (z. B. feat(ui): …)"
       - Bei Flet-API-Unsicherheit zuerst die installierte Version pruefen (.venv/lib/.../flet)
   archive:
     guidance:
