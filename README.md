@@ -36,8 +36,6 @@ keine Cloud.
   obersten Ebene werden ins Archiv kopiert (Quelle bleibt unverändert),
   inhaltlich identische Dateien per SHA-256 übersprungen; der Snack nennt
   importiert/Dubletten/fehlgeschlagen.
-- **Import (CLI):** `epuby-import` kopiert EPUBs aus `import/` nach `archive/`,
-  benennt sie nach „Titel - Autor.epub“ und überspringt bereits importierte Dateien.
 
 ## Wie wird es benutzt?
 

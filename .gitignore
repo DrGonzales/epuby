@@ -7,8 +7,6 @@ __pycache__/
 build/
 dist/
 
-# Persönliche Bibliotheksdaten (liegen laut Konfig in ~/epuby)
-# Nur im Projektwurzel-Verzeichnis ignorieren – openspec/changes/archive/ bleibt versioniert.
 /data/
 /archive/
 /import/*
