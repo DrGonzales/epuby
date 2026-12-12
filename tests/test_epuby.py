@@ -326,6 +326,14 @@ class BulkOperationsTest(unittest.TestCase):
             self.assertTrue(b.path.exists())  # Originale bleiben
             self.assertNotEqual(self.lib.get(b.id).last_exported, "")
 
+    def test_copy_books_marks_nothing(self):
+        books = self.lib.books()
+        result = self.lib.copy_books(books, Path(self.tmp.name) / "copy")
+        self.assertEqual(len(result["exported"]), 3)
+        self.assertEqual(set(result["ok_ids"]), {b.id for b in books})
+        for b in books:
+            self.assertEqual(self.lib.get(b.id).last_exported, "")
+
     def test_export_many_collision_numbers(self):
         books = self.lib.books()[:1]
         target_dir = Path(self.tmp.name) / "export"

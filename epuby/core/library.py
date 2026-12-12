@@ -259,6 +259,17 @@ class Library:
         werden abgefangen. Ergebnis: {"exported": [Pfade], "failed": [(Titel, Fehler)]}.
         Export-Zeitstempel nur für erfolgreich exportierte Bücher.
         """
+        result = self.copy_books(books, target_dir)
+        if result["ok_ids"]:
+            self.repo.mark_exported(result["ok_ids"])
+        return result
+
+    def copy_books(self, books: list[Book], target_dir: Path) -> dict:
+        """Kopiert ohne DB-Zugriff (thread-tauglich für den UI-Worker).
+
+        Liefert zusätzlich ``ok_ids``; der Aufrufer setzt den Export-Zeitstempel
+        anschließend im UI-Thread (SQLite-Verbindung ist thread-gebunden).
+        """
         target_dir = Path(target_dir)
         target_dir.mkdir(parents=True, exist_ok=True)
         exported: list[Path] = []
@@ -273,9 +284,7 @@ class Library:
             except Exception as exc:
                 log.error("Export fehlgeschlagen: %s: %s", book.path.name, exc)
                 failed.append((book.title, str(exc)))
-        if ok_ids:
-            self.repo.mark_exported(ok_ids)
-        return {"exported": exported, "failed": failed}
+        return {"exported": exported, "failed": failed, "ok_ids": ok_ids}
 
     # ---------------------------------------------------------- Löschen
 

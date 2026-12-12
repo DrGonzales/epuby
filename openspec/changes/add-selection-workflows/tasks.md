@@ -22,10 +22,10 @@
 
 ## 4. Massen-Export + Export-Vermerk (UI)
 
-- [ ] 4.1 API-Spike: `ft.ContextMenu` (secondary_items/trigger) und `FilePicker.get_directory_path()` an installierter Flet 1.1.4 verifizieren (Minimalbeispiel headless/importierbar); Fallback bei Problemen: GestureDetector.on_secondary_tap + PopupMenuButton
-- [ ] 4.2 Massen-Export: Ordner-Dialog → `export_many` via `asyncio.to_thread`, Fortschrittstext in Statuszeile, Ergebnis-Snack („N exportiert, M fehlgeschlagen: …“)
-- [ ] 4.3 Detailansicht: `info_row("Zuletzt exportiert", …)` („–“ wenn nie exportiert); Einzel-Export aktualisiert Anzeige nach Rückkehr
-- [ ] 4.4 Headless-Tests für Detail-Vermerk + Export-Flow-Verdrahtung; Tests + ruff
+- [x] 4.1 API-Spike: `ft.ContextMenu` (secondary_items/trigger) und `FilePicker.get_directory_path()` an installierter Flet 1.1.4 verifizieren (Minimalbeispiel headless/importierbar); Fallback bei Problemen: GestureDetector.on_secondary_tap + PopupMenuButton
+- [x] 4.2 Massen-Export: Ordner-Dialog → `export_many` via `asyncio.to_thread`, Fortschrittstext in Statuszeile, Ergebnis-Snack („N exportiert, M fehlgeschlagen: …“)
+- [x] 4.3 Detailansicht: `info_row("Zuletzt exportiert", …)` („–“ wenn nie exportiert); Einzel-Export aktualisiert Anzeige nach Rückkehr
+- [x] 4.4 Headless-Tests für Detail-Vermerk + Export-Flow-Verdrahtung; Tests + ruff
 
 ## 5. Gruppen-Edit + Mehrfach-Löschen (UI)
 

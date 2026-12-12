@@ -7,13 +7,17 @@ Massen-Aktionen; Auswahl als ID-Menge bleibt über Filter/Ansichtswechsel erhalt
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
+from pathlib import Path
 
 import flet as ft
 
 from epuby.core.library import Book
 from epuby.ui.components.books import book_card, book_row
 from epuby.ui.context import AppContext
+
+log = logging.getLogger(__name__)
 
 
 def _update(control: ft.Control) -> None:
@@ -228,15 +232,53 @@ class LibraryView:
             _update(btn)
         _update(self.selection_count)
 
-    # Platzhalter – Verdrahtung folgt in Task 4.2 (Export) bzw. 5.1/5.2 (Edit/Löschen)
+    # Platzhalter – Verdrahtung folgt in Task 5.x (Gruppen-Edit/Löschen)
     async def _export_selected(self, e) -> None:
-        pass
+        """Massen-Export: Zielordner wählen, Kopien schreiben, Ergebnis melden."""
+        books = self._selected_books()
+        if not books:
+            return
+        target = await self.ctx.file_picker.get_directory_path(
+            dialog_title=f"Zielordner für {len(books)} Bücher wählen",
+            initial_directory=str(self.ctx.cfg.export_dir),
+        )
+        if not target:
+            return
+        total = len(books)
+        self._set_status(f"Exportiere {total} Bücher nach {target} …")
+        try:
+            result = await asyncio.to_thread(self.lib.copy_books, books, Path(target))
+        except Exception as exc:  # Ordner nicht schreibbar o. Ä.
+            log.error("Massen-Export fehlgeschlagen: %s", exc)
+            self.refresh()
+            self._set_status("Massen-Export fehlgeschlagen")
+            self.ctx.snack(f"Export fehlgeschlagen: {exc}")
+            return
+        if result["ok_ids"]:  # DB bleibt im UI-Thread (SQLite ist thread-gebunden)
+            self.lib.repo.mark_exported(result["ok_ids"])
+        exported = len(result["exported"])
+        failed = result["failed"]
+        self.refresh()
+        if failed:
+            names = ", ".join(title for title, _ in failed[:3])
+            suffix = f" (+{len(failed) - 3} weitere)" if len(failed) > 3 else ""
+            msg = (
+                f"{exported} von {total} exportiert, {len(failed)} fehlgeschlagen: {names}{suffix}"
+            )
+        else:
+            msg = f"{exported} von {total} exportiert nach {target}"
+        self._set_status(msg)
+        self.ctx.snack(msg)
 
     def _edit_selected(self, e) -> None:
         pass
 
     def _delete_selected(self, e) -> None:
         pass
+
+    def _set_status(self, text: str) -> None:
+        self.status.value = text
+        _update(self.status)
 
     # ---------------------------------------------------------- Refresh
 

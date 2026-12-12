@@ -3,7 +3,10 @@
 Aufruf:  .venv/bin/python -m unittest discover -s tests -v
 """
 
+import asyncio
+import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -246,6 +249,146 @@ class SelectionTest(unittest.TestCase):
         self.assertFalse(self.view.delete_sel_btn.disabled)
         self.view.clear_selection()
         self.assertTrue(self.view.delete_sel_btn.disabled)
+
+
+class ExportUiTest(unittest.TestCase):
+    """Detail-Vermerk, Massen-Export-Verdrahtung und Einzel-Export (Todo 10/13)."""
+
+    class StubPage:
+        def __init__(self):
+            self.services = []
+            self.dialogs = []
+            self.window = None
+
+        def show_dialog(self, dialog):
+            self.dialogs.append(dialog)
+
+        def pop_dialog(self):
+            if self.dialogs:
+                self.dialogs.pop()
+
+        def update(self):
+            pass
+
+    class StubPicker:
+        def __init__(self, target):
+            self.target = target
+            self.calls = []
+
+        async def get_directory_path(self, **kwargs):
+            self.calls.append(("get_directory_path", kwargs))
+            return str(self.target) if self.target else None
+
+        async def save_file(self, **kwargs):
+            self.calls.append(("save_file", kwargs))
+            return str(self.target) if self.target else None
+
+    def setUp(self):
+        from test_epuby import make_epub
+
+        from epuby.core.config import Config
+        from epuby.core.library import Library
+        from epuby.ui.context import AppContext
+        from epuby.ui.views.library import LibraryView
+
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.archive = root / "archive"
+        self.archive.mkdir()
+        for i, title in enumerate(("Drachenbuch", "Ritterbuch", "Seefahrtbuch"), start=1):
+            make_epub(self.archive / f"buch{i}.epub", title=title)
+        self.cfg = Config(db_dir=root / "db", archive_dir=self.archive, export_dir=root / "exp")
+        self.lib = Library(config=self.cfg)
+        self.lib.sync()
+        self.page = self.StubPage()
+        self.ctx = AppContext(page=self.page, lib=self.lib, cfg=self.cfg)
+        self.view = LibraryView(self.ctx, lambda b: None, lambda b: None)
+        self.view.refresh()
+
+    def tearDown(self):
+        self.lib.close()
+        self.tmp.cleanup()
+
+    def _snack_texts(self) -> list[str]:
+        from flet import SnackBar
+
+        return [d.content.value for d in self.page.dialogs if isinstance(d, SnackBar)]
+
+    def test_export_many_via_selection(self):
+        books = self.lib.books()
+        target_dir = Path(self.tmp.name) / "ziel"
+        self.ctx.file_picker = self.StubPicker(target_dir)
+        self.view.state["selected"] = {books[0].id, books[1].id}
+        asyncio.run(self.view._export_selected(None))
+        files = sorted(p.name for p in target_dir.iterdir())
+        self.assertEqual(len(files), 2)
+        self.assertIn("Drachenbuch - Autor, Test.epub", files)
+        for b in books[:2]:
+            self.assertNotEqual(self.lib.get(b.id).last_exported, "")
+        self.assertIn("2 von 2 exportiert", self._snack_texts()[-1])
+        self.assertIn("2 von 2 exportiert", self.view.status.value)
+
+    def test_export_many_cancel_writes_nothing(self):
+        self.ctx.file_picker = self.StubPicker(None)
+        self.view.state["selected"] = {self.lib.books()[0].id}
+        book_id = next(iter(self.view.state["selected"]))
+        asyncio.run(self.view._export_selected(None))
+        self.assertEqual(self._snack_texts(), [])
+        self.assertFalse((Path(self.tmp.name) / "ziel").exists())
+        self.assertEqual(self.lib.get(book_id).last_exported, "")
+
+    def test_single_export_marks_timestamp(self):
+        b = self.lib.books()[0]
+        target = Path(self.tmp.name) / "einzeln.epub"
+        self.ctx.file_picker = self.StubPicker(target)
+        result = asyncio.run(self.ctx.export_book(b))
+        self.assertEqual(result, str(target))
+        self.assertNotEqual(self.lib.get(b.id).last_exported, "")
+        self.assertNotEqual(b.last_exported, "")
+        self.assertIn("Exportiert", self._snack_texts()[-1])
+
+    def test_detail_shows_export_remark(self):
+        import flet as ft
+
+        from epuby.ui.views.detail import open_detail
+
+        b = self.lib.books()[0]
+        open_detail(self.ctx, b, lambda: None)
+        texts = _all_texts(self.page.dialogs[-1])
+        self.assertIn("Zuletzt exportiert", texts)
+        self.assertIn("–", texts)
+
+        self.lib.repo.mark_exported([b.id])
+        open_detail(self.ctx, self.lib.get(b.id), lambda: None)
+        texts = _all_texts(self.page.dialogs[-1])
+        self.assertIn("Zuletzt exportiert", texts)
+        self.assertNotIn("–", texts)
+        self.assertTrue(any(re.fullmatch(r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}", t) for t in texts))
+        self.assertIsInstance(self.page.dialogs[-1], ft.AlertDialog)
+
+    def test_format_exported(self):
+        from epuby.ui.views.detail import format_exported
+
+        self.assertEqual(format_exported(""), "–")
+        self.assertEqual(format_exported("kein datum"), "kein datum")
+        text = format_exported("2026-12-12 12:00:00")
+        self.assertIn("2026", text)
+        self.assertRegex(text, r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}")
+
+
+def _all_texts(control) -> list[str]:
+    """Sammelt alle Text-Werte eines Control-Baums (für Dialog-Assertions)."""
+    import flet as ft
+
+    texts: list[str] = []
+    if isinstance(control, ft.Text):
+        texts.append(control.value)
+    content = getattr(control, "content", None)
+    if content is not None:
+        texts.extend(_all_texts(content))
+    for child in getattr(control, "controls", None) or []:
+        texts.extend(_all_texts(child))
+    return texts
 
 
 if __name__ == "__main__":

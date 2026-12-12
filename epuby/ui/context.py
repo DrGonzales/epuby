@@ -27,15 +27,30 @@ class AppContext:
     def snack(self, msg: str) -> None:
         self.page.show_dialog(ft.SnackBar(ft.Text(msg), duration=3500))
 
-    async def export_book(self, b: Book) -> None:
-        """Export-Dialog: Ziel wählen (Default aus der Konfig), Kopie schreiben."""
-        target = await self.file_picker.save_file(
-            dialog_title="EPUB exportieren nach …",
-            file_name=b.suggested_filename(),
-            initial_directory=str(self.cfg.export_dir),
-            allowed_extensions=["epub"],
-            src_bytes=b.path.read_bytes(),
-        )
-        if target:
-            log.info("Exportiert: %s -> %s", b.path.name, target)
-            self.snack(f"Exportiert: {target}")
+    async def export_book(self, b: Book) -> str | None:
+        """Export-Dialog: Ziel wählen (Default aus der Konfig), Kopie schreiben.
+
+        Liefert den Zielpfad oder ``None`` bei Abbruch/Fehler. Nach erfolgreichem
+        Schreiben wird der Export-Zeitstempel in der DB gesetzt.
+        """
+        try:
+            target = await self.file_picker.save_file(
+                dialog_title="EPUB exportieren nach …",
+                file_name=b.suggested_filename(),
+                initial_directory=str(self.cfg.export_dir),
+                allowed_extensions=["epub"],
+                src_bytes=b.path.read_bytes(),
+            )
+        except OSError as exc:
+            log.error("Export fehlgeschlagen: %s: %s", b.path.name, exc)
+            self.snack(f"Export fehlgeschlagen: {exc}")
+            return None
+        if not target:
+            return None
+        self.lib.repo.mark_exported([b.id])
+        fresh = self.lib.get(b.id)
+        if fresh is not None:
+            b.last_exported = fresh.last_exported
+        log.info("Exportiert: %s -> %s", b.path.name, target)
+        self.snack(f"Exportiert: {target}")
+        return target

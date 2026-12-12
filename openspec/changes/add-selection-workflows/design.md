@@ -49,8 +49,10 @@ vom 12.12.2026: `ft.ContextMenu` (secondary_items/secondary_trigger),
    dict` kopiert je Buch mit `suggested_filename()` + `_unique_path()`,
    fängt Fehler pro Buch ab (Ergebnis: exportiert/fehlgeschlagen + Pfade),
    setzt Zeitstempel nur bei Erfolg. UI: `FilePicker.get_directory_path()`,
-   Batch läuft via `asyncio.to_thread` (UI bleibt responsiv), Ergebnis-Snack.
-   *Alternative:* sequenzielle Einzel-Dialoge – verworfen (N Dialoge).
+   Kopieren läuft via `asyncio.to_thread` (UI bleibt responsiv), Ergebnis-Snack.
+   Der Worker ruft `copy_books()` (ohne DB-Zugriff); `mark_exported()` läuft
+   danach im UI-Thread, weil die SQLite-Verbindung thread-gebunden ist.
+   *Alternative:* DB-Zugriff im Worker – verworfen (sqlite3 `check_same_thread`).
 
 4. **`last_exported_at` als TEXT-Spalte (ISO).** `schema.sql` erhält die
    Spalte für neue DBs; `Repository.__init__` migriert bestehende DBs

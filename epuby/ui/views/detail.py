@@ -4,12 +4,26 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from datetime import datetime, timezone
 
 import flet as ft
 
 from epuby.core.library import Book
 from epuby.ui.context import AppContext
 from epuby.ui.views.reader import open_reader
+
+
+def format_exported(value: str) -> str:
+    """UTC-Zeitstempel aus der DB als lokale Zeit; „–“ wenn nie exportiert."""
+    if not value:
+        return "–"
+    try:
+        ts = datetime.fromisoformat(value.replace(" ", "T"))
+    except ValueError:
+        return value
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return ts.astimezone().strftime("%d.%m.%Y %H:%M")
 
 
 def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> None:
@@ -32,14 +46,21 @@ def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> Non
     desc = re.sub(r"\s+", " ", desc).strip()
 
     def info_row(label: str, value: str) -> ft.Control:
+        return info_row_control(label, ft.Text(value or "–", size=12, expand=True, selectable=True))
+
+    def info_row_control(label: str, value: ft.Control) -> ft.Control:
         return ft.Row(
             [
-                ft.Text(label, size=12, width=90, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(value or "–", size=12, expand=True, selectable=True),
+                ft.Text(label, size=12, width=120, color=ft.Colors.ON_SURFACE_VARIANT),
+                value,
             ],
             spacing=8,
             vertical_alignment=ft.CrossAxisAlignment.START,
         )
+
+    exported_value = ft.Text(
+        format_exported(b.last_exported), size=12, expand=True, selectable=True
+    )
 
     details = ft.Column(
         [
@@ -56,6 +77,7 @@ def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> Non
             info_row("Identifier", ids),
             info_row("Datei", b.path.name),
             info_row("Größe", f"{b.size_mb:.1f} MB"),
+            info_row_control("Zuletzt exportiert", exported_value),
             *(
                 [info_row("Beschreibung", desc[:600] + ("…" if len(desc) > 600 else ""))]
                 if desc
@@ -109,6 +131,15 @@ def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> Non
         page.pop_dialog()
         open_reader(ctx, b)
 
+    async def do_export(e) -> None:
+        target = await ctx.export_book(b)
+        if not target:
+            return
+        fresh = lib.get(b.id)
+        exported_value.value = format_exported(fresh.last_exported if fresh else b.last_exported)
+        if exported_value.parent is not None:
+            exported_value.update()
+
     def confirm_delete(e) -> None:
         def do_delete(e2) -> None:
             trash_path = lib.delete(b)
@@ -149,9 +180,7 @@ def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> Non
             ),
             ft.Container(expand=True),
             ft.TextButton("Zurück", icon=ft.Icons.ARROW_BACK, on_click=lambda e: page.pop_dialog()),
-            ft.OutlinedButton(
-                "Exportieren …", icon=ft.Icons.DOWNLOAD, on_click=lambda e: ctx.export_book(b)
-            ),
+            ft.OutlinedButton("Exportieren …", icon=ft.Icons.DOWNLOAD, on_click=do_export),
             ft.FilledTonalButton("Lesen", icon=ft.Icons.MENU_BOOK, on_click=read),
             ft.FilledButton("Speichern", icon=ft.Icons.SAVE, on_click=save),
         ],
