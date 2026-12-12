@@ -31,12 +31,26 @@ class UiSmokeTest(unittest.TestCase):
         self.assertTrue(callable(books.book_row))
         self.assertIsNotNone(theme.SEED)
 
-    def test_prototype_shim(self):
-        import prototype
+    def test_launcher_scripts(self):
+        import importlib.util
+
+        import prototype  # deprecated Shim, bleibt übergangsweise
         from epuby.ui.app import main, run
 
         self.assertIs(prototype.main, main)
         self.assertIs(prototype.run, run)
+
+        # epuby.py per Dateipfad laden (`import epuby` liefert das Package)
+        spec = importlib.util.spec_from_file_location("epuby_launcher", PROJECT_ROOT / "epuby.py")
+        launcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(launcher)
+        self.assertIs(launcher.main, main)
+        self.assertIs(launcher.run, run)
+
+    def test_package_wins_over_launcher_script(self):
+        import epuby
+
+        self.assertTrue(epuby.__file__.endswith("__init__.py"))
 
     def test_entrypoint_module(self):
         import epuby.__main__ as entry

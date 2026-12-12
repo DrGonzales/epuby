@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Kompatibilitäts-Shim: Die App lebt jetzt in epuby/ui/ (Todo 3).
+"""Deprecated: Kompatibilitäts-Shim für den alten Prototyp-Einstieg.
 
-Start wie gehabt:  .venv/bin/python prototype.py
-Besser:            epuby   (bzw. python -m epuby)
+Bitte `epuby.py` bzw. `epuby` (oder `python -m epuby`) verwenden.
+Dieses Shim bleibt übergangsweise bestehen und wird später entfernt.
 """
 
 from epuby.ui.app import main, run  # noqa: F401

@@ -8,7 +8,7 @@ Entscheidungen & Stand: `KONZEPT.md` · Roadmap: `todos.md` · Specs/Changes: `o
 - Setup: `.venv/bin/python -m pip install -e ".[dev]"`
 - Tests: `.venv/bin/python -m unittest discover -s tests` (unittest, **kein pytest**)
 - Lint/Format: `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .` – müssen sauber sein
-- App: `epuby` (GUI headless nicht startbar; UI-Tests nutzen Stub-Page/Import-Smoke)
+- App: `epuby` (oder `python epuby.py`; GUI headless nicht startbar; UI-Tests nutzen Stub-Page/Import-Smoke)
 
 ## Git: Conventional Commits (Pflicht)
 
