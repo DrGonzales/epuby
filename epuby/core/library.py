@@ -61,6 +61,7 @@ class Book:
     file_hash: str = ""
     file_size: int = 0
     cover_src: str = ""  # Asset-Pfad relativ zum Daten-Ordner (covers/…)
+    last_exported: str = ""  # letzter erfolgreicher Export (UTC, "" = nie)
 
     @property
     def has_cover(self) -> bool:
@@ -193,6 +194,7 @@ class Library:
             file_hash=d["file_hash"] or "",
             file_size=d["file_size"] or 0,
             cover_src=d.get("cover_path") or "",
+            last_exported=d.get("last_exported_at") or "",
         )
 
     def books(
@@ -226,6 +228,7 @@ class Library:
         target.parent.mkdir(parents=True, exist_ok=True)
         target = _unique_path(target)
         shutil.copy2(book.path, target)
+        self.repo.mark_exported([book.id])
         return target
 
     # ---------------------------------------------------------- Löschen

@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS books (
     file_size     INTEGER,
     file_mtime    REAL,
     cover_path    TEXT,                         -- relativ zum Daten-Ordner
+    last_exported_at TEXT,                      -- letzter erfolgreicher Export (UTC)
     added_at      TEXT DEFAULT (datetime('now')),
     updated_at    TEXT
 );

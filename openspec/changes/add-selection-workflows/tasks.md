@@ -2,10 +2,10 @@
 
 ## 1. DB: Export-Zeitstempel + Migration (Core)
 
-- [ ] 1.1 `schema.sql`: Spalte `last_exported_at TEXT` ergänzen; `Repository.__init__`: idempotente ALTER-Migration per `PRAGMA table_info(books)`; `WRITABLE` erweitern
-- [ ] 1.2 `Repository.mark_exported(book_ids)` setzt `datetime('now')`; `Book.last_exported` Feld + `_to_book`-Mapping
-- [ ] 1.3 `Library.export()` setzt Zeitstempel nach erfolgreichem Kopieren
-- [ ] 1.4 Tests: Migration auf Alt-Schema-DB (ohne Spalte), mark_exported, export setzt Zeitstempel; `.venv/bin/python -m unittest discover -s tests` + `ruff check .` + `ruff format --check .`
+- [x] 1.1 `schema.sql`: Spalte `last_exported_at TEXT` ergänzen; `Repository.__init__`: idempotente ALTER-Migration per `PRAGMA table_info(books)`; `WRITABLE` erweitern
+- [x] 1.2 `Repository.mark_exported(book_ids)` setzt `datetime('now')`; `Book.last_exported` Feld + `_to_book`-Mapping
+- [x] 1.3 `Library.export()` setzt Zeitstempel nach erfolgreichem Kopieren
+- [x] 1.4 Tests: Migration auf Alt-Schema-DB (ohne Spalte), mark_exported, export setzt Zeitstempel; `.venv/bin/python -m unittest discover -s tests` + `ruff check .` + `ruff format --check .`
 
 ## 2. Massen-Operationen (Core)
 

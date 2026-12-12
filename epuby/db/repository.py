@@ -31,6 +31,7 @@ WRITABLE = (
     "file_size",
     "file_mtime",
     "cover_path",
+    "last_exported_at",
 )
 
 
@@ -60,6 +61,25 @@ class Repository:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA.read_text(encoding="utf-8"))
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Idempotente Schema-Migrationen für bestehende DBs (additiv)."""
+        cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(books)")}
+        if "last_exported_at" not in cols:
+            self.conn.execute("ALTER TABLE books ADD COLUMN last_exported_at TEXT")
+            self.conn.commit()
+
+    def mark_exported(self, book_ids: list[int]) -> None:
+        """Setzt den Export-Zeitstempel (UTC) für die angegebenen Bücher."""
+        if not book_ids:
+            return
+        placeholders = ", ".join("?" for _ in book_ids)
+        self.conn.execute(
+            f"UPDATE books SET last_exported_at = datetime('now') WHERE id IN ({placeholders})",
+            book_ids,
+        )
+        self.conn.commit()
 
     def close(self) -> None:
         self.conn.close()

@@ -245,6 +245,56 @@ class LibraryTest(unittest.TestCase):
         h = sha256_of(self.archive / "buch1.epub")
         self.assertEqual(len(h), 64)
 
+    def test_export_sets_timestamp(self):
+        self.lib.sync()
+        b = self.lib.books()[0]
+        self.assertEqual(b.last_exported, "")
+        target = Path(self.tmp.name) / "export" / "ziel.epub"
+        self.lib.export(b, target)
+        self.assertNotEqual(self.lib.get(b.id).last_exported, "")
+
+
+class ExportTimestampTest(unittest.TestCase):
+    """Schema-Migration (Alt-DB ohne Spalte) und mark_exported."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tmp.name) / "test.db"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_migration_adds_column_to_old_db(self):
+        repo = Repository(self.db_path)
+        book_id = repo.upsert_book({"title": "Altbestand", "file_path": "alt.epub"})
+        # Alt-Schema simulieren: Spalte entfernen, DB schließen
+        repo.conn.execute("ALTER TABLE books DROP COLUMN last_exported_at")
+        repo.conn.commit()
+        repo.close()
+        repo2 = Repository(self.db_path)  # Migration muss greifen
+        try:
+            cols = {r["name"] for r in repo2.conn.execute("PRAGMA table_info(books)")}
+            self.assertIn("last_exported_at", cols)
+            self.assertEqual(repo2.get_book(book_id)["title"], "Altbestand")
+            repo2.mark_exported([book_id])
+            self.assertTrue(repo2.get_book(book_id)["last_exported_at"])
+        finally:
+            repo2.close()
+
+    def test_mark_exported(self):
+        repo = Repository(self.db_path)
+        try:
+            id1 = repo.upsert_book({"title": "Eins", "file_path": "eins.epub"})
+            id2 = repo.upsert_book({"title": "Zwei", "file_path": "zwei.epub"})
+            repo.mark_exported([id1, id2])
+            self.assertTrue(repo.get_book(id1)["last_exported_at"])
+            self.assertTrue(repo.get_book(id2)["last_exported_at"])
+            before = repo.get_book(id1)["last_exported_at"]
+            repo.mark_exported([])  # No-Op, kein Fehler
+            self.assertEqual(repo.get_book(id1)["last_exported_at"], before)
+        finally:
+            repo.close()
+
 
 class ReaderTest(unittest.TestCase):
     def _make_multi_epub(self, path: Path):
