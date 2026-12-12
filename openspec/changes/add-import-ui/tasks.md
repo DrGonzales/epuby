@@ -14,8 +14,8 @@
 
 ## 3. Abschluss
 
-- [ ] 3.1 Gesamtlauf: alle Tests + `ruff check .` + `ruff format --check .` + `pip check`; GUI-Checklist um Import erweitern und gegen die UI-Flows prüfen
-- [ ] 3.2 Doku: todos.md 14 abhaken, KONZEPT.md §9 (Import-UI, Teststand) aktualisieren und README-Features prüfen
+- [x] 3.1 Gesamtlauf: alle Tests + `ruff check .` + `ruff format --check .` + `pip check`; GUI-Checklist um Import erweitern und gegen die UI-Flows prüfen
+- [x] 3.2 Doku: todos.md 14 abhaken, KONZEPT.md §9 (Import-UI, Teststand) aktualisieren und README-Features prüfen
 
 ## Workflow follow-up
 
