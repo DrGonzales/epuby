@@ -1,0 +1,165 @@
+"""Detail-Dialog: Metadaten bearbeiten (nur DB), Export, Lesen, Speichern, Löschen."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+
+import flet as ft
+
+from epuby.core.library import Book
+from epuby.ui.context import AppContext
+from epuby.ui.views.reader import open_reader
+
+
+def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> None:
+    """Zeigt den Detail-Dialog; on_changed wird nach Speichern/Löschen aufgerufen."""
+    page, lib = ctx.page, ctx.lib
+
+    title_f = ft.TextField(label="Titel", value=b.title, dense=True)
+    authors_f = ft.TextField(
+        label="Autor(en), kommagetrennt", value=", ".join(b.authors), dense=True
+    )
+    series_f = ft.TextField(label="Serie", value=b.series, dense=True)
+    tags_f = ft.TextField(label="Tags, kommagetrennt", value=", ".join(b.tags), dense=True)
+
+    ids = "; ".join(f"{i['scheme']}: {i['value']}" for i in b.identifiers)
+    desc = re.sub(r"<[^>]+>", " ", b.description)
+    desc = re.sub(r"\s+", " ", desc).strip()
+
+    def info_row(label: str, value: str) -> ft.Control:
+        return ft.Row(
+            [
+                ft.Text(label, size=12, width=90, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(value or "–", size=12, expand=True, selectable=True),
+            ],
+            spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.START,
+        )
+
+    details = ft.Column(
+        [
+            ft.Text("Metadaten bearbeiten", size=13, weight=ft.FontWeight.BOLD),
+            title_f,
+            authors_f,
+            series_f,
+            tags_f,
+            ft.Divider(height=16),
+            ft.Text("Datei-Infos (schreibgeschützt)", size=13, weight=ft.FontWeight.BOLD),
+            info_row("Verlag", "; ".join(b.publisher)),
+            info_row("Datum", b.pubdate),
+            info_row("Sprache", b.language),
+            info_row("Identifier", ids),
+            info_row("Datei", b.path.name),
+            info_row("Größe", f"{b.size_mb:.1f} MB"),
+            *(
+                [info_row("Beschreibung", desc[:600] + ("…" if len(desc) > 600 else ""))]
+                if desc
+                else []
+            ),
+        ],
+        spacing=8,
+        scroll=ft.ScrollMode.AUTO,
+        height=480,
+        expand=True,
+    )
+
+    cover_col = ft.Column(
+        [
+            ft.Container(
+                width=200,
+                height=300,
+                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                border_radius=12,
+                content=(
+                    ft.Image(src=b.cover_src, fit=ft.BoxFit.COVER, expand=True, cache_width=400)
+                    if b.has_cover
+                    else ft.Container(
+                        bgcolor=ft.Colors.with_opacity(0.08, ft.Colors.ON_SURFACE),
+                        alignment=ft.Alignment.CENTER,
+                        content=ft.Icon(ft.Icons.BOOK, size=64),
+                    )
+                ),
+            ),
+            ft.Text(
+                f"{b.size_mb:.1f} MB · {b.language.upper()}",
+                size=11,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            ),
+        ],
+        spacing=8,
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+    )
+
+    def save(e) -> None:
+        title = title_f.value.strip() or b.title
+        authors = [a.strip() for a in authors_f.value.split(",") if a.strip()]
+        series = series_f.value.strip()
+        tags = [t.strip() for t in tags_f.value.split(",") if t.strip()]
+        lib.save_edits(b.id, title, authors, series, tags)
+        page.pop_dialog()
+        on_changed()
+        ctx.snack(f"„{title}“ in der Datenbank gespeichert")
+
+    def read(e) -> None:
+        page.pop_dialog()
+        open_reader(ctx, b)
+
+    def confirm_delete(e) -> None:
+        def do_delete(e2) -> None:
+            trash_path = lib.delete(b)
+            page.pop_dialog()  # Rückfrage schließen
+            page.pop_dialog()  # Detail-Dialog schließen
+            on_changed()
+            ctx.snack(f"„{b.title}“ gelöscht – wiederherstellbar in {trash_path.parent}")
+
+        confirm = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Buch löschen?"),
+            content=ft.Text(
+                f"„{b.title}“ wird aus der Bibliothek entfernt. Die EPUB-Datei wandert "
+                f"in den Papierkorb ({lib.archive_dir / '.trash'}) und kann von dort "
+                "wiederhergestellt werden."
+            ),
+            actions=[
+                ft.TextButton("Abbrechen", on_click=lambda e: page.pop_dialog()),
+                ft.FilledButton(
+                    "Löschen",
+                    icon=ft.Icons.DELETE,
+                    on_click=do_delete,
+                    style=ft.ButtonStyle(bgcolor=ft.Colors.ERROR, color=ft.Colors.ON_ERROR),
+                ),
+            ],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        page.show_dialog(confirm)
+
+    dlg = ft.AlertDialog(
+        modal=True,
+        title=ft.Text(b.title, size=18, weight=ft.FontWeight.BOLD),
+        content=ft.Container(
+            width=880,
+            content=ft.Row(
+                [cover_col, ft.Container(width=20), details],
+                vertical_alignment=ft.CrossAxisAlignment.START,
+                spacing=0,
+            ),
+        ),
+        actions=[
+            ft.TextButton(
+                "Löschen",
+                icon=ft.Icons.DELETE_OUTLINE,
+                on_click=confirm_delete,
+                style=ft.ButtonStyle(color=ft.Colors.ERROR),
+            ),
+            ft.Container(expand=True),
+            ft.TextButton("Zurück", icon=ft.Icons.ARROW_BACK, on_click=lambda e: page.pop_dialog()),
+            ft.OutlinedButton(
+                "Exportieren …", icon=ft.Icons.DOWNLOAD, on_click=lambda e: ctx.export_book(b)
+            ),
+            ft.FilledTonalButton("Lesen", icon=ft.Icons.MENU_BOOK, on_click=read),
+            ft.FilledButton("Speichern", icon=ft.Icons.SAVE, on_click=save),
+        ],
+        actions_alignment=ft.MainAxisAlignment.END,
+    )
+    page.show_dialog(dlg)

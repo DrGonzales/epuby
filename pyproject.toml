@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "epuby"
+version = "0.1.0"
+description = "EPUB-Bibliotheksverwaltung: Flet-UI (Dark Mode), SQLite/FTS5, Markdown-Reader"
+requires-python = ">=3.10"
+readme = "README.md"
+dependencies = [
+    "flet[all]==1.1.4",        # all = desktop + cli (für flet build, M5) + web
+    "markdownify==1.2.4",      # XHTML -> Markdown im Reader
+    "beautifulsoup4==4.15.0",  # direkt in epuby/core/reader.py genutzt
+    "tomli>=2.0; python_version < '3.11'",  # TOML-Konfig auf Python 3.10
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.14,<1"]
+
+[project.scripts]
+epuby = "epuby.ui.app:run"            # Desktop-App
+epuby-import = "import_epubs:main"    # CLI-Import (import/ -> archive/)
+
+[tool.setuptools]
+# Übergangsweise Top-Level-Module (Shim bzw. CLI), App liegt in epuby/ui/
+py-modules = ["prototype", "import_epubs"]
+
+[tool.setuptools.packages.find]
+include = ["epuby*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]  # Zeilenlänge macht der Formatter

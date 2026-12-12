@@ -1,0 +1,245 @@
+"""Bibliotheks-Service: Archiv scannen/synchronisieren, Cover-Cache, Export.
+
+Datenablage: laut Konfiguration (epuby/core/config.py), Default ~/epuby/db
+bzw. ~/epuby/archive; portabel über epuby.toml im Projektordner.
+Das Archiv bleibt die Quelle der Wahrheit für Dateien; die DB hält Metadaten,
+manuelle Änderungen (Titel, Autoren, Serie, Tags) und den Cover-Cache.
+"""
+
+import hashlib
+import logging
+import re
+import shutil
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from epuby.core.config import Config, load_config
+from epuby.core.epub import extract_cover, image_extension, read_metadata
+from epuby.core.naming import build_filename
+from epuby.db.repository import Repository
+
+log = logging.getLogger(__name__)
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def sha256_of(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _unique_path(target: Path) -> Path:
+    """Hängt bei Namenskollisionen eine Nummer an: name (2).epub."""
+    if not target.exists():
+        return target
+    i = 2
+    while True:
+        cand = target.with_name(f"{target.stem} ({i}){target.suffix}")
+        if not cand.exists():
+            return cand
+        i += 1
+
+
+@dataclass
+class Book:
+    id: int
+    path: Path
+    title: str
+    authors: list[str] = field(default_factory=list)
+    author_sort: str = ""
+    series: str = ""
+    tags: list[str] = field(default_factory=list)
+    language: str = ""
+    publisher: list[str] = field(default_factory=list)
+    pubdate: str = ""
+    identifiers: list[dict[str, str]] = field(default_factory=list)
+    description: str = ""
+    rating: int = 0
+    file_hash: str = ""
+    file_size: int = 0
+    cover_src: str = ""  # Asset-Pfad relativ zum Daten-Ordner (covers/…)
+
+    @property
+    def has_cover(self) -> bool:
+        return bool(self.cover_src)
+
+    @property
+    def authors_text(self) -> str:
+        return ", ".join(self.authors) or "Unbekannt"
+
+    @property
+    def year(self) -> str:
+        m = re.search(r"\d{4}", self.pubdate or "")
+        return m.group(0) if m else ""
+
+    @property
+    def size_mb(self) -> float:
+        return (self.file_size or 0) / 1_000_000
+
+    def suggested_filename(self) -> str:
+        return build_filename({"title": self.title, "authors": self.authors})
+
+
+class Library:
+    def __init__(
+        self,
+        archive_dir: Path | None = None,
+        data_dir: Path | None = None,
+        config: Config | None = None,
+    ):
+        if archive_dir is None or data_dir is None:
+            cfg = config if config is not None else load_config()
+            archive_dir = archive_dir if archive_dir is not None else cfg.archive_dir
+            data_dir = data_dir if data_dir is not None else cfg.db_dir
+        self.archive_dir = Path(archive_dir)
+        self.data_dir = Path(data_dir)
+        self.covers_dir = self.data_dir / "covers"
+        self.covers_dir.mkdir(parents=True, exist_ok=True)
+        self.repo = Repository(self.data_dir / "library.db")
+        self.repo.set_setting("archive_dir", str(self.archive_dir))
+
+    def close(self) -> None:
+        self.repo.close()
+
+    # ------------------------------------------------------------- Sync
+
+    def sync(self) -> dict[str, int]:
+        """Gleicht das Archiv mit der DB ab: neu/geändert/entfernt.
+
+        Schnellprüfung über Größe + mtime; SHA-256 nur bei Verdacht auf Änderung.
+        Manuelle Felder (series, tags, rating, sort_title) bleiben erhalten.
+        """
+        stats = {"added": 0, "updated": 0, "removed": 0, "unchanged": 0, "failed": 0}
+        existing = {b["file_path"]: b for b in self.repo.all_books()}
+        seen = set()
+
+        for p in sorted(self.archive_dir.iterdir()):
+            if not p.is_file() or p.suffix.lower() != ".epub":
+                continue
+            rel = p.name
+            seen.add(rel)
+            st = p.stat()
+            old = existing.get(rel)
+            if old and old["file_size"] == st.st_size and old["file_mtime"] == st.st_mtime:
+                stats["unchanged"] += 1
+                continue
+            try:
+                file_hash = sha256_of(p)
+                if old and old["file_hash"] == file_hash:
+                    self.repo.update_book(old["id"], file_size=st.st_size, file_mtime=st.st_mtime)
+                    stats["unchanged"] += 1
+                    continue
+                meta = read_metadata(p)
+                cover_rel = self._cache_cover(p, file_hash)
+                data = {
+                    "title": meta["title"] or p.stem,
+                    "authors": meta["authors"],
+                    "author_sort": meta["author_sort"]
+                    or (meta["authors"][0] if meta["authors"] else ""),
+                    "language": (meta["language"] or [""])[0],
+                    "publisher": meta["publisher"],
+                    "pubdate": (meta["date"] or [""])[0],
+                    "identifiers": meta["identifiers"],
+                    "description": "\n".join(meta["description"]),
+                    "file_path": rel,
+                    "file_hash": file_hash,
+                    "file_size": st.st_size,
+                    "file_mtime": st.st_mtime,
+                    "cover_path": cover_rel,
+                }
+                self.repo.upsert_book(data)
+                stats["updated" if old else "added"] += 1
+            except Exception as exc:
+                log.error("Fehler beim Import von %s: %s", p.name, exc)
+                stats["failed"] += 1
+
+        for rel, old in existing.items():
+            if rel not in seen:
+                self.repo.delete_book(old["id"])
+                stats["removed"] += 1
+        return stats
+
+    def _cache_cover(self, epub_path: Path, file_hash: str) -> str:
+        cover = extract_cover(epub_path)
+        if not cover:
+            return ""
+        rel = f"covers/{file_hash[:16]}{image_extension(cover)}"
+        target = self.data_dir / rel
+        if not target.exists():
+            target.write_bytes(cover)
+        return rel
+
+    # ------------------------------------------------------------ Lesen
+
+    def _to_book(self, d: dict) -> Book:
+        return Book(
+            id=d["id"],
+            path=self.archive_dir / d["file_path"],
+            title=d["title"],
+            authors=d["authors"],
+            author_sort=d["author_sort"],
+            series=d["series"],
+            tags=d["tags"],
+            language=d["language"],
+            publisher=d["publisher"],
+            pubdate=d["pubdate"],
+            identifiers=d["identifiers"],
+            description=d["description"],
+            rating=d["rating"],
+            file_hash=d["file_hash"] or "",
+            file_size=d["file_size"] or 0,
+            cover_src=d.get("cover_path") or "",
+        )
+
+    def books(
+        self, query: str = "", author: str = "", language: str = "", sort: str = "title"
+    ) -> list[Book]:
+        return [self._to_book(d) for d in self.repo.list_books(query, author, language, sort)]
+
+    def get(self, book_id: int) -> Book | None:
+        d = self.repo.get_book(book_id)
+        return self._to_book(d) if d else None
+
+    # --------------------------------------------------------- Schreiben
+
+    def save_edits(
+        self, book_id: int, title: str, authors: list[str], series: str, tags: list[str]
+    ) -> None:
+        self.repo.update_book(
+            book_id,
+            title=title,
+            authors=authors,
+            author_sort=authors[0] if authors else "",
+            series=series,
+            tags=tags,
+        )
+
+    # ----------------------------------------------------------- Export
+
+    def export(self, book: Book, target: Path) -> Path:
+        """Kopiert die EPUB an den Zielort (Original bleibt unverändert)."""
+        target = Path(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target = _unique_path(target)
+        shutil.copy2(book.path, target)
+        return target
+
+    # ---------------------------------------------------------- Löschen
+
+    def delete(self, book: Book) -> Path:
+        """Entfernt das Buch aus der DB; die EPUB wandert in den Papierkorb.
+
+        Papierkorb = ``.trash/`` im Archiv (vom Sync ignoriert); die Datei
+        bleibt dort wiederherstellbar. Liefert den Papierkorb-Pfad zurück.
+        """
+        trash = self.archive_dir / ".trash"
+        trash.mkdir(parents=True, exist_ok=True)
+        target = _unique_path(trash / book.path.name)
+        if book.path.exists():
+            shutil.move(str(book.path), str(target))
+        self.repo.delete_book(book.id)
+        log.info("Gelöscht: %s -> %s", book.path.name, target)
+        return target

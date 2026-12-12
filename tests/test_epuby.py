@@ -1,0 +1,341 @@
+"""Tests für epuby.core (Library) und epuby.db (Repository) – M1.
+
+Aufruf:  .venv/bin/python -m unittest discover -s tests -v
+"""
+
+import base64
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from epuby.core.library import Library, sha256_of  # noqa: E402
+from epuby.db.repository import Repository  # noqa: E402
+
+PNG_1PX = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
+
+CONTAINER = """<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+ <rootfiles>
+  <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+ </rootfiles>
+</container>"""
+
+
+def make_epub(
+    path: Path,
+    title="Testbuch",
+    authors=("Autor, Test",),
+    lang="de",
+    date="2020-01-01",
+    description="Ein Buch über Drachen und Ritter.",
+    cover=True,
+):
+    creators = "".join(f"<dc:creator>{a}</dc:creator>" for a in authors)
+    cover_item = (
+        ('<item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/>')
+        if cover
+        else ""
+    )
+    opf = f"""<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+ <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:identifier id="uid">urn:isbn:9780000000002</dc:identifier>
+  <dc:title>{title}</dc:title>
+  {creators}
+  <dc:language>{lang}</dc:language>
+  <dc:date>{date}</dc:date>
+  <dc:publisher>Testverlag</dc:publisher>
+  <dc:description>{description}</dc:description>
+ </metadata>
+ <manifest>
+  {cover_item}
+  <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+ </manifest>
+ <spine><itemref idref="ch1"/></spine>
+</package>"""
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("mimetype", "application/epub+zip")
+        zf.writestr("META-INF/container.xml", CONTAINER)
+        zf.writestr("OEBPS/content.opf", opf)
+        zf.writestr("OEBPS/ch1.xhtml", "<html><body><p>Kapitel 1</p></body></html>")
+        if cover:
+            zf.writestr("OEBPS/cover.png", PNG_1PX)
+
+
+class RepositoryTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repository(Path(self.tmp.name) / "test.db")
+        self.id = self.repo.upsert_book(
+            {
+                "title": "Der Drachenreiter",
+                "authors": ["Müller, Anna"],
+                "publisher": ["Testverlag"],
+                "description": "Ein Buch über Drachen.",
+                "language": "de",
+                "file_path": "drachen.epub",
+            }
+        )
+        self.repo.upsert_book(
+            {
+                "title": "Die Vegetarierin",
+                "authors": ["Kang, Han"],
+                "language": "de",
+                "file_path": "vegetarierin.epub",
+            }
+        )
+
+    def tearDown(self):
+        self.repo.close()
+        self.tmp.cleanup()
+
+    def test_insert_and_decode(self):
+        b = self.repo.get_book(self.id)
+        self.assertEqual(b["title"], "Der Drachenreiter")
+        self.assertEqual(b["authors"], ["Müller, Anna"])
+        self.assertEqual(self.repo.count(), 2)
+
+    def test_upsert_same_path_no_duplicate(self):
+        self.repo.upsert_book({"title": "Neu", "file_path": "drachen.epub"})
+        self.assertEqual(self.repo.count(), 2)
+        self.assertEqual(self.repo.get_book(self.id)["title"], "Neu")
+
+    def test_fts_description_and_prefix(self):
+        self.assertEqual(len(self.repo.list_books(query="drachen")), 1)
+        self.assertEqual(len(self.repo.list_books(query="drach")), 1)  # Präfix
+        self.assertEqual(len(self.repo.list_books(query="vegetarierin")), 1)
+        self.assertEqual(len(self.repo.list_books(query="xyzabc")), 0)
+
+    def test_author_filter(self):
+        self.assertEqual(len(self.repo.list_books(author="Kang, Han")), 1)
+        self.assertEqual(len(self.repo.list_books(author="Niemand")), 0)
+        self.assertEqual(self.repo.authors(), ["Kang, Han", "Müller, Anna"])
+
+    def test_update_reindexes_fts(self):
+        self.repo.update_book(self.id, title="Der Ritter")
+        self.assertEqual(len(self.repo.list_books(query="ritter")), 1)
+        self.assertEqual(len(self.repo.list_books(query="drachenreiter")), 0)
+
+    def test_delete_removes_from_fts(self):
+        self.repo.delete_book(self.id)
+        self.assertEqual(self.repo.count(), 1)
+        self.assertEqual(len(self.repo.list_books(query="drachen")), 0)
+
+    def test_settings(self):
+        self.repo.set_setting("archive_dir", "/tmp/archiv")
+        self.assertEqual(self.repo.get_setting("archive_dir"), "/tmp/archiv")
+        self.repo.set_setting("archive_dir", "/neu")
+        self.assertEqual(self.repo.get_setting("archive_dir"), "/neu")
+        self.assertEqual(self.repo.get_setting("fehlt", "std"), "std")
+
+
+class LibraryTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.archive = root / "archive"
+        self.archive.mkdir()
+        self.data = root / "data"
+        make_epub(self.archive / "buch1.epub", title="Drachenbuch", authors=("Müller, Anna",))
+        make_epub(
+            self.archive / "buch2.epub", title="Ritterbuch", authors=("Kang, Han",), cover=False
+        )
+        self.lib = Library(self.archive, self.data)
+
+    def tearDown(self):
+        self.lib.close()
+        self.tmp.cleanup()
+
+    def test_sync_imports_and_caches_covers(self):
+        stats = self.lib.sync()
+        self.assertEqual(stats["added"], 2)
+        books = self.lib.books()
+        self.assertEqual(len(books), 2)
+        with_cover = [b for b in books if b.has_cover]
+        self.assertEqual(len(with_cover), 1)
+        self.assertTrue((self.data / with_cover[0].cover_src).exists())
+        self.assertTrue(list((self.data / "covers").iterdir()))
+
+    def test_edits_persist_across_instances(self):
+        self.lib.sync()
+        b = self.lib.books(query="drachen")[0]
+        self.lib.save_edits(
+            b.id,
+            "Drachenbuch (Überarbeitet)",
+            ["Müller, Anna"],
+            "Drachen-Saga",
+            ["fantasy", "favorit"],
+        )
+        self.lib.close()
+        lib2 = Library(self.archive, self.data)
+        b2 = lib2.get(b.id)
+        self.assertEqual(b2.series, "Drachen-Saga")
+        self.assertEqual(b2.tags, ["fantasy", "favorit"])
+        self.assertEqual(len(lib2.books(query="fantasy")), 1)  # Tags im FTS
+        lib2.close()
+        self.lib = Library(self.archive, self.data)  # für tearDown
+
+    def test_resync_unchanged_and_manual_fields_kept(self):
+        self.lib.sync()
+        b = self.lib.books()[0]
+        self.lib.save_edits(b.id, b.title, b.authors, "Serie X", ["tag1"])
+        stats = self.lib.sync()
+        self.assertEqual(stats["unchanged"], 2)
+        self.assertEqual(self.lib.get(b.id).series, "Serie X")
+
+    def test_changed_file_updated_removed_file_deleted(self):
+        self.lib.sync()
+        (self.archive / "buch2.epub").unlink()
+        make_epub(
+            self.archive / "buch1.epub",
+            title="Drachenbuch Neuauflage",
+            authors=("Müller, Anna",),
+            date="2024-05-05",
+        )
+        stats = self.lib.sync()
+        self.assertEqual(stats["removed"], 1)
+        self.assertEqual(stats["updated"], 1)
+        self.assertEqual(self.lib.repo.count(), 1)
+        self.assertEqual(self.lib.books()[0].title, "Drachenbuch Neuauflage")
+
+    def test_delete_moves_to_trash_and_stays_out_of_sync(self):
+        self.lib.sync()
+        b = self.lib.books(query="drachen")[0]
+        target = self.lib.delete(b)
+        self.assertEqual(target.parent, self.archive / ".trash")
+        self.assertTrue(target.exists())
+        self.assertFalse(b.path.exists())
+        self.assertEqual(self.lib.repo.count(), 1)
+        self.assertIsNone(self.lib.get(b.id))
+        # Sync ignoriert den Papierkorb: Buch kommt nicht zurück
+        stats = self.lib.sync()
+        self.assertEqual(stats["added"], 0)
+        self.assertEqual(self.lib.repo.count(), 1)
+
+    def test_delete_collision_numbers_file(self):
+        self.lib.sync()
+        b = self.lib.books(query="drachen")[0]
+        t1 = self.lib.delete(b)
+        make_epub(self.archive / b.path.name, title="Drachenbuch", authors=("Müller, Anna",))
+        self.lib.sync()
+        b2 = self.lib.books(query="drachen")[0]
+        t2 = self.lib.delete(b2)
+        self.assertEqual(t2.name, f"{t1.stem} (2){t1.suffix}")
+        self.assertTrue(t1.exists())
+
+    def test_export_copies_and_handles_collision(self):
+        self.lib.sync()
+        b = self.lib.books()[0]
+        target = Path(self.tmp.name) / "export" / "ziel.epub"
+        out = self.lib.export(b, target)
+        self.assertEqual(out.read_bytes(), b.path.read_bytes())
+        out2 = self.lib.export(b, target)
+        self.assertEqual(out2.name, "ziel (2).epub")
+        self.assertEqual(sha256_of(out), sha256_of(b.path))
+
+    def test_hash(self):
+        h = sha256_of(self.archive / "buch1.epub")
+        self.assertEqual(len(h), 64)
+
+
+class ReaderTest(unittest.TestCase):
+    def _make_multi_epub(self, path: Path):
+        opf = """<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="uid">
+ <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:identifier id="uid">urn:isbn:9780000000002</dc:identifier>
+  <dc:title>Lesetest</dc:title><dc:language>de</dc:language>
+ </metadata>
+ <manifest>
+  <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+  <item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+  <item id="c2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
+  <item id="pic" href="images/pic.png" media-type="image/png"/>
+ </manifest>
+ <spine toc="ncx"><itemref idref="c1"/><itemref idref="c2"/></spine>
+</package>"""
+        ncx = """<?xml version="1.0"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/">
+ <navMap>
+  <navPoint><navLabel><text>Der Anfang</text></navLabel><content src="ch1.xhtml"/></navPoint>
+  <navPoint><navLabel><text>Das Ende</text></navLabel><content src="ch2.xhtml"/></navPoint>
+ </navMap>
+</ncx>"""
+        ch1 = (
+            "<html><body><h1>Kapitel Eins</h1><p>Es war <em>eine</em> dunkle "
+            "<strong>Sturm</strong>nacht.</p>"
+            '<img src="images/pic.png" alt="Bild"/></body></html>'
+        )
+        ch2 = "<html><body><h1>Kapitel Zwei</h1><p>Fortsetzung folgt.</p></body></html>"
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("META-INF/container.xml", CONTAINER)
+            zf.writestr("OEBPS/content.opf", opf)
+            zf.writestr("OEBPS/toc.ncx", ncx)
+            zf.writestr("OEBPS/ch1.xhtml", ch1)
+            zf.writestr("OEBPS/ch2.xhtml", ch2)
+            zf.writestr("OEBPS/images/pic.png", PNG_1PX)
+
+    def test_chapters_toc_markdown_images(self):
+        from epuby.core.reader import EpubReader
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            epub = root / "lesetest.epub"
+            self._make_multi_epub(epub)
+            reader = EpubReader(epub, root / "data")
+            self.assertEqual(len(reader.chapters), 2)
+            self.assertEqual(reader.chapters[0].title, "Der Anfang")
+            self.assertEqual(reader.chapters[1].title, "Das Ende")
+            md = reader.chapter_markdown(0)
+            self.assertIn("# Kapitel Eins", md)
+            self.assertIn("*eine*", md)
+            self.assertIn("**Sturm**", md)
+            self.assertIn(
+                f"reader/lesetest_{epub.stat().st_size}_{int(epub.stat().st_mtime)}/OEBPS/images/pic.png",
+                md,
+            )
+            self.assertTrue((reader.extract_dir / "OEBPS/ch1.xhtml").exists())
+            # interne Links (Inhaltsverzeichnis) einem Kapitel zuordnen
+            self.assertEqual(reader.find_chapter("ch2.xhtml", relative_to="OEBPS/ch1.xhtml"), 1)
+            self.assertIsNone(reader.find_chapter("gibtsnicht.xhtml"))
+
+
+class ImportCliTest(unittest.TestCase):
+    """Regression: import_epubs.py funktioniert nach dem Refactoring weiter."""
+
+    def test_cli_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            imp, arch = root / "import", root / "archive"
+            imp.mkdir()
+            make_epub(imp / "original.epub", title="CLI-Buch", authors=("Test, Autor",))
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(PROJECT_ROOT / "import_epubs.py"),
+                    "--import-dir",
+                    str(imp),
+                    "--archive-dir",
+                    str(arch),
+                    "--json",
+                    str(root / "metadata.json"),
+                ],
+                capture_output=True,
+                text=True,
+                cwd=PROJECT_ROOT,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((arch / "CLI-Buch - Test, Autor.epub").exists())
+            self.assertIn("CLI-Buch", (root / "metadata.json").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
