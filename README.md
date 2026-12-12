@@ -150,7 +150,7 @@ einmal mit `epuby` prüfen:
 Spec-getriebene Entwicklung mit [OpenSpec](https://openspec.dev) (CLI ≥ 2.4,
 `npm install -g @fission-ai/openspec`):
 
-- `openspec/specs/` – Baseline-Specs des Ist-Zustands (10 Fähigkeiten, z. B.
+- `openspec/specs/` – Baseline-Specs des Ist-Zustands (9 Fähigkeiten, z. B.
   `library-sync`, `export`, `reader`); Anforderungen mit WHEN/THEN-Szenarien.
 - `openspec/changes/` – geplante Änderungen als Proposal + Spec-Deltas + Design +
   Tasks; fertig implementierte Changes werden archiviert und mergen ihre Deltas
@@ -164,7 +164,7 @@ Aktuell: `add-selection-workflows` (Mehrfachauswahl, Massen-Export,
 Gruppen-Meta-Edit, Kontextmenü + Internet-Suche, Export-Vermerk),
 `add-filter-counts` (Facetten-Zähler) und `add-import-ui` (Ordnerimport mit
 SHA-256-Dublettenprüfung) sind implementiert und archiviert; die Deltas sind in
-den Baseline-Specs (10 Fähigkeiten).
+den Baseline-Specs (9 Fähigkeiten).
 
 ### Commit-Konvention (Git)
 
