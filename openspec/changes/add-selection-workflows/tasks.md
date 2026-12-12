@@ -9,10 +9,10 @@
 
 ## 2. Massen-Operationen (Core)
 
-- [ ] 2.1 `Library.export_many(books, target_dir)`: Kopien mit `suggested_filename()` + `_unique_path()`, Fehler pro Buch abfangen, Zeitstempel nur bei Erfolg, Ergebnis-Dict (exportiert/fehlgeschlagen)
-- [ ] 2.2 `Library.save_edits_many(ids, series, tags)`: nur ausgefüllte Felder anwenden (Tags ersetzen), FTS sofort wirksam
-- [ ] 2.3 `Library.delete_many(books)`: je Buch `delete()` (Papierkorb-Nummerierung), Ergebnisliste
-- [ ] 2.4 Tests für alle drei Funktionen inkl. Kollisionen, Teilausfall, leere Felder; Tests + ruff
+- [x] 2.1 `Library.export_many(books, target_dir)`: Kopien mit `suggested_filename()` + `_unique_path()`, Fehler pro Buch abfangen, Zeitstempel nur bei Erfolg, Ergebnis-Dict (exportiert/fehlgeschlagen)
+- [x] 2.2 `Library.save_edits_many(ids, series, tags)`: nur ausgefüllte Felder anwenden (Tags ersetzen), FTS sofort wirksam
+- [x] 2.3 `Library.delete_many(books)`: je Buch `delete()` (Papierkorb-Nummerierung), Ergebnisliste
+- [x] 2.4 Tests für alle drei Funktionen inkl. Kollisionen, Teilausfall, leere Felder; Tests + ruff
 
 ## 3. Auswahl-Infrastruktur (UI)
 

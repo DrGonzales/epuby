@@ -296,6 +296,86 @@ class ExportTimestampTest(unittest.TestCase):
             repo.close()
 
 
+class BulkOperationsTest(unittest.TestCase):
+    """export_many / save_edits_many / delete_many (Todo 10, Spec-Deltas)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.archive = root / "archive"
+        self.archive.mkdir()
+        self.data = root / "data"
+        for i, title in enumerate(("Drachenbuch", "Ritterbuch", "Seefahrtbuch"), start=1):
+            make_epub(self.archive / f"buch{i}.epub", title=title, authors=("Müller, Anna",))
+        self.lib = Library(self.archive, self.data)
+        self.lib.sync()
+
+    def tearDown(self):
+        self.lib.close()
+        self.tmp.cleanup()
+
+    def test_export_many_copies_and_marks(self):
+        books = self.lib.books()
+        target_dir = Path(self.tmp.name) / "export"
+        result = self.lib.export_many(books, target_dir)
+        self.assertEqual(len(result["exported"]), 3)
+        self.assertEqual(result["failed"], [])
+        for path in result["exported"]:
+            self.assertTrue(path.exists())
+        for b in books:
+            self.assertTrue(b.path.exists())  # Originale bleiben
+            self.assertNotEqual(self.lib.get(b.id).last_exported, "")
+
+    def test_export_many_collision_numbers(self):
+        books = self.lib.books()[:1]
+        target_dir = Path(self.tmp.name) / "export"
+        target_dir.mkdir()
+        first = target_dir / books[0].suggested_filename()
+        first.write_bytes(b"bestehend")
+        result = self.lib.export_many(books, target_dir)
+        self.assertEqual(result["exported"][0].name, f"{first.stem} (2){first.suffix}")
+        self.assertEqual(first.read_bytes(), b"bestehend")
+
+    def test_export_many_partial_failure(self):
+        books = self.lib.books()
+        books[0].path.unlink()  # Datei fehlt -> Teilausfall
+        result = self.lib.export_many(books, Path(self.tmp.name) / "export")
+        self.assertEqual(len(result["exported"]), 2)
+        self.assertEqual(len(result["failed"]), 1)
+        self.assertEqual(result["failed"][0][0], books[0].title)
+        self.assertEqual(self.lib.get(books[0].id).last_exported, "")
+        self.assertNotEqual(self.lib.get(books[1].id).last_exported, "")
+
+    def test_save_edits_many_only_filled_fields(self):
+        ids = [b.id for b in self.lib.books()]
+        changed = self.lib.save_edits_many(ids, series="Saga X", tags=None)
+        self.assertEqual(changed, 3)
+        for b in self.lib.books():
+            self.assertEqual(b.series, "Saga X")
+            self.assertEqual(b.tags, [])  # leeres Feld ändert nichts
+        self.lib.save_edits_many(ids, series="", tags=["urlaub", "favorit"])
+        for b in self.lib.books():
+            self.assertEqual(b.series, "Saga X")  # unverändert
+            self.assertEqual(b.tags, ["urlaub", "favorit"])  # ersetzt
+        self.assertEqual(len(self.lib.books(query="urlaub")), 3)  # FTS sofort wirksam
+
+    def test_save_edits_many_empty_is_noop(self):
+        ids = [b.id for b in self.lib.books()]
+        self.assertEqual(self.lib.save_edits_many(ids, series=None, tags=None), 0)
+        self.assertEqual(self.lib.save_edits_many(ids, series="  ", tags=["  "]), 0)
+
+    def test_delete_many_moves_all_to_trash(self):
+        books = self.lib.books()
+        paths = self.lib.delete_many(books)
+        self.assertEqual(len(paths), 3)
+        for p in paths:
+            self.assertEqual(p.parent, self.archive / ".trash")
+            self.assertTrue(p.exists())
+        self.assertEqual(self.lib.repo.count(), 0)
+        stats = self.lib.sync()
+        self.assertEqual(stats["added"], 0)  # Papierkorb wird ignoriert
+
+
 class ReaderTest(unittest.TestCase):
     def _make_multi_epub(self, path: Path):
         opf = """<?xml version="1.0"?>

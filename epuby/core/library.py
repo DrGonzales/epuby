@@ -220,6 +220,27 @@ class Library:
             tags=tags,
         )
 
+    def save_edits_many(
+        self, ids: list[int], series: str | None = None, tags: list[str] | None = None
+    ) -> int:
+        """Setzt Serie/Tags für mehrere Bücher; nur ausgefüllte Felder wirken.
+
+        Leere/None-Felder lassen bestehende Werte unverändert; Tags werden ersetzt
+        (nicht gemergt). Liefert die Anzahl geänderter Bücher.
+        """
+        fields: dict = {}
+        if series is not None and series.strip():
+            fields["series"] = series.strip()
+        if tags:
+            cleaned = [t.strip() for t in tags if t.strip()]
+            if cleaned:
+                fields["tags"] = cleaned
+        if not fields:
+            return 0
+        for book_id in ids:
+            self.repo.update_book(book_id, **fields)
+        return len(ids)
+
     # ----------------------------------------------------------- Export
 
     def export(self, book: Book, target: Path) -> Path:
@@ -230,6 +251,31 @@ class Library:
         shutil.copy2(book.path, target)
         self.repo.mark_exported([book.id])
         return target
+
+    def export_many(self, books: list[Book], target_dir: Path) -> dict:
+        """Kopiert mehrere Bücher in einen Zielordner (Originale bleiben im Archiv).
+
+        Je Buch „Titel - Autor.epub“ mit Kollisionsnummerierung; Fehler pro Buch
+        werden abgefangen. Ergebnis: {"exported": [Pfade], "failed": [(Titel, Fehler)]}.
+        Export-Zeitstempel nur für erfolgreich exportierte Bücher.
+        """
+        target_dir = Path(target_dir)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        exported: list[Path] = []
+        failed: list[tuple[str, str]] = []
+        ok_ids: list[int] = []
+        for book in books:
+            try:
+                target = _unique_path(target_dir / book.suggested_filename())
+                shutil.copy2(book.path, target)
+                exported.append(target)
+                ok_ids.append(book.id)
+            except Exception as exc:
+                log.error("Export fehlgeschlagen: %s: %s", book.path.name, exc)
+                failed.append((book.title, str(exc)))
+        if ok_ids:
+            self.repo.mark_exported(ok_ids)
+        return {"exported": exported, "failed": failed}
 
     # ---------------------------------------------------------- Löschen
 
@@ -247,3 +293,7 @@ class Library:
         self.repo.delete_book(book.id)
         log.info("Gelöscht: %s -> %s", book.path.name, target)
         return target
+
+    def delete_many(self, books: list[Book]) -> list[Path]:
+        """Löscht mehrere Bücher (Papierkorb + DB); liefert die Papierkorb-Pfade."""
+        return [self.delete(book) for book in books]
