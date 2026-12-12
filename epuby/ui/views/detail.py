@@ -16,6 +16,10 @@ def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> Non
     """Zeigt den Detail-Dialog; on_changed wird nach Speichern/Löschen aufgerufen."""
     page, lib = ctx.page, ctx.lib
 
+    # Metadaten nutzen die Fensterhöhe: Scrollleiste erst, wenn wirklich nötig
+    win_h = getattr(getattr(page, "window", None), "height", None) or 860
+    body_h = max(360, min(640, int(win_h) - 230))
+
     title_f = ft.TextField(label="Titel", value=b.title, dense=True)
     authors_f = ft.TextField(
         label="Autor(en), kommagetrennt", value=", ".join(b.authors), dense=True
@@ -60,15 +64,15 @@ def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> Non
         ],
         spacing=8,
         scroll=ft.ScrollMode.AUTO,
-        height=480,
+        height=body_h,
         expand=True,
     )
 
     cover_col = ft.Column(
         [
             ft.Container(
-                width=200,
-                height=300,
+                width=220,
+                height=330,
                 clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
                 border_radius=12,
                 content=(
@@ -134,18 +138,9 @@ def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> Non
         )
         page.show_dialog(confirm)
 
-    dlg = ft.AlertDialog(
-        modal=True,
-        title=ft.Text(b.title, size=18, weight=ft.FontWeight.BOLD),
-        content=ft.Container(
-            width=880,
-            content=ft.Row(
-                [cover_col, ft.Container(width=20), details],
-                vertical_alignment=ft.CrossAxisAlignment.START,
-                spacing=0,
-            ),
-        ),
-        actions=[
+    # Buttons als explizite Reihe am Ende des Inhalts (kein Umbruch wie in actions)
+    button_row = ft.Row(
+        [
             ft.TextButton(
                 "Löschen",
                 icon=ft.Icons.DELETE_OUTLINE,
@@ -160,6 +155,26 @@ def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> Non
             ft.FilledTonalButton("Lesen", icon=ft.Icons.MENU_BOOK, on_click=read),
             ft.FilledButton("Speichern", icon=ft.Icons.SAVE, on_click=save),
         ],
-        actions_alignment=ft.MainAxisAlignment.END,
+        spacing=8,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+    )
+
+    dlg = ft.AlertDialog(
+        modal=True,
+        title=ft.Text(b.title, size=18, weight=ft.FontWeight.BOLD),
+        content=ft.Container(
+            width=920,
+            content=ft.Column(
+                [
+                    ft.Row(
+                        [cover_col, ft.Container(width=24), details],
+                        vertical_alignment=ft.CrossAxisAlignment.START,
+                        spacing=0,
+                    ),
+                    button_row,
+                ],
+                spacing=14,
+            ),
+        ),
     )
     page.show_dialog(dlg)
