@@ -84,5 +84,5 @@ jobs:
             --title "epuby (latest)" \
             --notes "Automatischer Build von \`main\` @ \`${GITHUB_SHA::7}\` – [Workflow-Run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
 
-Linux: \`epuby-linux-x86_64\` (Ubuntu 22.04+, x86_64, GTK 3) – ggf. \`chmod +x\` nötig. Windows: \`epuby-windows-x86_64.exe\` (x64)." \
+          Linux: \`epuby-linux-x86_64\` (Ubuntu 22.04+, x86_64, GTK 3) – ggf. \`chmod +x\` nötig. Windows: \`epuby-windows-x86_64.exe\` (x64)." \
             --latest
