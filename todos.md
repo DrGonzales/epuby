@@ -21,12 +21,13 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 ## Phase C – Workflows vervollständigen (M3/M4-Reste)
 
-> Spec-getrieben via OpenSpec: Change `add-selection-workflows` (Proposal/Specs/Design/Tasks ✅, Review ausstehend) deckt **10–13** ab. Todos 14–16 folgen als eigene Changes.
+> Spec-getrieben via OpenSpec: Change `add-selection-workflows` deckt **10–13** ab
+> und ist implementiert + archiviert. Todos 14–16 folgen als eigene Changes.
 
-- [ ] **10 · Mehrfachauswahl** (L) – für Export und Gruppen-Metadaten-Änderung. Größte Workflow-Lücke; Auswahl-Infrastruktur ist Voraussetzung für 11. *(orig #9)*
-- [ ] **11 · Kontextmenü** (M) – Export, Löschen, Meta-Edit von übergreifenden Tags; baut auf 10 auf. *(orig #17)*
-- [ ] **12 · Internet-Suche** (S) – nach Titel oder Autor per Kontextmenü (`webbrowser.open` mit Such-URL); gleich mit 11 bauen. *(orig #16)*
-- [ ] **13 · „Zuletzt exportiert"-Vermerk** (S) – DB-Feld, beim Export setzen, sichtbar in der Detailansicht (8); hängt an 10. *(orig #10)*
+- [x] **10 · Mehrfachauswahl** (L) – ✅ 12.12.2026: Auswahl-Modus in `LibraryView` (`select_mode` + ID-Menge, Checkboxen an Kacheln/Zeilen, Auswahl-Leiste mit Anzahl). Massen-Export per Ordner-Dialog (`Library.copy_books`/`export_many`, Kollisionsnummerierung, Teilausfall-Handling, Fortschritt + Snack), Gruppen-Edit für Serie/Tags (nur ausgefüllte Felder, Tags ersetzen), Mehrfach-Löschen mit gemeinsamer Rückfrage → `.trash/`. Auswahl überlebt Suche/Filter/Ansichtswechsel, Prune bei Refresh. Tests: `tests/test_epuby.py`, `tests/test_ui_smoke.py`. *(orig #9)*
+- [x] **11 · Kontextmenü** (M) – ✅ 12.12.2026: `epuby/ui/components/context_menu.py` (nativer `ft.ContextMenu`) auf Kacheln/Zeilen: Exportieren, Löschen, Serie/Tags bearbeiten, Internet-Suche. Scope-Regel: Buch ∈ Auswahl → Aktion auf gesamte Auswahl, sonst Einzelbuch (Einzel-Edit öffnet die Detailansicht). *(orig #17)*
+- [x] **12 · Internet-Suche** (S) – ✅ 12.12.2026: Menüeinträge „Internet-Suche: Titel“/„Autor“ öffnen Google per `webbrowser.open` (URL-quotiert). *(orig #16)*
+- [x] **13 · „Zuletzt exportiert“-Vermerk** (S) – ✅ 12.12.2026: DB-Spalte `last_exported_at` (idempotente Migration für Alt-DBs), `Repository.mark_exported`, gesetzt bei Einzel- und Massen-Export; Detailansicht zeigt lokale Zeit bzw. „–“, aktualisiert sich nach Einzel-Export. *(orig #10)*
 - [ ] **14 · Import-UI** (M) – Menü-Buttons für Import, Ordnerauswahl, Import aller EPUBs, Duplikatprüfung (SHA-256 im Core vorhanden). Bei sicherer Dublette nur Hinweistext, kein Import. *(orig #18)*
 - [ ] **15 · Sprachcodes normalisieren** (S–M) – `de`/`de-DE`/`deu`/`ger` → „Deutsch" gruppieren. Normalisierung beim Import + einmalige Migration; macht den Sprachfilter erst sinnvoll. Offener Datenqualitäts-Punkt aus KONZEPT §9. *(orig #13)*
 - [ ] **16 · Filter mit Anzahl** (S) – z. B. Autor-Name und Anzahl der Einträge anzeigen (Facetten-Zähler aus DB, in KONZEPT schon vorgesehen). *(orig #15)*
@@ -42,9 +43,9 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 ## Quer laufend (kein eigener Rang)
 
-- [ ] **Unit-Tests für zentrale Komponenten** – 15 Tests existieren bereits (Repository, Library, EPUB, Reader, CLI-Import). Zu jedem neuen Core-Feature (Konfig, Normalisierung, Massen-Export, Export-Tracking, Reader-Paginierung) Tests mitliefern. *(orig #6)*
+- [ ] **Unit-Tests für zentrale Komponenten** – 66 Tests existieren (Repository, Library, EPUB, Reader, CLI-Import, Konfig, UI-Auswahl/Export/Dialoge). Zu jedem neuen Core-Feature (Import-UI, Normalisierung, Reader-Paginierung) Tests mitliefern. *(orig #6)*
 - [ ] **prototype.py-Shim entfernen** (S) – Folgetask aus 4a nach Übergangszeit; Verweise in README/KONZEPT bereinigen, Smoke-Test anpassen.
 
 ## Entscheidung / optional
 
-- [x] **openspec-Integration** – ✅ 12.12.2026: OpenSpec CLI 2.4.0 (npm, Telemetrie aus), `openspec init --tools opencode --scope project` → Skills in `.agents/skills/` (im Harness registriert), Projektkontext + Regeln in `openspec/config.yaml`. Baseline: 8 Specs unter `openspec/specs/` (Ist-Zustand, valide). Erster Change `add-selection-workflows` (todos 10–13) mit Proposal/Specs/Design/Tasks fertig und valide – **bereit für Review**, Implementierung erst nach Freigabe (`/openspec-apply-change`). *(orig #2)*
+- [x] **openspec-Integration** – ✅ 12.12.2026: OpenSpec CLI 2.4.0 (npm, Telemetrie aus), `openspec init --tools opencode --scope project` → Skills in `.agents/skills/` (im Harness registriert), Projektkontext + Regeln in `openspec/config.yaml`. Baseline: 8 Specs unter `openspec/specs/` (Ist-Zustand, valide). Erster Change `add-selection-workflows` (todos 10–13) implementiert und archiviert; Deltas in die Baseline gemergt. *(orig #2)*

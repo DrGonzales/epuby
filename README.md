@@ -11,15 +11,25 @@ keine Cloud.
 - **Suchen & Filtern:** Volltextsuche über Titel, Autor, Verlag, Beschreibung, Tags
   (FTS5, Präfix-Suche); Filter nach Autor und Sprache; Sortierung nach Titel, Autor, Jahr.
 - **Ansichten:** Cover-Raster und Listenansicht, Light/Dark-Toggle.
+- **Mehrfachauswahl:** Auswahl-Modus mit Checkboxen an Kacheln/Zeilen und
+  Auswahl-Leiste (Exportieren, Bearbeiten, Löschen); die Auswahl bleibt bei
+  Suche, Filter- und Ansichtswechsel erhalten.
 - **Metadaten bearbeiten:** Titel, Autor(en), Serie, Tags – gespeichert in der DB;
   die EPUB-Datei bleibt unangetastet (bewusste Entscheidung, siehe `KONZEPT.md`).
-- **Export:** Einzelne Bücher per Dialog an einen Zielort kopieren
-  (Startordner = konfigurierter Export-Pfad); das Original bleibt erhalten.
+- **Gruppen-Metadaten:** Serie/Tags für alle ausgewählten Bücher setzen; nur
+  ausgefüllte Felder werden angewendet.
+- **Export:** Einzelne Bücher per Dialog oder die ganze Auswahl per Ordner-Dialog
+  an ein Ziel kopieren (Kollisionsnummerierung, Startordner = konfigurierter
+  Export-Pfad); das Original bleibt erhalten. „Zuletzt exportiert“ wird in der
+  Detailansicht vermerkt.
+- **Kontextmenü:** Rechtsklick auf Kachel/Zeile – Exportieren, Löschen,
+  Serie/Tags bearbeiten, Internet-Suche nach Titel oder Autor; bei aktiver
+  Auswahl wirken die Aktionen auf die gesamte Auswahl.
 - **Lesen:** Integrierter Reader mit Kapitel-Navigation (EPUB3-Nav/EPUB2-NCX),
   Schriftgröße 12–28 px, Markdown-Rendering; „Extern öffnen“ als Fallback für
   volles Original-Layout.
-- **Löschen mit Rückfrage:** Die EPUB wandert in den Papierkorb (`.trash/` im Archiv)
-  und ist wiederherstellbar; der Bibliothekseintrag wird entfernt.
+- **Löschen mit Rückfrage:** Einzelne oder alle ausgewählten Bücher; die EPUBs
+  wandern in den Papierkorb (`.trash/` im Archiv) und sind wiederherstellbar.
 - **Import (CLI):** `epuby-import` kopiert EPUBs aus `import/` nach `archive/`,
   benennt sie nach „Titel - Autor.epub“ und überspringt bereits importierte Dateien.
 
@@ -88,7 +98,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (29+)
+python -m unittest discover -s tests   # Tests (66)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
@@ -101,6 +111,27 @@ epuby                            # App starten
 - **Packaging als Single-Binary** (Meilenstein M5, in Arbeit): geplant über
   `flet build linux` bzw. `flet build windows` (in `flet[all]` bereits enthalten).
   Daten liegen bewusst außerhalb der Binary (`~/epuby` bzw. portabel per Konfig).
+
+### Manuelle GUI-Prüfung
+
+Headless laufen nur Logik- und Import-Tests; diese Punkte nach UI-Änderungen
+einmal mit `epuby` prüfen:
+
+1. **Auswahl:** „Auswahl“ in der AppBar → Checkboxen erscheinen; zwei Bücher
+   wählen → Leiste zeigt „2 ausgewählt“; Suche/Filter ändern → Auswahl bleibt;
+   „Aufheben“ leert sie, Modus verlassen ebenfalls.
+2. **Massen-Export:** drei Bücher wählen → „Exportieren …“ → Zielordner; drei
+   Kopien liegen dort, die Originale im Archiv sind unverändert, der Snack nennt
+   die Anzahl. In der Detailansicht steht „Zuletzt exportiert“.
+3. **Gruppen-Edit:** Auswahl → „Bearbeiten“ → nur Tags ausfüllen → alle Bücher
+   tragen die Tags, die Serie bleibt unverändert; Suche nach einem Tag findet sie.
+4. **Kontextmenü:** Rechtsklick auf eine Kachel ohne Auswahl → Menü;
+   „Internet-Suche: Titel“ öffnet den Browser; Rechtsklick auf ein ausgewähltes
+   Buch → „Löschen …“ nennt die Anzahl der Auswahl.
+5. **Mehrfach-Löschen:** bestätigen → Bücher verschwinden, Dateien liegen in
+   `~/epuby/archive/.trash/`; „Abbrechen“ lässt alles unverändert.
+6. **Detailansicht:** „Zuletzt exportiert“ zeigt Datum/Uhrzeit bzw. „–“;
+   Einzel-Export aktualisiert den Wert sofort.
 
 ### Entwicklungs-Workflow (OpenSpec)
 
@@ -117,8 +148,9 @@ Spec-getriebene Entwicklung mit [OpenSpec](https://openspec.dev) (CLI ≥ 2.4,
   `/openspec-apply-change`, `/openspec-archive-change` u. a.
 - Nützlich: `openspec view` (Dashboard), `openspec list`, `openspec validate --all`.
 
-Aktuell: Change `add-selection-workflows` (Mehrfachauswahl, Massen-Export/Meta-Edit,
-Kontextmenü, Export-Vermerk) ist geplant und validiert – Review ausstehend.
+Aktuell: Change `add-selection-workflows` (Mehrfachauswahl, Massen-Export,
+Gruppen-Meta-Edit, Kontextmenü + Internet-Suche, Export-Vermerk) ist
+implementiert und archiviert; die Deltas sind in den Baseline-Specs.
 
 ### Commit-Konvention (Git)
 
@@ -145,7 +177,7 @@ epuby/
 │   ├── db/          # schema.sql, repository.py (SQLite + FTS5)
 │   └── ui/          # app.py, context.py, theme.py
 │       ├── views/   # library (Raster/Liste), detail, reader
-│       └── components/  # books (Cover/Karte/Zeile), splash
+│       └── components/  # books (Cover/Karte/Zeile), context_menu, splash
 ├── epuby.py         # App-Starter (python epuby.py)
 ├── import_epubs.py  # CLI-Import (epuby-import)
 ├── prototype.py     # deprecated Shim -> epuby.ui.app (wird später entfernt)
