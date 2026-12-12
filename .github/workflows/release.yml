@@ -1,0 +1,88 @@
+name: Release (latest)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-latest
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 22.04 statt latest: ältere glibc (2.35) und passender Flet-Client
+          # machen das Binary auch auf älteren Distributionen lauffähig.
+          - os: ubuntu-22.04
+            asset: epuby-linux-x86_64
+          - os: windows-latest
+            asset: epuby-windows-x86_64.exe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Abhängigkeiten installieren
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pip install "pyinstaller>=6,<7"
+
+      - name: Tests
+        run: python -m unittest discover -s tests
+
+      - name: Ausführbare Datei bauen
+        run: python scripts/build_desktop.py
+
+      - name: Artefakt umbenennen (Linux)
+        if: runner.os == 'Linux'
+        run: mv dist/epuby "dist/${{ matrix.asset }}"
+
+      - name: Artefakt umbenennen (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Move-Item dist/epuby.exe "dist/${{ matrix.asset }}"
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Latest-Release veröffentlichen
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Artefakte herunterladen
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Release "latest" ersetzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -lh release/
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest release/* \
+            --title "epuby (latest)" \
+            --notes "Automatischer Build von \`main\` @ \`${GITHUB_SHA::7}\` – [Workflow-Run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
+
+Linux: \`epuby-linux-x86_64\` (Ubuntu 22.04+, x86_64, GTK 3) – ggf. \`chmod +x\` nötig. Windows: \`epuby-windows-x86_64.exe\` (x64)." \
+            --latest
