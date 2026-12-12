@@ -35,10 +35,10 @@
 
 ## 6. Kontextmenü + Internet-Suche (UI)
 
-- [ ] 6.1 `epuby/ui/components/context_menu.py`: `ft.ContextMenu`-Wrapper für Kachel/Zeile; Items Exportieren…, Löschen…, Serie/Tags bearbeiten…, Internet-Suche (Untermenü Titel/Autor); Scope-Regel: Buch ∈ Auswahl → Auswahl-Aktion, sonst Einzelaktion
-- [ ] 6.2 Internet-Suche: `webbrowser.open` mit Google-Query (Titel bzw. Autor, URL-quotiert)
-- [ ] 6.3 Einzel-Export/Löschen/Edit aus dem Menü nutzen die bestehenden Flows (detail/export_book/delete-Rückfrage)
-- [ ] 6.4 Headless-Tests (Menü-Konstruktion, Scope-Logik, Such-URL); Tests + ruff
+- [x] 6.1 `epuby/ui/components/context_menu.py`: `ft.ContextMenu`-Wrapper für Kachel/Zeile; Items Exportieren…, Löschen…, Serie/Tags bearbeiten…, Internet-Suche (Einträge Titel/Autor; `PopupMenuItem` hat kein Untermenü); Scope-Regel: Buch ∈ Auswahl → Auswahl-Aktion, sonst Einzelaktion
+- [x] 6.2 Internet-Suche: `webbrowser.open` mit Google-Query (Titel bzw. Autor, URL-quotiert)
+- [x] 6.3 Einzel-Export/Löschen/Edit aus dem Menü nutzen die bestehenden Flows (detail/export_book/delete-Rückfrage)
+- [x] 6.4 Headless-Tests (Menü-Konstruktion, Scope-Logik, Such-URL); Tests + ruff
 
 ## 7. Abschluss
 

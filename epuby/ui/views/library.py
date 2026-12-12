@@ -15,6 +15,7 @@ import flet as ft
 
 from epuby.core.library import Book
 from epuby.ui.components.books import book_card, book_row
+from epuby.ui.components.context_menu import book_context_menu
 from epuby.ui.context import AppContext
 
 log = logging.getLogger(__name__)
@@ -224,6 +225,22 @@ class LibraryView:
         ids = self.state["selected"]
         return [b for b in self.lib.books() if b.id in ids]
 
+    def _menu_for(self, control: ft.Control, b: Book) -> ft.Control:
+        """Rechtsklick-Menü; Scope = Auswahl, wenn das angeklickte Buch dazugehört."""
+        in_selection = b.id in self.state["selected"]
+        books = self._selected_books() if in_selection else []
+        if not books:
+            books = [b]
+        return book_context_menu(
+            control,
+            b,
+            on_export=lambda book: self._export_books(books),
+            on_delete=lambda book: self._delete_books(books),
+            on_edit=lambda book: (
+                self._edit_books(books) if len(books) > 1 else self.on_open_detail(book)
+            ),
+        )
+
     def _refresh_selection_bar(self) -> None:
         n = len(self.state["selected"])
         self.selection_count.value = f"{n} ausgewählt"
@@ -232,11 +249,15 @@ class LibraryView:
             _update(btn)
         _update(self.selection_count)
 
-    # Platzhalter – Verdrahtung folgt in Task 5.x (Gruppen-Edit/Löschen)
     async def _export_selected(self, e) -> None:
-        """Massen-Export: Zielordner wählen, Kopien schreiben, Ergebnis melden."""
-        books = self._selected_books()
+        await self._export_books(self._selected_books())
+
+    async def _export_books(self, books: list[Book]) -> None:
+        """Exportiert die übergebenen Bücher (einzeln per Dialog, sonst Ordner)."""
         if not books:
+            return
+        if len(books) == 1:
+            await self.ctx.export_book(books[0])
             return
         target = await self.ctx.file_picker.get_directory_path(
             dialog_title=f"Zielordner für {len(books)} Bücher wählen",
@@ -271,8 +292,10 @@ class LibraryView:
         self.ctx.snack(msg)
 
     def _edit_selected(self, e) -> None:
-        """Gruppen-Edit: Serie/Tags für alle ausgewählten Bücher setzen."""
-        books = self._selected_books()
+        self._edit_books(self._selected_books())
+
+    def _edit_books(self, books: list[Book]) -> None:
+        """Gruppen-Edit: Serie/Tags für die übergebenen Bücher setzen."""
         if not books:
             return
         ids = [b.id for b in books]
@@ -328,8 +351,10 @@ class LibraryView:
         page.show_dialog(dlg)
 
     def _delete_selected(self, e) -> None:
-        """Mehrfach-Löschen mit einer gemeinsamen Rückfrage (Papierkorb)."""
-        books = self._selected_books()
+        self._delete_books(self._selected_books())
+
+    def _delete_books(self, books: list[Book]) -> None:
+        """Löscht die übergebenen Bücher nach einer gemeinsamen Rückfrage."""
         if not books:
             return
         n = len(books)
@@ -339,7 +364,7 @@ class LibraryView:
         def do_delete(e2) -> None:
             page.pop_dialog()
             self.lib.delete_many(books)
-            self.state["selected"].clear()
+            self.state["selected"] -= {b.id for b in books}
             self.refresh_filters()
             self.refresh()
             word = "Buch" if n == 1 else "Bücher"
@@ -399,25 +424,31 @@ class LibraryView:
         # Nur die aktive Ansicht neu bauen; gezielte Updates statt page.update()
         if self.state["grid"]:
             self.grid.controls = [
-                book_card(
+                self._menu_for(
+                    book_card(
+                        b,
+                        self.on_open_detail,
+                        on_toggle=self._toggle_selection,
+                        select_mode=mode,
+                        selected=b.id in selected,
+                    ),
                     b,
-                    self.on_open_detail,
-                    on_toggle=self._toggle_selection,
-                    select_mode=mode,
-                    selected=b.id in selected,
                 )
                 for b in shown
             ]
         else:
             self.list_view.controls = [
-                book_row(
+                self._menu_for(
+                    book_row(
+                        b,
+                        self.on_open_detail,
+                        self.on_open_reader,
+                        self.ctx.export_book,
+                        on_toggle=self._toggle_selection,
+                        select_mode=mode,
+                        selected=b.id in selected,
+                    ),
                     b,
-                    self.on_open_detail,
-                    self.on_open_reader,
-                    self.ctx.export_book,
-                    on_toggle=self._toggle_selection,
-                    select_mode=mode,
-                    selected=b.id in selected,
                 )
                 for b in shown
             ]

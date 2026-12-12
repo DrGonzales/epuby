@@ -38,8 +38,8 @@ vom 12.12.2026: `ft.ContextMenu` (secondary_items/secondary_trigger),
 
 2. **Kontextmenü: natives `ft.ContextMenu`.** Kachel-/Zeileninhalt wird mit
    `ft.ContextMenu(secondary_items=[…], secondary_trigger=…)` gewrappt;
-   Items: Exportieren…, Löschen…, Serie/Tags bearbeiten…, Internet-Suche
-   (Untermenü Titel/Autor). Aktions-Scope: angeklicktes Buch ∈ Auswahl →
+   Items: Exportieren…, Löschen…, Serie/Tags bearbeiten…, Internet-Suche:
+   Titel / Autor (zwei Einträge – `PopupMenuItem` hat kein Untermenü). Aktions-Scope: angeklicktes Buch ∈ Auswahl →
    Aktion auf gesamte Auswahl, sonst nur dieses Buch (Auswahl bleibt
    unverändert). *Fallback*, falls die API in der Praxis hakt:
    `GestureDetector.on_secondary_tap` + `PopupMenuButton`/Overlay.

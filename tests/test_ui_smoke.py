@@ -18,6 +18,7 @@ class UiSmokeTest(unittest.TestCase):
     def test_ui_modules_importable(self):
         import epuby.ui.app as app
         import epuby.ui.components.books as books
+        import epuby.ui.components.context_menu as context_menu
         import epuby.ui.context as context
         import epuby.ui.theme as theme
         import epuby.ui.views.detail as detail
@@ -33,6 +34,7 @@ class UiSmokeTest(unittest.TestCase):
         self.assertTrue(callable(books.book_card))
         self.assertTrue(callable(books.book_row))
         self.assertIsNotNone(theme.SEED)
+        self.assertTrue(callable(context_menu.book_context_menu))
 
     def test_launcher_scripts(self):
         import importlib.util
@@ -507,6 +509,96 @@ class GroupWorkflowTest(UiLibraryBase):
         self.assertEqual(len(self.view.state["selected"]), 3)
         self.assertEqual(self._snack_texts(), [])
         self.assertEqual(len([p for p in self.archive.iterdir() if p.suffix == ".epub"]), 3)
+
+
+def _find_menu_item(menu, label: str):
+    for item in menu.secondary_items:
+        if item.content == label:
+            return item
+    raise AssertionError(f"Menüeintrag {label!r} nicht gefunden")
+
+
+class ContextMenuTest(UiLibraryBase):
+    """Rechtsklick-Menü, Scope-Regel und Internet-Suche (TODOs 11+12)."""
+
+    def test_menu_items_and_search_url(self):
+        import flet as ft
+
+        from epuby.ui.components.context_menu import book_context_menu, search_url
+
+        b = self.lib.books()[0]
+        menu = book_context_menu(
+            ft.Text("x"),
+            b,
+            on_export=lambda book: None,
+            on_delete=lambda book: None,
+            on_edit=lambda book: None,
+        )
+        self.assertIsInstance(menu, ft.ContextMenu)
+        self.assertEqual(
+            [item.content for item in menu.secondary_items],
+            [
+                "Exportieren …",
+                "Löschen …",
+                "Serie/Tags bearbeiten …",
+                "Internet-Suche: Titel",
+                "Internet-Suche: Autor",
+            ],
+        )
+        self.assertEqual(
+            search_url("Der Drachenreiter"),
+            "https://www.google.com/search?q=Der+Drachenreiter",
+        )
+        self.assertIn("M%C3%BCller", search_url("Müller, Anna"))
+
+    def test_internet_search_opens_browser(self):
+        from unittest.mock import patch
+
+        from epuby.ui.components.context_menu import open_internet_search
+
+        with patch("epuby.ui.components.context_menu.webbrowser.open") as opener:
+            url = open_internet_search("Der Drachenreiter")
+        opener.assert_called_once_with(url)
+        self.assertIn("Der+Drachenreiter", url)
+
+    def test_delete_scope_is_selection_when_book_selected(self):
+        books = self.lib.books()
+        self.view.state["selected"] = {books[0].id, books[1].id}
+        self.view.refresh()
+        menu = self.view.grid.controls[1]  # Ritterbuch gehört zur Auswahl
+        _find_menu_item(menu, "Löschen …").on_click(None)
+        self.assertIn("2 Bücher löschen?", _all_texts(self.page.dialogs[-1]))
+        _find_button(self.page.dialogs[-1], "Abbrechen").on_click(None)
+        self.assertEqual(self.lib.repo.count(), 3)
+
+    def test_delete_scope_is_single_when_book_not_selected(self):
+        books = self.lib.books()
+        self.view.state["selected"] = {books[0].id}
+        self.view.refresh()
+        menu = self.view.grid.controls[1]  # Ritterbuch ist nicht ausgewählt
+        _find_menu_item(menu, "Löschen …").on_click(None)
+        self.assertIn("1 Buch löschen?", _all_texts(self.page.dialogs[-1]))
+        _find_button(self.page.dialogs[-1], "Abbrechen").on_click(None)
+
+    def test_edit_single_opens_detail(self):
+        books = self.lib.books()
+        opened = []
+        self.view.on_open_detail = opened.append
+        self.view.state["selected"] = {books[0].id}
+        self.view.refresh()
+        menu = self.view.grid.controls[1]
+        _find_menu_item(menu, "Serie/Tags bearbeiten …").on_click(None)
+        self.assertEqual([b.id for b in opened], [books[1].id])
+
+    def test_export_from_menu_uses_single_flow(self):
+        books = self.lib.books()
+        target = Path(self.tmp.name) / "einzeln.epub"
+        self.ctx.file_picker = self.StubPicker(target)
+        menu = self.view.grid.controls[0]
+        result = _find_menu_item(menu, "Exportieren …").on_click(None)
+        asyncio.run(result)
+        self.assertNotEqual(self.lib.get(books[0].id).last_exported, "")
+        self.assertIn("Exportiert", self._snack_texts()[-1])
 
 
 if __name__ == "__main__":
