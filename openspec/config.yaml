@@ -1,0 +1,39 @@
+schema: spec-driven
+
+context: |
+  epuby: lokale EPUB-Bibliotheksverwaltung (Desktop, single-user, keine Cloud).
+  Python >= 3.10, Flet 1.1.4 (installierte Version ist die API-Referenz, nicht aeltere Doku),
+  SQLite/FTS5. Kernlogik in epuby/core + epuby/db (framework-unabhaengig), UI nur in epuby/ui.
+  Sprache: Alle Artefakte, Doku und UI-Texte auf Deutsch.
+  Harte Entscheidungen (KONZEPT.md, nicht verhandelbar ohne Ruecksprache):
+  - Metadaten-Aenderungen nur in der DB, niemals ins EPUB zurueckschreiben (11.12.2026).
+  - Archiv ist Quelle der Wahrheit fuer Dateien; Export = kopieren, nie verschieben;
+    Loeschen = Rueckfrage + Papierkorb (.trash im Archiv) + DB-Eintrag entfernen.
+  - Daten ausserhalb der Binary: ~/epuby/{db,archive,export}, portabel per epuby.toml.
+  Tests: unittest (kein pytest), Aufruf `.venv/bin/python -m unittest discover -s tests`;
+  `ruff check .` und `ruff format --check .` muessen sauber sein. GUI headless nicht startbar,
+  UI-Tests nutzen Stub-Page / Import-Smoke.
+  Backlog und Prioritaeten: todos.md (Phasen A-E; A+B erledigt 12.12.2026).
+  Git: Conventional Commits (feat/fix/docs/refactor/test/chore/perf/build/ci, optionaler
+  Scope wie core/db/ui); ein Commit pro abgeschlossener Task-Gruppe; keine persoenlichen
+  Daten committen (archive/, data/, import/, metadata.json sind ignoriert).
+
+rules:
+  proposal:
+    - Scope und Out-of-Scope explizit benennen; Bezug auf todos.md-Nummern herstellen
+  specs:
+    - Anforderungen als SHALL-Text mit mindestens einem WHEN/THEN-Szenario
+    - UI-Verhalten aus Nutzersicht beschreiben, nicht aus Implementierungssicht
+  tasks:
+    - Jede Task-Gruppe endet mit Tests + ruff-Lauf
+    - Doku-Updates (todos.md abhaken, KONZEPT.md Stand) als eigene Tasks
+
+operations:
+  apply:
+    guidance:
+      - Nach jeder Task-Gruppe Tests und ruff ausfuehren, bevor die naechste Gruppe beginnt
+      - Nach gruenen Tests + ruff je Task-Gruppe ein Conventional-Commit (z. B. feat(ui): …)
+      - Bei Flet-API-Unsicherheit zuerst die installierte Version pruefen (.venv/lib/.../flet)
+  archive:
+    guidance:
+      - Nach dem Archivieren todos.md abhaken und KONZEPT.md §9 aktualisieren
