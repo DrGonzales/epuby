@@ -180,7 +180,6 @@ epuby/
 │       └── components/  # books (Cover/Karte/Zeile), context_menu, splash
 ├── epuby.py         # App-Starter (python epuby.py)
 ├── import_epubs.py  # CLI-Import (epuby-import)
-├── prototype.py     # deprecated Shim -> epuby.ui.app (wird später entfernt)
 ├── tests/           # unittest (core, db, config, ui-smoke)
 ├── resources/       # Jahreszeiten-Bilder für den Splashscreen
 └── KONZEPT.md       # Anforderungen, Framework-/DB-Prüfung, Roadmap, Stand

@@ -39,11 +39,7 @@ class UiSmokeTest(unittest.TestCase):
     def test_launcher_scripts(self):
         import importlib.util
 
-        import prototype  # deprecated Shim, bleibt übergangsweise
         from epuby.ui.app import main, run
-
-        self.assertIs(prototype.main, main)
-        self.assertIs(prototype.run, run)
 
         # epuby.py per Dateipfad laden (`import epuby` liefert das Package)
         spec = importlib.util.spec_from_file_location("epuby_launcher", PROJECT_ROOT / "epuby.py")

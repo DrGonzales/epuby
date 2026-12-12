@@ -29,7 +29,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 - [x] **12 · Internet-Suche** (S) – ✅ 12.12.2026: Menüeinträge „Internet-Suche: Titel“/„Autor“ öffnen Google per `webbrowser.open` (URL-quotiert). *(orig #16)*
 - [x] **13 · „Zuletzt exportiert“-Vermerk** (S) – ✅ 12.12.2026: DB-Spalte `last_exported_at` (idempotente Migration für Alt-DBs), `Repository.mark_exported`, gesetzt bei Einzel- und Massen-Export; Detailansicht zeigt lokale Zeit bzw. „–“, aktualisiert sich nach Einzel-Export. *(orig #10)*
 - [ ] **14 · Import-UI** (M) – Menü-Buttons für Import, Ordnerauswahl, Import aller EPUBs, Duplikatprüfung (SHA-256 im Core vorhanden). Bei sicherer Dublette nur Hinweistext, kein Import. *(orig #18)*
-- [ ] **15 · Sprachcodes normalisieren** (S–M) – `de`/`de-DE`/`deu`/`ger` → „Deutsch" gruppieren. Normalisierung beim Import + einmalige Migration; macht den Sprachfilter erst sinnvoll. Offener Datenqualitäts-Punkt aus KONZEPT §9. *(orig #13)*
+- [/] **15 · Sprachcodes normalisieren** (S–M) – `de`/`de-DE`/`deu`/`ger` → „Deutsch" gruppieren. Normalisierung beim Import + einmalige Migration; macht den Sprachfilter erst sinnvoll. Offener Datenqualitäts-Punkt aus KONZEPT §9. *(orig #13)*
 - [ ] **16 · Filter mit Anzahl** (S) – z. B. Autor-Name und Anzahl der Einträge anzeigen (Facetten-Zähler aus DB, in KONZEPT schon vorgesehen). *(orig #15)*
 
 ## Phase D – Reader (größter Brocken, bewusst spät)
@@ -44,7 +44,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 ## Quer laufend (kein eigener Rang)
 
 - [ ] **Unit-Tests für zentrale Komponenten** – 66 Tests existieren (Repository, Library, EPUB, Reader, CLI-Import, Konfig, UI-Auswahl/Export/Dialoge). Zu jedem neuen Core-Feature (Import-UI, Normalisierung, Reader-Paginierung) Tests mitliefern. *(orig #6)*
-- [ ] **prototype.py-Shim entfernen** (S) – Folgetask aus 4a nach Übergangszeit; Verweise in README/KONZEPT bereinigen, Smoke-Test anpassen.
+- [x] **prototype.py-Shim entfernen** (S) – ✅ 12.12.2026: `prototype.py` gelöscht; Smoke-Test prüft nur noch `epuby.py` und den Entry-Point; Verweise in README/KONZEPT/pyproject bereinigt.
 
 ## Entscheidung / optional
 
