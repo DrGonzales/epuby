@@ -9,6 +9,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 - [x] **2 · Best Practices für Python** (S) – ✅ 12.12.2026: ruff (Lint + Format, dev-Extra `pip install -e ".[dev]"`), Type-Hints im Core/Repository/Reader, Logging statt print (Core; CLI-Prints bleiben Nutzer-Ausgabe). `ruff check .` und `ruff format --check .` sauber. *(orig #3)*
 - [x] **3 · Saubere, modulare Architektur – UI** (M) – ✅ 12.12.2026: `prototype.py` aufgeteilt in `epuby/ui/` (app.py, context.py, theme.py, views/: library/detail/reader, components/: books) gemäß KONZEPT §4. `prototype.py` ist nur noch ein Kompatibilitäts-Shim; Start via `epuby`. Headless Smoke-Tests für alle Module + Control-Konstruktion. *(orig #4)*
 - [x] **4 · Konfigdatei** (S–M) – ✅ 12.12.2026: `epuby/core/config.py` – TOML-Konfig, Suchreihenfolge `EPUBY_CONFIG` → `<Projekt>/epuby.toml` (portabel) → `~/epuby/config.toml` (Default, wird bei Erststart kommentiert erzeugt). Defaults `~/epuby/db`, `~/epuby/archive`, `~/epuby/export`; Export-Dialog startet im konfigurierten Export-Pfad. Einmalige, idempotente Migration der alten Projektdaten (`data/`, `archive/`) beim App-Start bzw. CLI-Import ohne `--archive-dir`. Tests: `tests/test_config.py`. *(orig #12)*
+- [x] **4a · Starter-Umbenennung** (S) – ✅ 12.12.2026: `epuby.py` ist der neue Repo-Starter (Nachfolger von `prototype.py`); `prototype.py` bleibt übergangsweise als deprecated Shim (Entfernung siehe „Quer laufend"). Entry-Point `epuby` unverändert; `epuby.py` wird nicht installiert (Package `epuby/` gewinnt beim Import vor der Datei – per Test abgesichert). *(Nutzerwunsch 12.12.)*
 
 ## Phase B – Quick Wins & UX (sichtbarer Nutzen, geringes Risiko)
 
@@ -42,6 +43,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 ## Quer laufend (kein eigener Rang)
 
 - [ ] **Unit-Tests für zentrale Komponenten** – 15 Tests existieren bereits (Repository, Library, EPUB, Reader, CLI-Import). Zu jedem neuen Core-Feature (Konfig, Normalisierung, Massen-Export, Export-Tracking, Reader-Paginierung) Tests mitliefern. *(orig #6)*
+- [ ] **prototype.py-Shim entfernen** (S) – Folgetask aus 4a nach Übergangszeit; Verweise in README/KONZEPT bereinigen, Smoke-Test anpassen.
 
 ## Entscheidung / optional
 

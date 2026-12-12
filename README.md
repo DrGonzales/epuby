@@ -31,7 +31,7 @@ Voraussetzungen: Python ≥ 3.10 (empfohlen: 3.12), Linux oder Windows.
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e .
-epuby                            # startet die Desktop-App
+epuby                            # startet die Desktop-App (alternativ: python epuby.py)
 ```
 
 Beim **ersten Start**:
@@ -146,8 +146,9 @@ epuby/
 │   └── ui/          # app.py, context.py, theme.py
 │       ├── views/   # library (Raster/Liste), detail, reader
 │       └── components/  # books (Cover/Karte/Zeile), splash
+├── epuby.py         # App-Starter (python epuby.py)
 ├── import_epubs.py  # CLI-Import (epuby-import)
-├── prototype.py     # Kompatibilitäts-Shim -> epuby.ui.app
+├── prototype.py     # deprecated Shim -> epuby.ui.app (wird später entfernt)
 ├── tests/           # unittest (core, db, config, ui-smoke)
 ├── resources/       # Jahreszeiten-Bilder für den Splashscreen
 └── KONZEPT.md       # Anforderungen, Framework-/DB-Prüfung, Roadmap, Stand
