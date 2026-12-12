@@ -17,6 +17,7 @@ def cover_widget(b: Book, height: float | None = None) -> ft.Control:
         return ft.Container(
             height=height,
             expand=height is None,
+            alignment=ft.Alignment.CENTER,
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             border_radius=radius,
             content=ft.Image(src=b.cover_src, fit=ft.BoxFit.COVER, expand=True, cache_width=400),
@@ -34,6 +35,7 @@ def cover_widget(b: Book, height: float | None = None) -> ft.Control:
 def book_card(b: Book, on_open: Callable[[Book], None]) -> ft.Control:
     # Cover expand=True + fester Textblock: Text läuft nie über die Kachelränder,
     # auch wenn die Spalten schmaler werden (Todo 6/7).
+    # STRETCH: Cover füllt die Kachelbreite, Bild sitzt zentriert (nicht linksbündig).
     return ft.GestureDetector(
         on_tap=lambda e: on_open(b),
         content=ft.Card(
@@ -43,7 +45,7 @@ def book_card(b: Book, on_open: Callable[[Book], None]) -> ft.Control:
                 [
                     cover_widget(b),
                     ft.Container(
-                        padding=12,
+                        padding=14,
                         content=ft.Column(
                             [
                                 ft.Text(
@@ -81,11 +83,12 @@ def book_card(b: Book, on_open: Callable[[Book], None]) -> ft.Control:
                                     spacing=6,
                                 ),
                             ],
-                            spacing=5,
+                            spacing=6,
                         ),
                     ),
                 ],
                 spacing=0,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             ),
         ),
     )
@@ -111,6 +114,7 @@ def book_row(
     )
     return ft.ListTile(
         leading=leading,
+        content_padding=ft.Padding.symmetric(horizontal=12, vertical=6),
         title=ft.Text(b.title, size=14, weight=ft.FontWeight.W_600),
         subtitle=ft.Text(f"{b.authors_text} · {b.language.upper()} · {b.year}", size=12),
         trailing=ft.Row(

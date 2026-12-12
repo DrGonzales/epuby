@@ -66,23 +66,23 @@ class LibraryView:
             ft.Icons.VIEW_LIST, tooltip="Listenansicht", on_click=lambda e: self.toggle_view()
         )
         self.toolbar = ft.Container(
-            padding=ft.Padding(left=16, right=16, top=12, bottom=4),
+            padding=ft.Padding(left=20, right=20, top=16, bottom=6),
             content=ft.Row([self.search, self.author_dd, self.lang_dd, self.sort_dd], spacing=10),
         )
         self.grid = ft.GridView(
             expand=True,
-            max_extent=220,
+            max_extent=230,
             child_aspect_ratio=0.52,
-            spacing=18,
-            run_spacing=18,
-            padding=16,
+            spacing=22,
+            run_spacing=22,
+            padding=20,
             build_controls_on_demand=True,
         )
-        self.list_view = ft.ListView(expand=True, spacing=4, padding=16, visible=False)
+        self.list_view = ft.ListView(expand=True, spacing=6, padding=20, visible=False)
         self.content = ft.Container(expand=True, content=ft.Stack([self.grid, self.list_view]))
         self.status = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.footer = ft.Container(
-            padding=ft.Padding(left=16, right=16, top=4, bottom=10),
+            padding=ft.Padding(left=20, right=20, top=4, bottom=12),
             content=ft.Row(
                 [
                     self.status,
