@@ -1,0 +1,20 @@
+# Python / Tooling
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Persönliche Bibliotheksdaten (liegen laut Konfig in ~/epuby)
+data/
+archive/
+import/*
+!import/.gitkeep
+metadata.json
+
+# OS / Editor
+.DS_Store
+.idea/
+.vscode/
