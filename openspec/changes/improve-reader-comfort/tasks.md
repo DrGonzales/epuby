@@ -15,9 +15,9 @@
 
 ## 3. Theme: Lesepalette
 
-- [ ] 3.1 In `epuby/ui/theme.py` Presets `hell`, `sepia`, `dunkel` und `reader_palette(scheme, temperature)` implementieren; Textfarbe kontrastsicher ableiten.
-- [ ] 3.2 Tests: alle Schemata bei kalter/neutraler/warmer Temperatur, Kontrastverhältnis ≥ 4.5:1, unbekanntes Schema fällt auf `hell` zurück.
-- [ ] 3.3 Tests und ruff grün.
+- [x] 3.1 In `epuby/ui/theme.py` Presets `hell`, `sepia`, `dunkel` und `reader_palette(scheme, temperature)` implementieren; Textfarbe kontrastsicher ableiten.
+- [x] 3.2 Tests: alle Schemata bei kalter/neutraler/warmer Temperatur, Kontrastverhältnis ≥ 4.5:1, unbekanntes Schema fällt auf `hell` zurück.
+- [x] 3.3 Tests und ruff grün.
 
 ## 4. ReaderView
 

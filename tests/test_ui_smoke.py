@@ -114,6 +114,43 @@ class UiSmokeTest(unittest.TestCase):
                 lib.close()
 
 
+class ReaderThemeTest(unittest.TestCase):
+    """Lesepaletten: Kontrast, Temperatur und Fallback (Change improve-reader-comfort)."""
+
+    def test_contrast_for_all_schemes_and_temperatures(self):
+        from epuby.ui.theme import contrast_ratio, reader_palette
+
+        for scheme in ("hell", "sepia", "dunkel"):
+            for temperature in (-1.0, 0.0, 1.0):
+                palette = reader_palette(scheme, temperature)
+                with self.subTest(scheme=scheme, temperature=temperature):
+                    self.assertGreaterEqual(contrast_ratio(palette.text, palette.background), 4.5)
+                    self.assertGreaterEqual(contrast_ratio(palette.accent, palette.background), 4.5)
+
+    def test_unknown_scheme_falls_back_to_hell(self):
+        from epuby.ui.theme import reader_palette
+
+        self.assertEqual(reader_palette("unbekannt", 0), reader_palette("hell", 0))
+
+    def test_temperature_moves_background_cold_to_warm(self):
+        from epuby.ui.theme import reader_palette
+
+        cold = reader_palette("hell", -1)
+        warm = reader_palette("hell", 1)
+        cold_r = int(cold.background[1:3], 16)
+        cold_b = int(cold.background[5:7], 16)
+        warm_r = int(warm.background[1:3], 16)
+        warm_b = int(warm.background[5:7], 16)
+        self.assertLess(cold_r, warm_r)
+        self.assertGreater(cold_b, warm_b)
+
+    def test_temperature_is_clamped_and_invalid_is_neutral(self):
+        from epuby.ui.theme import reader_palette
+
+        self.assertEqual(reader_palette("hell", 5), reader_palette("hell", 1))
+        self.assertEqual(reader_palette("hell", "quatsch"), reader_palette("hell", 0))
+
+
 class SplashTest(unittest.TestCase):
     def test_season_for_month(self):
         from epuby.ui.components.splash import season_for_month
