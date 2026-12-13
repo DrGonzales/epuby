@@ -27,9 +27,11 @@ keine Cloud.
 - **Kontextmenü:** Rechtsklick auf Kachel/Zeile – Exportieren, Löschen,
   Serie/Tags bearbeiten, Internet-Suche nach Titel oder Autor; bei aktiver
   Auswahl wirken die Aktionen auf die gesamte Auswahl.
-- **Lesen:** Integrierter Reader mit Kapitel-Navigation (EPUB3-Nav/EPUB2-NCX),
-  Schriftgröße 12–28 px, Markdown-Rendering; „Extern öffnen“ als Fallback für
-  volles Original-Layout.
+- **Lesen:** Eigene Leseansicht mit Kapitel-Navigation (EPUB3-Nav/EPUB2-NCX),
+  begrenzter Lesebreite und Serif-Typografie, Schriftgröße 12–28 px, Leseschema
+  Hell/Sepia/Dunkel plus Temperaturregler; Frontmatter wird übersprungen, die
+  letzte Leseposition pro Buch gespeichert. „Extern öffnen“ bleibt der Fallback
+  für volles Original-Layout.
 - **Löschen mit Rückfrage:** Einzelne oder alle ausgewählten Bücher; die EPUBs
   wandern in den Papierkorb (`.trash/` im Archiv) und sind wiederherstellbar.
 - **Import (UI):** „Importieren …“ in der AppBar, Ordner wählen; EPUBs der
@@ -126,7 +128,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (86)
+python -m unittest discover -s tests   # Tests (100)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 

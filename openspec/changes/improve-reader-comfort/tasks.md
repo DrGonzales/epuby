@@ -30,8 +30,8 @@
 
 ## 5. App-Wiring und Abschluss
 
-- [ ] 5.1 `epuby/ui/app.py`: Reader öffnet als Ansicht (AppBar und Page-Inhalte tauschen), Zurück stellt Bibliothek samt Zustand wieder her; Detail-Dialog wird beim Lesen geschlossen.
-- [ ] 5.2 Manueller Smoke-Test mit echter GUI: Öffnen, Kapitelwechsel, Schrift/Schema/Temperatur, Zurück, erneut öffnen (Position und Einstellungen).
-- [ ] 5.3 `todos.md` (17 ohne Paginierung) und ggf. `KONZEPT.md` §10 auf den neuen Stand bringen.
-- [ ] 5.4 Gesamtlauf: 86+ Tests grün, `ruff check .` und `ruff format --check .` sauber.
-- [ ] 5.5 Commit nach Konvention (z. B. `feat(reader): Leseansicht mit Theme und Leseposition`).
+- [x] 5.1 `epuby/ui/app.py`: Reader öffnet als Ansicht (AppBar und Page-Inhalte tauschen), Zurück stellt Bibliothek samt Zustand wieder her; Detail-Dialog wird beim Lesen geschlossen.
+- [x] 5.2 Manueller Smoke-Test mit echter GUI: Öffnen, Kapitelwechsel, Schrift/Schema/Temperatur, Zurück, erneut öffnen (Position und Einstellungen).
+- [x] 5.3 `todos.md` (17 ohne Paginierung) und ggf. `KONZEPT.md` §10 auf den neuen Stand bringen.
+- [x] 5.4 Gesamtlauf: 86+ Tests grün, `ruff check .` und `ruff format --check .` sauber.
+- [x] 5.5 Commit nach Konvention (z. B. `feat(reader): Leseansicht mit Theme und Leseposition`).

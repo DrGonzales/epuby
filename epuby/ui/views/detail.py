@@ -26,8 +26,13 @@ def format_exported(value: str) -> str:
     return ts.astimezone().strftime("%d.%m.%Y %H:%M")
 
 
-def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> None:
-    """Zeigt den Detail-Dialog; on_changed wird nach Speichern/Löschen aufgerufen."""
+def open_detail(
+    ctx: AppContext,
+    b: Book,
+    on_changed: Callable[[], None],
+    on_read: Callable[[Book], None] | None = None,
+) -> None:
+    """Zeigt den Detail-Dialog; on_changed nach Speichern/Löschen, on_read beim Lesen."""
     page, lib = ctx.page, ctx.lib
 
     # Metadaten nutzen die Fensterhöhe: Scrollleiste erst, wenn wirklich nötig
@@ -129,7 +134,10 @@ def open_detail(ctx: AppContext, b: Book, on_changed: Callable[[], None]) -> Non
 
     def read(e) -> None:
         page.pop_dialog()
-        open_reader(ctx, b)
+        if on_read is not None:
+            on_read(b)
+        else:
+            open_reader(ctx, b)
 
     async def do_export(e) -> None:
         target = await ctx.export_book(b)

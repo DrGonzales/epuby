@@ -238,7 +238,7 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 | M4 – Import & Feinschliff | teilweise | Pfad-Einstellungen ✅ (config.toml), Import-UI + SHA-256-Dublettenprüfung ✅ (12.12.2026); Sprach-Normalisierung übersprungen, weitere Politur offen |
 | M5 – Packaging | offen | `flet build linux/windows` |
 
-**Struktur:** `epuby/core/` (epub, naming, library, reader, config), `epuby/db/` (schema.sql, repository), `epuby/ui/` (app.py, context.py, theme.py; views/: library, detail, reader; components/: books, context_menu, splash). `epuby.py` ist der Repo-Starter (der frühere `prototype.py`-Shim ist entfernt). Start über `epuby`, `python epuby.py` oder `python -m epuby`. Tests: `tests/` (86 Tests: test_epuby.py, test_config.py, test_ui_smoke.py; `.venv/bin/python -m unittest discover -s tests`). README.md vorhanden (Was/Wie/Bauen, manuelle GUI-Checkliste).
+**Struktur:** `epuby/core/` (epub, naming, library, reader, config), `epuby/db/` (schema.sql, repository), `epuby/ui/` (app.py, context.py, theme.py; views/: library, detail, reader; components/: books, context_menu, splash). `epuby.py` ist der Repo-Starter (der frühere `prototype.py`-Shim ist entfernt). Start über `epuby`, `python epuby.py` oder `python -m epuby`. Tests: `tests/` (100 Tests: test_epuby.py, test_config.py, test_ui_smoke.py; `.venv/bin/python -m unittest discover -s tests`). README.md vorhanden (Was/Wie/Bauen, manuelle GUI-Checkliste).
 
 **Phase A – Fundament ✅ (12.12.2026, Todos 1–4):** `pyproject.toml` mit gepinnten Deps (flet[all]==1.1.4, markdownify, beautifulsoup4, tomli-Fallback) und Entry-Point `epuby`; ruff (Lint + Format) als dev-Extra; Logging statt print im Core, Type-Hints; UI modularisiert nach `epuby/ui/`; Konfigdatei mit Pfad-Defaults + Migration.
 
@@ -269,11 +269,11 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 | **Externer Reader** | ✅ Fallback-Button „Extern öffnen“ (xdg-open/startfile/open) – volles Original-Layout |
 | PySide6 + QWebEngineView | Volles HTML/CSS-Rendering, aber Framework-Wechsel – nur falls Reader zum Kernfeature wird |
 
-**Umgesetzt:** `epuby/core/reader.py` (`EpubReader`: Extraktion nach `data/reader/`, Spine, TOC, Markdown-Cache, Bild-Rewrite, `find_chapter` für interne Links). UI: „Lesen“-Button im Detail-Dialog + Buch-Icon in der Listenansicht → Reader-Dialog mit Kapitel-Dropdown, vor/zurück, Schriftgröße 12–28 px, Text selektierbar. Getestet mit Roman (Han Kang), Klassiker (Lindsay) und Kochbuch (95 Kapitel) – 15 Tests grün.
+**Umgesetzt (13.12.2026, Change `improve-reader-comfort`):** `epuby/core/reader.py` (`EpubReader`: Extraktion nach `data/reader/`, Spine, TOC, Markdown-Cache, Bild-Rewrite, `find_chapter`, Frontmatter-Heuristik `first_content_index`). UI: „Lesen“-Button im Detail-Dialog + Buch-Icon in der Listenansicht → eigene Leseansicht statt Dialog mit Kapitel-Dropdown, vor/zurück, Schriftgröße 12–28 px, begrenzter Lesebreite (720 px) und Serif-Typografie. Lesefarbschemata Hell/Sepia/Dunkel unabhängig vom App-Theme, Hintergrundtemperatur kalt→warm; Frontmatter wird beim Start übersprungen. Leseposition (Kapitel + Scroll) pro Buch in `reading_positions`, Darstellung in `settings`; „Zurück“ stellt die Bibliothek samt Zustand wieder her. 100 Tests grün, GUI-Smoke offen.
 
-**Grenzen des Markdown-Readers:** Original-CSS/Layout geht verloren (für Romane unkritisch); Tabellen/ Fußnoten nur vereinfacht; Buch-Bilder werden als Assets geladen (Darstellung je nach Flet-Markdown-Bildunterstützung). Für Werktreue: „Extern öffnen“.
+**Grenzen des Markdown-Readers:** Original-CSS/Layout geht verloren (für Romane unkritisch); Tabellen/ Fußnoten nur vereinfacht; Buch-Bilder werden als Assets geladen (Darstellung je nach Flet-Markdown-Bildunterstützung). Kein seitenweises Umblättern – Paginierung ist als eigener Change `add-reader-pagination` mit vorgeschaltetem Spike geplant. Für Werktreue: „Extern öffnen“.
 
-**Mögliche Ausbaustufen:** Lesezeichen/letztes Kapitel pro Buch (DB-Feld), Lesefortschritt, Sepia-Theme, Zwei-Spalten-Layout, Volltextsuche im Buch.
+**Mögliche Ausbaustufen:** Paginierung (Change `add-reader-pagination`), Lesezeichen, Lesefortschritt in Prozent, Zwei-Spalten-Layout, Volltextsuche im Buch.
 
 ---
 
@@ -281,7 +281,7 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 
 | Punkt | Notiz | Status |
 |---|---|---|
-| **Leseansicht optimieren** | Nutzerfeedback 12.12.2026: funktioniert grundsätzlich, Darstellung aber noch nicht optimal. Konkrete Kritikpunkte bei der nächsten Session erfragen. Kandidaten: Typografie/Zeilenlänge (max. Lesebreite), Ränder, Kapitel-Anfang (Frontmatter wie Impressum/Newsletter überspringen), Bilddarstellung, Scrollverhalten, Reader als eigene Seite statt Dialog, Lesezeichen/letzte Position merken, Sepia-Theme | offen |
+| **Leseansicht optimieren** | ✅ erledigt 13.12.2026 (Change `improve-reader-comfort`): eigene Ansicht, Lesebreite/Serif, Sepia-Hell-Dunkel + Temperatur, Frontmatter überspringen, Leseposition. Paginierung separat → `add-reader-pagination` (17b) | erledigt |
 | Mehrfach-Export (M3 Rest) | Mehrere Bücher auswählen → Zielordner-Dialog, Namensschema | ✅ erledigt 12.12.2026 |
 | Import-UI + Normalisierung (M4) | `import/` → `archive/` per Knopfdruck ✅ 12.12.2026 (UI-Dialog + SHA-256-Dubletten); Sprachcodes (`de`/`de-DE`/`deu`/`ger`) und Autorenformate vereinheitlichen offen (Sprach-Normalisierung übersprungen) | teilweise |
 | Packaging (M5) | `flet build linux/windows` → eine ausführbare Datei; Datenordner-Logik | offen |

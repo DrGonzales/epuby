@@ -852,5 +852,18 @@ class ContextMenuTest(UiLibraryBase):
         self.assertIn("Exportiert", self._snack_texts()[-1])
 
 
+class DetailReadWiringTest(UiLibraryBase):
+    """Detail-Dialog reicht „Lesen“ an die App-Wiring weiter (Change improve-reader-comfort)."""
+
+    def test_read_button_delegates_to_callback(self):
+        from epuby.ui.views.detail import open_detail
+
+        opened = []
+        open_detail(self.ctx, self.lib.books()[0], lambda: None, on_read=opened.append)
+        _find_button(self.page.dialogs[-1], "Lesen").on_click(None)
+        self.assertEqual([b.id for b in opened], [self.lib.books()[0].id])
+        self.assertEqual(self.page.dialogs, [])
+
+
 if __name__ == "__main__":
     unittest.main()

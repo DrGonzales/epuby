@@ -45,13 +45,21 @@ def main(page: ft.Page) -> None:
         view.refresh_filters()
         view.refresh()
 
+    def show_library() -> None:
+        """Zurück aus dem Reader: Bibliothek samt Zustand wieder anzeigen."""
+        page.appbar = library_appbar
+        page.controls.clear()
+        page.add(*library_controls)
+        page.update()
+
     def show_detail(b: Book) -> None:
-        open_detail(ctx, b, on_changed=on_changed)
+        open_detail(ctx, b, on_changed=on_changed, on_read=show_reader)
 
     def show_reader(b: Book) -> None:
-        open_reader(ctx, b)
+        open_reader(ctx, b, on_close=show_library)
 
     view = LibraryView(ctx, show_detail, show_reader)
+    library_controls = [view.toolbar_area, view.content, view.footer]
 
     def toggle_theme(e) -> None:
         dark = page.theme_mode == ft.ThemeMode.DARK
@@ -60,7 +68,7 @@ def main(page: ft.Page) -> None:
         page.update()
 
     theme_btn = ft.IconButton(ft.Icons.LIGHT_MODE, tooltip="Light/Dark", on_click=toggle_theme)
-    page.appbar = ft.AppBar(
+    library_appbar = ft.AppBar(
         title=ft.Row(
             [
                 ft.Icon(ft.Icons.AUTO_STORIES, color=SEED),
@@ -77,8 +85,9 @@ def main(page: ft.Page) -> None:
         actions=[view.import_btn, view.select_btn, view.view_btn, theme_btn, ft.Container(width=8)],
         bgcolor=ft.Colors.with_opacity(0.04, ft.Colors.ON_SURFACE),
     )
+    page.appbar = library_appbar
 
-    page.add(view.toolbar_area, view.content, view.footer)
+    page.add(*library_controls)
     view.refresh()
 
     if migration["db_moved"] or migration["epubs_moved"]:
