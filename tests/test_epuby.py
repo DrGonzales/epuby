@@ -487,6 +487,93 @@ class ReaderTest(unittest.TestCase):
             zf.writestr("OEBPS/ch2.xhtml", ch2)
             zf.writestr("OEBPS/images/pic.png", PNG_1PX)
 
+    def _make_chapters_epub(self, path: Path, titles: list[str], with_toc: bool = True):
+        items = "".join(
+            f'<item id="c{i}" href="ch{i}.xhtml" media-type="application/xhtml+xml"/>'
+            for i in range(len(titles))
+        )
+        spine = "".join(f'<itemref idref="c{i}"/>' for i in range(len(titles)))
+        toc_attr = ""
+        ncx_item = ""
+        if with_toc:
+            toc_attr = ' toc="ncx"'
+            ncx_item = '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'
+        opf = f"""<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="uid">
+ <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:identifier id="uid">urn:isbn:9780000000002</dc:identifier>
+  <dc:title>Lesetest</dc:title><dc:language>de</dc:language>
+ </metadata>
+ <manifest>{ncx_item}{items}</manifest>
+ <spine{toc_attr}>{spine}</spine>
+</package>"""
+        ncx = ""
+        if with_toc:
+            points = "".join(
+                f"<navPoint><navLabel><text>{title}</text></navLabel>"
+                f'<content src="ch{i}.xhtml"/></navPoint>'
+                for i, title in enumerate(titles)
+            )
+            ncx = (
+                '<?xml version="1.0"?>'
+                '<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/">'
+                f"<navMap>{points}</navMap></ncx>"
+            )
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("META-INF/container.xml", CONTAINER)
+            zf.writestr("OEBPS/content.opf", opf)
+            if with_toc:
+                zf.writestr("OEBPS/toc.ncx", ncx)
+            for i, title in enumerate(titles):
+                zf.writestr(
+                    f"OEBPS/ch{i}.xhtml",
+                    f"<html><body><h1>{title}</h1><p>Text.</p></body></html>",
+                )
+
+    def test_first_content_index_skips_frontmatter(self):
+        from epuby.core.reader import EpubReader
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            epub = root / "frontmatter.epub"
+            self._make_chapters_epub(
+                epub,
+                ["Cover", "Impressum", "Inhaltsverzeichnis", "Der Anfang", "Das Ende"],
+            )
+            reader = EpubReader(epub, root / "data")
+            self.assertEqual(reader.first_content_index(), 3)
+
+    def test_first_content_index_all_frontmatter(self):
+        from epuby.core.reader import EpubReader
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            epub = root / "nurfrontmatter.epub"
+            self._make_chapters_epub(epub, ["Cover", "Impressum", "Copyright 2026"])
+            reader = EpubReader(epub, root / "data")
+            self.assertEqual(reader.first_content_index(), 0)
+
+    def test_first_content_index_without_toc(self):
+        from epuby.core.reader import EpubReader
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            epub = root / "ohnetoc.epub"
+            self._make_chapters_epub(epub, ["Impressum", "Der Anfang"], with_toc=False)
+            reader = EpubReader(epub, root / "data")
+            self.assertEqual(reader.chapters[0].title, "Kapitel 1")
+            self.assertEqual(reader.first_content_index(), 0)
+
+    def test_first_content_index_normal_start(self):
+        from epuby.core.reader import EpubReader
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            epub = root / "normal.epub"
+            self._make_chapters_epub(epub, ["Kapitel Eins", "Kapitel Zwei"])
+            reader = EpubReader(epub, root / "data")
+            self.assertEqual(reader.first_content_index(), 0)
+
     def test_chapters_toc_markdown_images(self):
         from epuby.core.reader import EpubReader
 

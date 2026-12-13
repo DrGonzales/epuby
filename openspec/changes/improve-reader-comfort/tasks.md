@@ -2,9 +2,9 @@
 
 ## 1. Core: Lesetext-Beginn
 
-- [ ] 1.1 `EpubReader.first_content_index()` in `epuby/core/reader.py` implementieren: führende Kapitel anhand normalisierter TOC-Titel überspringen, beim ersten Lesetext-Kapitel stoppen, Fallback 0.
-- [ ] 1.2 Tests mit synthetischen EPUBs: Frontmatter vor Kapitel 1, nur Frontmatter, EPUB ohne TOC (generische Titel), normaler Start.
-- [ ] 1.3 `.venv/bin/python -m unittest discover -s tests` und `.venv/bin/ruff check .` / `ruff format --check .` grün.
+- [x] 1.1 `EpubReader.first_content_index()` in `epuby/core/reader.py` implementieren: führende Kapitel anhand normalisierter TOC-Titel überspringen, beim ersten Lesetext-Kapitel stoppen, Fallback 0.
+- [x] 1.2 Tests mit synthetischen EPUBs: Frontmatter vor Kapitel 1, nur Frontmatter, EPUB ohne TOC (generische Titel), normaler Start.
+- [x] 1.3 `.venv/bin/python -m unittest discover -s tests` und `.venv/bin/ruff check .` / `ruff format --check .` grün.
 
 ## 2. DB: Leseposition und Einstellungen
 

@@ -22,6 +22,37 @@ XHTML_NS = "http://www.w3.org/1999/xhtml"
 EPUB_NS = "http://www.idpf.org/2007/ops"
 NCX_NS = "http://www.daisy.org/z3986/2005/ncx/"
 
+# Führende Kapitel mit diesen (normalisierten) Titeln gelten als Frontmatter.
+_FRONTMATTER_EXACT = {
+    "cover",
+    "titel",
+    "title",
+    "inhalt",
+    "contents",
+    "impressum",
+    "imprint",
+    "copyright",
+    "urheberrecht",
+    "disclaimer",
+    "newsletter",
+    "mailingliste",
+}
+_FRONTMATTER_PREFIX = (
+    "inhaltsverzeichnis",
+    "rechtlichehinweise",
+    "titelseite",
+    "titelblatt",
+    "impressum",
+    "copyright",
+    "urheberrecht",
+)
+
+
+def _is_frontmatter(title: str) -> bool:
+    """Erkennt typische Frontmatter-Titel (Cover, Impressum, Inhalt …)."""
+    norm = re.sub(r"[\W_]+", "", title.casefold())
+    return norm in _FRONTMATTER_EXACT or norm.startswith(_FRONTMATTER_PREFIX)
+
 
 @dataclass
 class Chapter:
@@ -125,6 +156,13 @@ class EpubReader:
             if ch.href == href:
                 return ch.index
         return None
+
+    def first_content_index(self) -> int:
+        """Index des ersten Lesetext-Kapitels; überspringt führendes Frontmatter."""
+        for pos, ch in enumerate(self.chapters):
+            if not _is_frontmatter(ch.title):
+                return pos
+        return 0
 
     def chapter_markdown(self, index: int) -> str:
         """Kapitel als Markdown (lazy konvertiert, gecacht)."""
