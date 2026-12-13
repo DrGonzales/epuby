@@ -77,6 +77,8 @@ jobs:
       - name: Release "latest" ersetzen
         env:
           GH_TOKEN: ${{ github.token }}
+          # Kein Checkout in diesem Job: gh kennt das Repo sonst nicht.
+          GH_REPO: ${{ github.repository }}
         run: |
           ls -lh release/
           gh release delete latest --yes --cleanup-tag || true
