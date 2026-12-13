@@ -8,10 +8,10 @@
 
 ## 2. DB: Leseposition und Einstellungen
 
-- [ ] 2.1 Tabelle `reading_positions` in `epuby/db/schema.sql` ergänzen (`book_id` PK, FK auf `books` mit `ON DELETE CASCADE`, `chapter`, `scroll_offset`, `updated_at`).
-- [ ] 2.2 `Repository.__init__` um `PRAGMA foreign_keys=ON` erweitern; `get_reading_position()` und `save_reading_position()` (UPSERT) ergänzen.
-- [ ] 2.3 Tests: Speichern/Lesen/Überschreiben, Cascade beim Löschen eines Buchs, `settings`-Roundtrip für Reader-Schlüssel.
-- [ ] 2.4 Tests und ruff grün.
+- [x] 2.1 Tabelle `reading_positions` in `epuby/db/schema.sql` ergänzen (`book_id` PK, FK auf `books` mit `ON DELETE CASCADE`, `chapter`, `scroll_offset`, `updated_at`).
+- [x] 2.2 `Repository.__init__` um `PRAGMA foreign_keys=ON` erweitern; `get_reading_position()` und `save_reading_position()` (UPSERT) ergänzen.
+- [x] 2.3 Tests: Speichern/Lesen/Überschreiben, Cascade beim Löschen eines Buchs, `settings`-Roundtrip für Reader-Schlüssel.
+- [x] 2.4 Tests und ruff grün.
 
 ## 3. Theme: Lesepalette
 

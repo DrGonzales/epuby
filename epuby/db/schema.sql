@@ -58,3 +58,11 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT
 );
+
+-- Letzte Leseposition pro Buch (wird beim Löschen des Buchs mit entfernt)
+CREATE TABLE IF NOT EXISTS reading_positions (
+    book_id       INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    chapter       INTEGER NOT NULL DEFAULT 0,
+    scroll_offset REAL NOT NULL DEFAULT 0,
+    updated_at    TEXT DEFAULT (datetime('now'))
+);

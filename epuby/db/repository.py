@@ -60,6 +60,7 @@ class Repository:
         self.conn = sqlite3.connect(db_path)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.executescript(SCHEMA.read_text(encoding="utf-8"))
         self._migrate()
 
@@ -262,5 +263,25 @@ class Repository:
             "INSERT INTO settings(key, value) VALUES(?, ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (key, value),
+        )
+        self.conn.commit()
+
+    # ------------------------------------------------------- Leseposition
+
+    def get_reading_position(self, book_id: int) -> dict | None:
+        row = self.conn.execute(
+            "SELECT chapter, scroll_offset FROM reading_positions WHERE book_id = ?",
+            (book_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def save_reading_position(self, book_id: int, chapter: int, scroll_offset: float) -> None:
+        self.conn.execute(
+            "INSERT INTO reading_positions(book_id, chapter, scroll_offset, updated_at) "
+            "VALUES(?, ?, ?, datetime('now')) "
+            "ON CONFLICT(book_id) DO UPDATE SET "
+            "chapter = excluded.chapter, scroll_offset = excluded.scroll_offset, "
+            "updated_at = datetime('now')",
+            (book_id, chapter, scroll_offset),
         )
         self.conn.commit()

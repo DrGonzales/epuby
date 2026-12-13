@@ -141,6 +141,33 @@ class RepositoryTest(unittest.TestCase):
         self.assertEqual(self.repo.get_setting("archive_dir"), "/neu")
         self.assertEqual(self.repo.get_setting("fehlt", "std"), "std")
 
+    def test_reading_position_roundtrip(self):
+        self.assertIsNone(self.repo.get_reading_position(self.id))
+        self.repo.save_reading_position(self.id, 2, 120.5)
+        self.assertEqual(
+            self.repo.get_reading_position(self.id),
+            {"chapter": 2, "scroll_offset": 120.5},
+        )
+        self.repo.save_reading_position(self.id, 3, 0.0)
+        self.assertEqual(
+            self.repo.get_reading_position(self.id),
+            {"chapter": 3, "scroll_offset": 0.0},
+        )
+
+    def test_reading_position_removed_with_book(self):
+        self.repo.save_reading_position(self.id, 1, 42.0)
+        self.repo.delete_book(self.id)
+        self.assertIsNone(self.repo.get_reading_position(self.id))
+
+    def test_reader_settings_roundtrip(self):
+        for key, value in (
+            ("reader.scheme", "sepia"),
+            ("reader.temperature", "0.4"),
+            ("reader.font_size", "18"),
+        ):
+            self.repo.set_setting(key, value)
+            self.assertEqual(self.repo.get_setting(key), value)
+
     def test_author_counts_scope(self):
         self.repo.upsert_book(
             {
