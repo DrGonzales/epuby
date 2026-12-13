@@ -22,6 +22,16 @@ log = logging.getLogger(__name__)
 SERIF = "Georgia"
 SERIF_FALLBACK = ["Noto Serif", "DejaVu Serif", "Liberation Serif"]
 SCHEMES = {"hell": "Hell", "sepia": "Sepia", "dunkel": "Dunkel"}
+DEFAULT_WIDTH = 720
+MIN_WIDTH = 480
+MAX_WIDTH = 900
+WIDTH_STEP = 20
+
+
+def _clamp_width(value: float | int) -> int:
+    """Begrenzt die Lesebreite auf den erlaubten Bereich und rundet auf Schritte."""
+    width = int(round(float(value) / WIDTH_STEP) * WIDTH_STEP)
+    return max(MIN_WIDTH, min(MAX_WIDTH, width))
 
 
 def _open_external(path: Path) -> None:
@@ -61,6 +71,7 @@ class ReaderView:
         self.state = {
             "idx": start,
             "font": settings["font"],
+            "width": settings["width"],
             "scheme": settings["scheme"],
             "temperature": settings["temperature"],
             "scroll": restore,
@@ -86,7 +97,16 @@ class ReaderView:
             font = int(repo.get_setting("reader.font_size", "16"))
         except ValueError:
             font = 16
-        return {"scheme": scheme, "temperature": temperature, "font": max(12, min(28, font))}
+        try:
+            width = int(repo.get_setting("reader.line_width", str(DEFAULT_WIDTH)))
+        except ValueError:
+            width = DEFAULT_WIDTH
+        return {
+            "scheme": scheme,
+            "temperature": temperature,
+            "font": max(12, min(28, font)),
+            "width": _clamp_width(width),
+        }
 
     def _style_dropdown(self, dropdown: ft.Dropdown) -> None:
         dropdown.text_style = ft.TextStyle(color=self.palette.text, size=13)
@@ -138,15 +158,16 @@ class ReaderView:
             spacing=0,
             on_scroll=self._on_scroll,
         )
+        self.width_container = ft.Container(
+            width=self.state["width"],
+            expand=True,
+            padding=ft.Padding.symmetric(horizontal=24, vertical=8),
+            content=self.scroll_col,
+        )
         self.reading_area = ft.Container(
             expand=True,
             alignment=ft.Alignment.TOP_CENTER,
-            content=ft.Container(
-                width=720,
-                expand=True,
-                padding=ft.Padding.symmetric(horizontal=24, vertical=8),
-                content=self.scroll_col,
-            ),
+            content=self.width_container,
         )
 
         self.chapter_dd = ft.Dropdown(
@@ -186,6 +207,17 @@ class ReaderView:
             options=[ft.dropdown.Option(key, label) for key, label in SCHEMES.items()],
             on_select=self._change_scheme,
         )
+        self.width_label = ft.Text("Breite", size=12)
+        self.width_slider = ft.Slider(
+            min=MIN_WIDTH,
+            max=MAX_WIDTH,
+            divisions=(MAX_WIDTH - MIN_WIDTH) // WIDTH_STEP,
+            value=self.state["width"],
+            width=110,
+            label="{value} px",
+            on_change=self._change_width,
+            on_change_end=self._save_width,
+        )
         self.temp_icon = ft.Icon(ft.Icons.THERMOSTAT, size=18)
         self.temp_slider = ft.Slider(
             min=-1,
@@ -196,7 +228,7 @@ class ReaderView:
             on_change=self._change_temperature,
             on_change_end=self._save_temperature,
         )
-        self.divider = ft.Container(width=720, height=1)
+        self.divider = ft.Container(width=self.state["width"], height=1)
 
         self.toolbar = ft.Container(
             content=ft.Row(
@@ -204,16 +236,21 @@ class ReaderView:
                     self.prev_btn,
                     self.chapter_dd,
                     self.next_btn,
-                    ft.Container(expand=True, width=12),
+                    ft.Container(width=12),
                     self.font_minus,
                     self.font_label,
                     self.font_plus,
+                    ft.Container(width=8),
+                    self.width_label,
+                    self.width_slider,
                     ft.Container(width=8),
                     self.scheme_dd,
                     self.temp_icon,
                     self.temp_slider,
                 ],
                 spacing=4,
+                run_spacing=4,
+                wrap=True,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
             padding=ft.Padding.symmetric(horizontal=24, vertical=8),
@@ -276,12 +313,13 @@ class ReaderView:
             self.font_plus,
         ):
             control.icon_color = p.text
-        for text in (self.font_label,):
+        for text in (self.font_label, self.width_label):
             text.color = p.muted
         self.temp_icon.color = p.muted
-        self.temp_slider.active_color = p.accent
-        self.temp_slider.inactive_color = p.divider
-        self.temp_slider.thumb_color = p.accent
+        for slider in (self.width_slider, self.temp_slider):
+            slider.active_color = p.accent
+            slider.inactive_color = p.divider
+            slider.thumb_color = p.accent
         self._style_dropdown(self.chapter_dd)
         self._style_dropdown(self.scheme_dd)
         self._refresh()
@@ -302,7 +340,11 @@ class ReaderView:
             self.back_btn,
             self.external_btn,
             self.temp_icon,
+            self.font_label,
+            self.width_label,
             self.temp_slider,
+            self.width_slider,
+            self.width_container,
         ):
             _update(control)
         if hasattr(self.page, "update"):
@@ -317,6 +359,16 @@ class ReaderView:
         self.md.md_style_sheet = self._stylesheet(self.state["font"])
         self.ctx.lib.repo.set_setting("reader.font_size", str(self.state["font"]))
         self._refresh()
+
+    def _change_width(self, e) -> None:
+        self.state["width"] = _clamp_width(e.control.value or DEFAULT_WIDTH)
+        self.width_container.width = self.state["width"]
+        self.divider.width = self.state["width"]
+        _update(self.width_container)
+        _update(self.divider)
+
+    def _save_width(self, e) -> None:
+        self.ctx.lib.repo.set_setting("reader.line_width", str(self.state["width"]))
 
     def _change_scheme(self, e) -> None:
         value = e.control.value or "hell"

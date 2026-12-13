@@ -13,14 +13,14 @@ View-Stack.
 ## Goals / Non-Goals
 
 **Goals:**
-- Lesen als ruhige, vollflächige Ansicht mit begrenzter Lesebreite
+- Lesen als ruhige, vollflächige Ansicht mit einstellbarer Lesebreite
 - Lesedesign unabhängig vom App-Theme und sitzungsübergreifend
 - Direkter Einstieg in den Lesetext statt Frontmatter
 - Unterbrechungsfreies Weiterlesen pro Buch
 - Kernlogik (Heuristik, Persistenz) headless testbar
 
 **Non-Goals:**
-- Paginierung/Umblättern (Change `add-reader-pagination`)
+- Paginierung/Umblättern (verworfen; bleibt Scrollen mit gemerkter Position)
 - Zen-Modus (todos.md 18), Lesezeichen, Notizen, Markierungen
 - Änderungen am EPUB oder werktreues CSS/HTML
 - Neubau der App-Navigation als `page.views`-Stack
@@ -38,10 +38,12 @@ View-Stack.
 
 2. **Zweistufiges Layout für Lesebreite und Hintergrund.**
    Äußere `Container` füllt die Fläche und trägt die Hintergrundfarbe; innen
-   liegt eine zentrierte `Container(width=720, ...)` mit dem scrollenden
-   `Column` und `Markdown`. So bleibt der Hintergrund randlos, der Text aber
-   auf ca. 60–75 Zeichen begrenzt. Die Breite wird bei kleinen Fenstern durch
-   `expand`/`max_width` nicht überschritten.
+   liegt eine zentrierte `Container(width=<Lesebreite>, ...)` mit dem
+   scrollenden `Column` und `Markdown`. So bleibt der Hintergrund randlos, der
+   Text aber auf eine angenehme Zeilenlänge begrenzt. Die Breite ist per Regler
+   zwischen 480 und 900 px einstellbar (Default 720 px, Schrittweite 20 px);
+   bei kleinen Fenstern begrenzt die App-Mindestbreite (960 px) die Obergrenze,
+   ohne dass die Spalte überläuft.
 
 3. **Typografie über `MarkdownStyleSheet`.**
    Alle Textstile (p, h1–h3, blockquote, a) erhalten eine Serifenschrift
@@ -86,9 +88,11 @@ View-Stack.
    Bewusster Kapitelwechsel scrollt weiterhin auf 0.
 
 8. **Darstellungseinstellungen in `settings`.**
-   Schlüssel `reader.scheme`, `reader.temperature`, `reader.font_size`. Sie
-   werden beim Aufbau der Ansicht geladen und bei Änderung sofort gespeichert
-   (kleine Schreibvorgänge, UI-Thread). Defaults: `hell`, `0.0`, `16`.
+   Schlüssel `reader.scheme`, `reader.temperature`, `reader.font_size` und
+   `reader.line_width`. Sie werden beim Aufbau der Ansicht geladen und bei
+   Änderung sofort gespeichert (kleine Schreibvorgänge, UI-Thread). Defaults:
+   `hell`, `0.0`, `16`, `720`. Die Lesebreite wird auf 480–900 px begrenzt;
+   ein Regler mit Wertanzeige stellt sie ein.
 
 ## Risks / Trade-offs
 

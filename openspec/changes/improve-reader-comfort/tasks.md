@@ -35,3 +35,12 @@
 - [x] 5.3 `todos.md` (17 ohne Paginierung) und ggf. `KONZEPT.md` §10 auf den neuen Stand bringen.
 - [x] 5.4 Gesamtlauf: 86+ Tests grün, `ruff check .` und `ruff format --check .` sauber.
 - [x] 5.5 Commit nach Konvention (z. B. `feat(reader): Leseansicht mit Theme und Leseposition`).
+
+## 6. Lesebreite (Textlaufweite)
+
+- [x] 6.1 Lesebreite als Setting `reader.line_width` (480–900 px, Default 720, Schritt 20) laden, begrenzen und auf die Lesespalte anwenden.
+- [x] 6.2 Regler mit Wertanzeige in die Werkzeugleiste integrieren; Werkzeugleiste bei schmalem Fenster umbrechen lassen.
+- [x] 6.3 Tests: Default, Begrenzung, sofortige Wirkung, Persistenz und Wiederherstellung nach Neustart.
+- [x] 6.4 Manueller GUI-Smoke: Breite schmal/breit, Schriftgröße, Zurück und erneutes Öffnen.
+- [x] 6.5 Tests und ruff grün.
+- [x] 6.6 Commit nach Konvention (z. B. `feat(reader): Lesebreite einstellbar`).

@@ -215,6 +215,15 @@ class ReaderViewTest(unittest.TestCase):
         self.assertEqual(view.state["font"], 18)
         self.assertEqual(self.lib.repo.get_setting("reader.font_size"), "18")
 
+        self.assertEqual(view.state["width"], 720)
+        self.assertEqual(view.width_container.width, 720)
+        view._change_width(SimpleNamespace(control=SimpleNamespace(value=880)))
+        self.assertEqual(view.state["width"], 880)
+        self.assertEqual(view.width_container.width, 880)
+        self.assertEqual(view.divider.width, 880)
+        view._save_width(None)
+        self.assertEqual(self.lib.repo.get_setting("reader.line_width"), "880")
+
         view._change_scheme(SimpleNamespace(control=SimpleNamespace(value="sepia")))
         self.assertEqual(view.state["scheme"], "sepia")
         self.assertEqual(self.lib.repo.get_setting("reader.scheme"), "sepia")
@@ -244,14 +253,25 @@ class ReaderViewTest(unittest.TestCase):
         self.lib.repo.set_setting("reader.scheme", "dunkel")
         self.lib.repo.set_setting("reader.temperature", "0.20")
         self.lib.repo.set_setting("reader.font_size", "20")
+        self.lib.repo.set_setting("reader.line_width", "860")
         self.lib.repo.save_reading_position(self.book.id, 0, 140.0)
 
         view = ReaderView(self.ctx, self.book, lambda: None)
         self.assertEqual(view.state["scheme"], "dunkel")
         self.assertAlmostEqual(view.state["temperature"], 0.2)
         self.assertEqual(view.state["font"], 20)
+        self.assertEqual(view.state["width"], 860)
+        self.assertEqual(view.width_container.width, 860)
         self.assertEqual(view.state["scroll"], 140.0)
         view.close()
+
+    def test_width_clamped(self):
+        from epuby.ui.views.reader import _clamp_width
+
+        self.assertEqual(_clamp_width(100), 480)
+        self.assertEqual(_clamp_width(2000), 900)
+        self.assertEqual(_clamp_width(733), 740)
+        self.assertEqual(_clamp_width(720), 720)
 
 
 class SplashTest(unittest.TestCase):

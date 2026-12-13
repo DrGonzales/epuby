@@ -14,7 +14,8 @@ Bibliothek → Reader → Bibliothek SHALL ohne Neustart möglich sein.
 ### Requirement: Lesetypografie
 Der Lesetext SHALL in einer zentrierten, begrenzten Lesebreite mit Serifenschrift und
 erhöhtem Zeilenabstand dargestellt werden. Die Schriftgröße SHALL zwischen 12 und 28 px
-einstellbar sein und sofort wirken.
+einstellbar sein. Die Lesebreite (Textlaufweite) SHALL zwischen 480 und 900 px
+einstellbar sein. Beide Änderungen SHALL sofort wirken.
 
 #### Scenario: Großes Fenster
 - **WHEN** das Fenster breiter als die Lesebreite ist
@@ -23,6 +24,10 @@ einstellbar sein und sofort wirken.
 #### Scenario: Schriftgröße anpassen
 - **WHEN** der Nutzer die Schrift vergrößert oder verkleinert
 - **THEN** ändert sich die Anzeige sofort und bleibt im Bereich 12–28 px
+
+#### Scenario: Textlaufweite anpassen
+- **WHEN** der Nutzer die Lesebreite schmaler oder breiter stellt
+- **THEN** passt sich die Textspalte sofort an und bleibt im Bereich 480–900 px
 
 ### Requirement: Lesefarbschema
 Der Reader SHALL unabhängig vom App-Theme die Lesefarbschemata Hell, Sepia und Dunkel
@@ -68,8 +73,9 @@ die gespeicherte Leseposition entfernt werden.
 - **THEN** existiert für dieses Buch keine gespeicherte Leseposition mehr
 
 ### Requirement: Persistente Darstellung
-Lesefarbschema, Hintergrundtemperatur und Schriftgröße SHALL sitzungsübergreifend
-gespeichert werden und beim nächsten Start des Readers wieder gelten.
+Lesefarbschema, Hintergrundtemperatur, Schriftgröße und Lesebreite SHALL
+sitzungsübergreifend gespeichert werden und beim nächsten Start des Readers wieder
+gelten.
 
 #### Scenario: Neustart
 - **WHEN** der Nutzer die App neu startet und ein Buch öffnet

@@ -36,9 +36,9 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 ## Phase D – Reader (größter Brocken, bewusst spät)
 
-- [x] **17 · Lesefenster-Umbau** (L) – ✅ 13.12.2026: Reader als eigene Ansicht statt Dialog (zurück zur Bibliothek mit erhaltenem Zustand), zentrierte Lesebreite (720 px) mit Serif-Typografie, Lesefarbschemata Hell/Sepia/Dunkel plus Temperaturregler, Frontmatter-Start über TOC-Heuristik, Leseposition (Kapitel + Scroll) pro Buch in `reading_positions`, Darstellung in `settings`. Change `improve-reader-comfort`, 100 Tests grün. *(orig #20)*
-- [ ] **17b · Seitenmodus/Paginierung** (L) – **umblättern statt scrollen**. Flet-Markdown hat keine native Paginierung; Change `add-reader-pagination` startet mit einem Spike (Kapitel = Seite vs. blockbasierte Höhenschätzung), erst danach Implementierung. *(aus 17 ausgelagert)*
-- [ ] **18 · Zen-Modus** (M) – für Reader und Verwaltung; hängt an 17b und der Verwaltungs-UI – erst danach. *(orig #21)*
+- [x] **17 · Lesefenster-Umbau** (L) – ✅ 13.12.2026: Reader als eigene Ansicht statt Dialog (zurück zur Bibliothek mit erhaltenem Zustand), zentrierte Lesebreite mit Serif-Typografie, Lesefarbschemata Hell/Sepia/Dunkel plus Temperaturregler, Frontmatter-Start über TOC-Heuristik, Leseposition (Kapitel + Scroll) pro Buch in `reading_positions`, Darstellung in `settings`. Change `improve-reader-comfort`, 101 Tests grün. *(orig #20)*
+- [x] **17b · Lesebreite (Textlaufweite)** (S) – ✅ 13.12.2026: Regler 480–900 px (Default 720, Schritt 20) in der Reader-Werkzeugleiste, Wert sofort wirksam und als `reader.line_width` gespeichert. Ersetzt die ursprünglich geplante Paginierung. *(orig Paginierungs-Idee)*
+- [ ] **18 · Zen-Modus** (M) – für Reader und Verwaltung; hängt an 17 und der Verwaltungs-UI – erst danach. *(orig #21)*
 
 ## Phase E – datenabhängig
 
@@ -46,7 +46,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 ## Quer laufend (kein eigener Rang)
 
-- [ ] **Unit-Tests für zentrale Komponenten** – 100 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign). Zu jedem neuen Core-Feature (Normalisierung, Reader-Paginierung) Tests mitliefern. *(orig #6)*
+- [ ] **Unit-Tests für zentrale Komponenten** – 101 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign). Zu jedem neuen Core-Feature (Normalisierung, Reader-Lesebreite) Tests mitliefern. *(orig #6)*
 - [x] **prototype.py-Shim entfernen** (S) – ✅ 12.12.2026: `prototype.py` gelöscht; Smoke-Test prüft nur noch `epuby.py` und den Entry-Point; Verweise in README/KONZEPT/pyproject bereinigt.
 
 ## Entscheidung / optional
