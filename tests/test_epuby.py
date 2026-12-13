@@ -5,7 +5,6 @@ Aufruf:  .venv/bin/python -m unittest discover -s tests -v
 
 import base64
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -604,35 +603,6 @@ class ImportTest(unittest.TestCase):
         result = self.lib.import_books(self.archive, set())
         self.assertEqual(result["imported"], [])
         self.assertEqual(result["duplicates"], ["da.epub"])
-
-
-class ImportCliTest(unittest.TestCase):
-    """Regression: import_epubs.py funktioniert nach dem Refactoring weiter."""
-
-    def test_cli_import(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            imp, arch = root / "import", root / "archive"
-            imp.mkdir()
-            make_epub(imp / "original.epub", title="CLI-Buch", authors=("Test, Autor",))
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    str(PROJECT_ROOT / "import_epubs.py"),
-                    "--import-dir",
-                    str(imp),
-                    "--archive-dir",
-                    str(arch),
-                    "--json",
-                    str(root / "metadata.json"),
-                ],
-                capture_output=True,
-                text=True,
-                cwd=PROJECT_ROOT,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue((arch / "CLI-Buch - Test, Autor.epub").exists())
-            self.assertIn("CLI-Buch", (root / "metadata.json").read_text())
 
 
 if __name__ == "__main__":

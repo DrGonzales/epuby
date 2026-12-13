@@ -9,8 +9,6 @@ dist/
 
 /data/
 /archive/
-/import/*
-!/import/.gitkeep
 metadata.json
 
 # OS / Editor

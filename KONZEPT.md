@@ -1,6 +1,6 @@
 # Konzept: EPUB-Bibliotheksverwaltung mit UI
 
-Stand: 11.12.2026 · Ausgangspunkt: `import_epubs.py` (Import, Umbenennung, `metadata.json`)
+Stand: 11.12.2026 · Ausgangspunkt: früheres CLI-Import-Skript (Import, Umbenennung, `metadata.json`; inzwischen entfernt)
 
 ## 1. Ziel & Anforderungen
 
@@ -149,11 +149,9 @@ Schichtung, damit UI-Framework austauschbar bleibt (Kernlogik framework-unabhän
 
 ```
 epuby/
-├── import_epubs.py          # bleibt als CLI-Import erhalten
 ├── epuby/
 │   ├── core/
 │   │   ├── epub.py          # Metadaten lesen/schreiben, Cover extrahieren
-│   │   │                    #   (Lese-Teil aus import_epubs.py herausziehen)
 │   │   ├── library.py       # Import, Scannen, Duplikate (SHA-256), Export/Kopieren
 │   │   └── naming.py        # Namensschema "Titel - Autor", sanitize, Templates
 │   ├── db/
@@ -176,7 +174,7 @@ epuby/
   - *Stufe 2 (optional):* „In EPUB zurückschreiben“ – OPF im ZIP ersetzen (Standardbibliothek, ZIP neu schreiben). Achtung: ändert Datei-Hash; bewusst als separate Aktion mit Vorschau.
 - **A4 Export:** Mehrfachauswahl → Zielordner-Dialog → Kopieren mit wählbarem Namensschema (`{title} - {author}`, `{author}/{title}`, Serien-Ordner …), Kollisionsbehandlung wie im Import-Skript, Fortschrittsanzeige.
 - **A5 Design:** Dark Theme default + Toggle (in `settings` persistiert), Cover-Grid mit Hover-Details, Listenansicht als Alternative, Akzentfarbe wählbar.
-- **A7 Import:** Button/ Drag & Drop → Kernlogik aus `import_epubs.py` (kopieren, umbenennen, Hash, Cover, DB-Insert); `import/`-Ordner optional weiter beobachtbar.
+- **A7 Import:** Button/ Drag & Drop → `Library.import_books` (kopieren, umbenennen, Hash, Cover, DB-Insert); `import/`-Ordner optional weiter beobachtbar.
 
 ---
 
@@ -213,7 +211,7 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 
 | Phase | Inhalt | Ergebnis |
 |---|---|---|
-| **M1 – Kern** | `epub.py` aus `import_epubs.py` extrahieren, Schema + Repository, JSON/Bestands-Migration, Cover-Extraktion | DB befüllt, Tests grün |
+| **M1 – Kern** | `epub.py` aus dem Import-Skript herauslösen, Schema + Repository, JSON/Bestands-Migration, Cover-Extraktion | DB befüllt, Tests grün |
 | **M2 – UI-Basis** | Flet-App: Dark Theme, Bibliotheks-Grid/Liste, Suche (FTS), Filterleiste | Durchsuchbare Sammlung |
 | **M3 – Edit & Export** | Detailansicht + Edit-Formular, Tags/Rating, Mehrfachauswahl + Export-Dialog | A3, A4 fertig |
 | **M4 – Import & Feinschliff** | Import-UI (Dialog/Drag&Drop), Duplikat-Warnung, Einstellungen (Pfade, Theme, Namensschema) | A7, Politur |
@@ -240,9 +238,9 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 | M4 – Import & Feinschliff | teilweise | Pfad-Einstellungen ✅ (config.toml), Import-UI + SHA-256-Dublettenprüfung ✅ (12.12.2026); Sprach-Normalisierung übersprungen, weitere Politur offen |
 | M5 – Packaging | offen | `flet build linux/windows` |
 
-**Struktur:** `epuby/core/` (epub, naming, library, reader, config), `epuby/db/` (schema.sql, repository), `epuby/ui/` (app.py, context.py, theme.py; views/: library, detail, reader; components/: books, context_menu, splash). `epuby.py` ist der Repo-Starter (der frühere `prototype.py`-Shim ist entfernt). Start über `epuby`, `python epuby.py` oder `python -m epuby`. `import_epubs.py` nutzt den Kern (CLI-Optionen unverändert; Archiv-Default jetzt aus der Konfig). Tests: `tests/` (87 Tests: test_epuby.py, test_config.py, test_ui_smoke.py; `.venv/bin/python -m unittest discover -s tests`). README.md vorhanden (Was/Wie/Bauen, manuelle GUI-Checkliste).
+**Struktur:** `epuby/core/` (epub, naming, library, reader, config), `epuby/db/` (schema.sql, repository), `epuby/ui/` (app.py, context.py, theme.py; views/: library, detail, reader; components/: books, context_menu, splash). `epuby.py` ist der Repo-Starter (der frühere `prototype.py`-Shim ist entfernt). Start über `epuby`, `python epuby.py` oder `python -m epuby`. Tests: `tests/` (86 Tests: test_epuby.py, test_config.py, test_ui_smoke.py; `.venv/bin/python -m unittest discover -s tests`). README.md vorhanden (Was/Wie/Bauen, manuelle GUI-Checkliste).
 
-**Phase A – Fundament ✅ (12.12.2026, Todos 1–4):** `pyproject.toml` mit gepinnten Deps (flet[all]==1.1.4, markdownify, beautifulsoup4, tomli-Fallback) und Entry-Points `epuby`/`epuby-import`; ruff (Lint + Format) als dev-Extra; Logging statt print im Core, Type-Hints; UI modularisiert nach `epuby/ui/`; Konfigdatei mit Pfad-Defaults + Migration.
+**Phase A – Fundament ✅ (12.12.2026, Todos 1–4):** `pyproject.toml` mit gepinnten Deps (flet[all]==1.1.4, markdownify, beautifulsoup4, tomli-Fallback) und Entry-Point `epuby`; ruff (Lint + Format) als dev-Extra; Logging statt print im Core, Type-Hints; UI modularisiert nach `epuby/ui/`; Konfigdatei mit Pfad-Defaults + Migration.
 
 **Phase B – Quick Wins & UX ✅ (12.12.2026, Todos 5–9):** README.md; Raster-Layout repariert (Cover `expand` statt fixer Höhe → kein Textüberlauf bei schmalen Spalten) und luftiger; Listen-Cover 56×84; Detailansicht mit Button-Leiste unten – Löschen mit Rückfrage, EPUB wandert in `archive/.trash/` (Papierkorb, vom Sync ignoriert, wiederherstellbar), DB-Eintrag wird entfernt (`Library.delete`); Splashscreen „Happy reading“ mit Jahreszeiten-Bild aus `resources/` (Overlay, 2 s oder Klick). **Layout-Feinschliff nach Nutzerfeedback (12.12.):** Cover zentriert (Ursache: Column-Default `START` → `STRETCH` + `Alignment.CENTER`), Kacheln 230 px / Abstand 22 / Padding 20, Liste luftiger (spacing 6, content_padding); Detailansicht 920 px, Metadaten-Höhe dynamisch (Fensterhöhe − 230, 360–640 px → Scrollleiste erst bei Bedarf), Buttons als explizite Reihe am Content-Ende (kein Overflow-Umbruch der actions).
 

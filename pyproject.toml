@@ -19,13 +19,7 @@ dependencies = [
 dev = ["ruff>=0.14,<1"]
 
 [project.scripts]
-epuby = "epuby.ui.app:run"            # Desktop-App
-epuby-import = "import_epubs:main"    # CLI-Import (import/ -> archive/)
-
-[tool.setuptools]
-# CLI als Top-Level-Modul; epuby.py ist der Repo-Root-Starter
-# (nicht installiert – der installierte Weg ist der Entry-Point `epuby`)
-py-modules = ["import_epubs"]
+epuby = "epuby.ui.app:run"  # Desktop-App
 
 [tool.setuptools.packages.find]
 include = ["epuby*"]

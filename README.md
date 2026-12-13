@@ -72,14 +72,6 @@ Relative Pfade gelten relativ zur Konfigdatei, `~` wird expandiert.
 neben die App legen und relative Pfade setzen (`db = "data"`, `archive = "archive"`,
 `export = "export"`).
 
-### CLI-Import
-
-```bash
-epuby-import --dry-run                 # nur anzeigen, was kopiert würde
-epuby-import                           # import/ -> Archiv (aus der Konfig)
-epuby-import --import-dir PFAD --archive-dir PFAD --json PFAD
-```
-
 ### Datenablage
 
 | Ort | Inhalt |
@@ -102,7 +94,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (66)
+python -m unittest discover -s tests   # Tests (86)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
@@ -176,7 +168,7 @@ Es werden [Conventional Commits](https://www.conventionalcommits.org) verwendet:
 - Beispiele: `feat(ui): Mehrfachauswahl mit Auswahl-Leiste`,
   `fix(core): Archiv-Ordner bei Bedarf anlegen`
 
-Persönliche Bibliotheksdaten (`archive/`, `data/`, `import/`, `metadata.json`) sind
+Persönliche Bibliotheksdaten (`archive/`, `data/`) sind
 per `.gitignore` ausgeschlossen.
 
 ### Projektstruktur
@@ -191,7 +183,6 @@ epuby/
 │       ├── views/   # library (Raster/Liste), detail, reader
 │       └── components/  # books (Cover/Karte/Zeile), context_menu, splash
 ├── epuby.py         # App-Starter (python epuby.py)
-├── import_epubs.py  # CLI-Import (epuby-import)
 ├── tests/           # unittest (core, db, config, ui-smoke)
 ├── resources/       # Jahreszeiten-Bilder für den Splashscreen
 └── KONZEPT.md       # Anforderungen, Framework-/DB-Prüfung, Roadmap, Stand
