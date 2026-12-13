@@ -35,14 +35,17 @@ class ConfigTest(unittest.TestCase):
     def test_custom_paths_relative_and_home(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "config.toml"
+            # Absolutpfad plattformabhängig wählen: "/tmp/export" ist auf Windows
+            # nicht absolut (kein Laufwerk) und würde relativ aufgelöst werden.
+            export_abs = "C:\\export" if os.name == "nt" else "/tmp/export"
             path.write_text(
-                '[paths]\ndb = "daten"\narchive = "~/buecher"\nexport = "/tmp/export"\n',
+                f'[paths]\ndb = "daten"\narchive = "~/buecher"\nexport = \'{export_abs}\'\n',
                 encoding="utf-8",
             )
             cfg = load_config(path)
             self.assertEqual(cfg.db_dir, (Path(tmp) / "daten").resolve())
             self.assertEqual(cfg.archive_dir, Path.home() / "buecher")
-            self.assertEqual(cfg.export_dir, Path("/tmp/export"))
+            self.assertEqual(cfg.export_dir, Path(export_abs))
 
     def test_partial_config_fills_defaults(self):
         with tempfile.TemporaryDirectory() as tmp:
