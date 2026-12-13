@@ -1,0 +1,76 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Eigene Leseansicht
+Der Reader SHALL eine eigene, vollflächige Ansicht im Hauptfenster sein statt eines
+modalen Dialogs. Eine sichtbare Zurück-Aktion führt zur Bibliothek; der Wechsel
+Bibliothek → Reader → Bibliothek SHALL ohne Neustart möglich sein.
+
+#### Scenario: Reader öffnen und zurückkehren
+- **WHEN** der Nutzer ein Buch öffnet und später zurück zur Bibliothek geht
+- **THEN** ersetzt die Leseansicht die Bibliothek und die Rückkehr zeigt die Bibliothek im vorherigen Zustand (Filter, Ansicht, Auswahl)
+
+### Requirement: Lesetypografie
+Der Lesetext SHALL in einer zentrierten, begrenzten Lesebreite mit Serifenschrift und
+erhöhtem Zeilenabstand dargestellt werden. Die Schriftgröße SHALL zwischen 12 und 28 px
+einstellbar sein und sofort wirken.
+
+#### Scenario: Großes Fenster
+- **WHEN** das Fenster breiter als die Lesebreite ist
+- **THEN** bleibt die Textspalte zentriert und wächst nicht über die Lesebreite hinaus
+
+#### Scenario: Schriftgröße anpassen
+- **WHEN** der Nutzer die Schrift vergrößert oder verkleinert
+- **THEN** ändert sich die Anzeige sofort und bleibt im Bereich 12–28 px
+
+### Requirement: Lesefarbschema
+Der Reader SHALL unabhängig vom App-Theme die Lesefarbschemata Hell, Sepia und Dunkel
+anbieten. Zusätzlich SHALL sich die Hintergrundtemperatur zwischen kalt und warm
+einstellen lassen; Text und Hintergrund SHALL in jeder Einstellung lesbar bleiben.
+
+#### Scenario: Farbschema wechseln
+- **WHEN** der Nutzer ein anderes Lesefarbschema wählt
+- **THEN** ändert sich die Lesefläche sofort, während das App-Theme unverändert bleibt
+
+#### Scenario: Temperatur ändern
+- **WHEN** der Nutzer die Hintergrundtemperatur verstellt
+- **THEN** passt sich der Hintergrundton an und der Text bleibt ausreichend kontrastreich
+
+### Requirement: Lesetext-Beginn
+Beim Öffnen SHALL der Reader das erste Kapitel mit Lesetext anzeigen und führende
+Frontmatter-Kapitel wie Cover, Titel, Impressum, Copyright, Inhaltsverzeichnis oder
+Newsletter überspringen. Alle Kapitel SHALL über die Kapitelwahl erreichbar bleiben.
+
+#### Scenario: Impressum vor dem ersten Kapitel
+- **WHEN** ein EPUB vor dem Lesetext Frontmatter-Kapitel enthält
+- **THEN** öffnet der Reader das erste Kapitel nach dem Frontmatter
+
+#### Scenario: Kein erkennbarer Lesetext
+- **WHEN** die Heuristik kein Lesetext-Kapitel findet
+- **THEN** zeigt der Reader Kapitel 1 an
+
+### Requirement: Leseposition pro Buch
+Der Reader SHALL pro Buch das zuletzt gelesene Kapitel und die Scrollposition
+speichern und beim nächsten Öffnen wiederherstellen. Beim Löschen eines Buchs SHALL
+die gespeicherte Leseposition entfernt werden.
+
+#### Scenario: Weiterlesen
+- **WHEN** der Nutzer ein zuvor gelesenes Buch erneut öffnet
+- **THEN** erscheint dasselbe Kapitel an der ungefähr zuletzt gelesenen Stelle
+
+#### Scenario: Kapitelwechsel
+- **WHEN** der Nutzer gezielt ein anderes Kapitel wählt
+- **THEN** beginnt dieses Kapitel oben, unabhängig von der gespeicherten Position
+
+#### Scenario: Buch löschen
+- **WHEN** ein Buch gelöscht wird
+- **THEN** existiert für dieses Buch keine gespeicherte Leseposition mehr
+
+### Requirement: Persistente Darstellung
+Lesefarbschema, Hintergrundtemperatur und Schriftgröße SHALL sitzungsübergreifend
+gespeichert werden und beim nächsten Start des Readers wieder gelten.
+
+#### Scenario: Neustart
+- **WHEN** der Nutzer die App neu startet und ein Buch öffnet
+- **THEN** verwendet der Reader die zuletzt gewählten Darstellungseinstellungen
