@@ -37,7 +37,39 @@ keine Cloud.
   inhaltlich identische Dateien per SHA-256 übersprungen; der Snack nennt
   importiert/Dubletten/fehlgeschlagen.
 
+## Installation
+
+Fertige Builds liegen unter **[Releases → latest](https://github.com/DrGonzales/epuby/releases/latest)**
+(werden bei jedem Push auf `main` automatisch ersetzt; ohne Installer und unsigniert –
+beim ersten Start ggf. eine Sicherheitswarnung des Systems bestätigen):
+
+| Download | Plattform |
+|---|---|
+| `epuby-linux-x86_64` | Linux x86_64 (gebaut auf Ubuntu 22.04, GTK 3) |
+| `epuby-windows-x86_64.exe` | Windows 10/11 x64 |
+
+**Linux:**
+
+```bash
+chmod +x epuby-linux-x86_64
+./epuby-linux-x86_64
+```
+
+Auf einem frischen System müssen ggf. GTK 3 und WebKit2GTK vorhanden sein
+(Grafik-Bibliotheken, siehe `KONZEPT.md`).
+
+**Windows:** `epuby-windows-x86_64.exe` herunterladen und starten. Die Datei ist
+nicht signiert – SmartScreen meldet „Unbekannter Herausgeber“ → „Weitere
+Informationen“ → „Trotzdem ausführen“. Voraussetzung ist die WebView2-Runtime
+(auf Windows 10/11 in der Regel vorinstalliert, sonst bei Microsoft nachinstallieren).
+
+Beide Builds legen Daten und Konfiguration unter `~/epuby/` an (unter Windows
+`%USERPROFILE%\epuby`, z. B. `C:\Users\<Name>\epuby`) – Details unter
+[Konfiguration](#konfiguration) und [Datenablage](#datenablage).
+
 ## Wie wird es benutzt?
+
+Aus dem Quellcode (für Entwicklung und eigene Builds):
 
 Voraussetzungen: Python ≥ 3.10 (empfohlen: 3.12), Linux oder Windows.
 
