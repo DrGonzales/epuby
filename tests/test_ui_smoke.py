@@ -151,6 +151,109 @@ class ReaderThemeTest(unittest.TestCase):
         self.assertEqual(reader_palette("hell", "quatsch"), reader_palette("hell", 0))
 
 
+class ReaderViewTest(unittest.TestCase):
+    """ReaderView headless: Aufbau, Einstellungen, Position (Change improve-reader-comfort)."""
+
+    class StubPage:
+        def __init__(self):
+            self.services = []
+            self.dialogs = []
+            self.updates = 0
+
+        def show_dialog(self, dialog):
+            self.dialogs.append(dialog)
+
+        def pop_dialog(self):
+            if self.dialogs:
+                self.dialogs.pop()
+
+        def update(self):
+            self.updates += 1
+
+        def run_task(self, handler, *args, **kwargs):
+            coro = handler(*args, **kwargs)
+            coro.close()
+
+    def setUp(self):
+        from test_epuby import make_epub
+
+        from epuby.core.config import Config
+        from epuby.core.library import Library
+
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.cfg = Config(db_dir=root / "db", archive_dir=root / "arch", export_dir=root / "exp")
+        self.cfg.archive_dir.mkdir()
+        make_epub(self.cfg.archive_dir / "lesen.epub", title="Leseansicht")
+        self.lib = Library(config=self.cfg)
+        self.lib.sync()
+        self.book = self.lib.books()[0]
+        from epuby.ui.context import AppContext
+
+        self.page = self.StubPage()
+        self.ctx = AppContext(page=self.page, lib=self.lib, cfg=self.cfg)
+
+    def tearDown(self):
+        self.lib.close()
+        self.tmp.cleanup()
+
+    def test_view_build_and_settings(self):
+        from types import SimpleNamespace
+
+        from epuby.ui.views.reader import ReaderView
+
+        closed = []
+        view = ReaderView(self.ctx, self.book, lambda: closed.append(True))
+        self.assertTrue(view.chapters)
+        self.assertIn("Kapitel 1", view.md.value)
+        self.assertEqual(view.state["idx"], 0)
+        self.assertEqual(view.state["scheme"], "hell")
+        self.assertIsNotNone(view.control)
+        self.assertIsNotNone(view.appbar)
+
+        view._change_font(2)
+        self.assertEqual(view.state["font"], 18)
+        self.assertEqual(self.lib.repo.get_setting("reader.font_size"), "18")
+
+        view._change_scheme(SimpleNamespace(control=SimpleNamespace(value="sepia")))
+        self.assertEqual(view.state["scheme"], "sepia")
+        self.assertEqual(self.lib.repo.get_setting("reader.scheme"), "sepia")
+
+        view._change_temperature(SimpleNamespace(control=SimpleNamespace(value=0.4)))
+        view._save_temperature(None)
+        self.assertAlmostEqual(view.state["temperature"], 0.4)
+        self.assertEqual(self.lib.repo.get_setting("reader.temperature"), "0.40")
+
+        import flet as ft
+
+        view._on_scroll(SimpleNamespace(event_type=ft.ScrollType.END, pixels=50.0))
+        self.assertEqual(
+            self.lib.repo.get_reading_position(self.book.id),
+            {"chapter": 0, "scroll_offset": 50.0},
+        )
+        view.close()
+        self.assertEqual(closed, [True])
+        self.assertEqual(
+            self.lib.repo.get_reading_position(self.book.id),
+            {"chapter": 0, "scroll_offset": 50.0},
+        )
+
+    def test_view_restores_settings_and_position(self):
+        from epuby.ui.views.reader import ReaderView
+
+        self.lib.repo.set_setting("reader.scheme", "dunkel")
+        self.lib.repo.set_setting("reader.temperature", "0.20")
+        self.lib.repo.set_setting("reader.font_size", "20")
+        self.lib.repo.save_reading_position(self.book.id, 0, 140.0)
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertEqual(view.state["scheme"], "dunkel")
+        self.assertAlmostEqual(view.state["temperature"], 0.2)
+        self.assertEqual(view.state["font"], 20)
+        self.assertEqual(view.state["scroll"], 140.0)
+        view.close()
+
+
 class SplashTest(unittest.TestCase):
     def test_season_for_month(self):
         from epuby.ui.components.splash import season_for_month

@@ -21,12 +21,12 @@
 
 ## 4. ReaderView
 
-- [ ] 4.1 `ReaderView` in `epuby/ui/views/reader.py`: eigene Kopfleiste (Zurück, Titel, Kapitelwahl, vor/zurück, Schriftgröße, Schema/Temperatur), zentrierte Lesespalte mit begrenzter Breite und Serif-Typografie.
-- [ ] 4.2 Frontmatter-Start über `first_content_index()` verwenden; Kapitelwahl und Links scrollen weiterhin an den Kapitelanfang.
-- [ ] 4.3 Leseposition beim Öffnen laden, bei `ScrollType.END` und beim Verlassen speichern, Scrollposition nach dem Layout wiederherstellen.
-- [ ] 4.4 Darstellungseinstellungen aus `settings` laden und bei Änderung speichern; „Extern öffnen“ beibehalten.
-- [ ] 4.5 UI-Smoke: `ReaderView` mit Stub-Page konstruierbar, Import-Smoke bleibt grün.
-- [ ] 4.6 Tests und ruff grün.
+- [x] 4.1 `ReaderView` in `epuby/ui/views/reader.py`: eigene Kopfleiste (Zurück, Titel, Kapitelwahl, vor/zurück, Schriftgröße, Schema/Temperatur), zentrierte Lesespalte mit begrenzter Breite und Serif-Typografie.
+- [x] 4.2 Frontmatter-Start über `first_content_index()` verwenden; Kapitelwahl und Links scrollen weiterhin an den Kapitelanfang.
+- [x] 4.3 Leseposition beim Öffnen laden, bei `ScrollType.END` und beim Verlassen speichern, Scrollposition nach dem Layout wiederherstellen.
+- [x] 4.4 Darstellungseinstellungen aus `settings` laden und bei Änderung speichern; „Extern öffnen“ beibehalten.
+- [x] 4.5 UI-Smoke: `ReaderView` mit Stub-Page konstruierbar, Import-Smoke bleibt grün.
+- [x] 4.6 Tests und ruff grün.
 
 ## 5. App-Wiring und Abschluss
 
