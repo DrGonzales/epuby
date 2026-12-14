@@ -38,6 +38,10 @@ keine Cloud.
   volles Original-Layout.
 - **Löschen mit Rückfrage:** Einzelne oder alle ausgewählten Bücher; die EPUBs
   wandern in den Papierkorb (`.trash/` im Archiv) und sind wiederherstellbar.
+- **Backup & Restore:** ZIP-Sicherung aus der AppBar oder per
+  `epuby -backup DATEI` mit konsistenter Datenbank, Covern, Archiv und
+  Konfig-Referenz. Beim Restore wird das Format geprüft, nachgefragt und die
+  Bibliothek neu geladen; `.trash/` und der Reader-Cache bleiben außen vor.
 - **Import (UI):** „Importieren …“ in der AppBar, Ordner wählen; EPUBs der
   obersten Ebene werden ins Archiv kopiert (Quelle bleibt unverändert),
   inhaltlich identische Dateien per SHA-256 übersprungen; der Snack nennt
@@ -121,7 +125,25 @@ neben die App legen und relative Pfade setzen (`db = "data"`, `archive = "archiv
 | `~/epuby/archive/.trash/` | Papierkorb (gelöschte Bücher, wiederherstellbar) |
 | `~/epuby/export/` | Default-Ziel für Exporte |
 
-Backup = `library.db` + `archive/` kopieren.
+### Backup & Restore
+
+Die AppBar hat ein Sicherungsmenü. **Sicherung erstellen** schreibt ein ZIP mit
+einer konsistenten Datenbank (SQLite-Backup-API, WAL-sicher), `covers/`, dem
+Archiv und einer Referenz der Konfiguration. Nicht enthalten sind der
+Reader-Cache (wird neu erzeugt) und `.trash/` (wird beim Restore des lokalen
+Papierkorbs erhalten). **Sicherung wiederherstellen** prüft das Manifest und die
+Datenbank, fragt nach und ersetzt DB, Cover und Archiv; die lokale
+Konfiguration bleibt unverändert, die Bibliothek wird ohne Neustart neu geladen.
+
+Ohne GUI geht das auch:
+
+```bash
+epuby -backup ~/epuby/backup.zip           # vorhandene Datei nur mit --force
+epuby -restore ~/epuby/backup.zip          # App vorher schließen
+```
+
+Die Sicherung lässt sich gefahrlos bei laufender App erstellen; für den
+Restore per CLI muss die App beendet sein (Windows-Dateisperren).
 
 ## Wie kann es geklont und selbst gebaut werden?
 
@@ -132,7 +154,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (109)
+python -m unittest discover -s tests   # Tests (118)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
@@ -172,6 +194,10 @@ einmal mit `epuby` prüfen:
 8. **Import:** „Importieren …“ in der AppBar → Quellordner mit EPUBs wählen →
    Bücher erscheinen, Quelle bleibt unverändert; eine inhaltsgleiche Kopie wird
    als Dublette übersprungen, eine defekte Datei als fehlgeschlagen gemeldet.
+9. **Backup & Restore:** Sicherungsmenü → „Sicherung erstellen …“ → ZIP wählen;
+   Snack nennt Bücher/EPUBs/Größe. Danach „Sicherung wiederherstellen …“ →
+   gleiche ZIP wählen → Bestätigung → Bibliothek wird neu geladen; Datei in
+   `.trash/` und lokale `config.toml` bleiben erhalten.
 
 ### Entwicklungs-Workflow (OpenSpec)
 
