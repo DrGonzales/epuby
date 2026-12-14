@@ -9,6 +9,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,6 +19,7 @@ import flet as ft
 from epuby.core.backup import BackupError, create_backup, inspect_backup, restore_backup
 from epuby.core.config import load_config, migrate_legacy_data
 from epuby.core.library import Book, Library
+from epuby.core.runtime import restore_system_library_path
 from epuby.ui.components.splash import set_app_icon, show_splash
 from epuby.ui.context import AppContext
 from epuby.ui.theme import SEED
@@ -286,6 +289,9 @@ def _print_backup(result: dict) -> None:
 def run(argv: list[str] | None = None) -> None:
     """Startet die Desktop-App oder führt ``-backup``/``-restore`` aus."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    # Frozen app: gebündelte Libraries nicht an den Flet-Client vererben,
+    # sonst nutzt er die alte libstdc++ statt der System-Version (EGL-Fehler).
+    restore_system_library_path(os.environ, getattr(sys, "_MEIPASS", None))
     args = _parse_args(argv)
     cfg = load_config()
 
