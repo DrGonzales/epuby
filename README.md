@@ -23,48 +23,44 @@ blendet die Leisten aus und geht ins Vollbild:
 
 ## Was macht es?
 
-- **Bibliothek:** Scannt den Archiv-Ordner, liest Metadaten und Cover aus jedem EPUB
-  und hält alles in einer SQLite-Datenbank (`library.db`) mit Cover-Cache.
-- **Suchen & Filtern:** Volltextsuche über Titel, Autor, Verlag, Beschreibung, Tags
-  (FTS5, Präfix-Suche); Autor- und Sprachfilter mit Trefferzahlen („Wert (n)“,
-  berücksichtigen Suche und den jeweils anderen Filter); Sortierung nach Titel,
-  Autor, Jahr.
-- **Ansichten:** Cover-Raster und Listenansicht, Light/Dark-Toggle.
-- **Mehrfachauswahl:** Auswahl-Modus mit Checkboxen an Kacheln/Zeilen und
-  Auswahl-Leiste (Exportieren, Bearbeiten, Löschen); die Auswahl bleibt bei
-  Suche, Filter- und Ansichtswechsel erhalten.
-- **Metadaten bearbeiten:** Titel, Autor(en), Serie, Tags – gespeichert in der DB;
-  die EPUB-Datei bleibt unangetastet (bewusste Entscheidung, siehe `KONZEPT.md`).
-  Mehrere Autor:innen werden mit Semikolon getrennt, damit Kommas in Namen
-  („Fanu, Sheridan le“) erhalten bleiben.
-- **Gruppen-Metadaten:** Serie/Tags für alle ausgewählten Bücher setzen; nur
-  ausgefüllte Felder werden angewendet.
-- **Export:** Einzelne Bücher per Dialog oder die ganze Auswahl per Ordner-Dialog
-  an ein Ziel kopieren (Kollisionsnummerierung, Startordner = konfigurierter
-  Export-Pfad); das Original bleibt erhalten. „Zuletzt exportiert“ wird in der
-  Detailansicht vermerkt.
-- **Kontextmenü:** Rechtsklick auf Kachel/Zeile – Exportieren, Löschen,
-  Serie/Tags bearbeiten, Internet-Suche nach Titel oder Autor; bei aktiver
-  Auswahl wirken die Aktionen auf die gesamte Auswahl.
-- **Lesen:** Eigene Leseansicht mit Kapitel-Navigation (EPUB3-Nav/EPUB2-NCX),
-  einstellbarer Lesebreite (480–900 px) und Serif-Typografie, Schriftgröße
-  12–28 px, Leseschema Hell/Sepia/Dunkel plus Temperaturregler; Frontmatter wird
-  übersprungen, die letzte Leseposition pro Buch gespeichert. **Zen-Modus**
-  blendet Leisten aus, geht ins Vollbild und lässt sich über `Esc` oder die
-  schwebende Schaltfläche verlassen. „Extern öffnen“ bleibt der Fallback für
-  volles Original-Layout.
-- **Löschen mit Rückfrage:** Einzelne oder alle ausgewählten Bücher; die EPUBs
-  wandern in den Papierkorb (`.trash/` im Archiv) und sind wiederherstellbar.
-- **Backup & Restore:** ZIP-Sicherung aus der AppBar oder per
-  `epuby -backup DATEI` mit konsistenter Datenbank, Covern, Archiv und
-  Konfig-Referenz. Beim Restore wird das Format geprüft, nachgefragt und die
-  Bibliothek neu geladen; `.trash/` und der Reader-Cache bleiben außen vor.
-- **Import (UI):** „Importieren …“ in der AppBar, Ordner wählen; EPUBs der
-  obersten Ebene werden ins Archiv kopiert (Quelle bleibt unverändert),
-  inhaltlich identische Dateien per SHA-256 übersprungen. Ein Fortschrittsbalken
-  zeigt „x von y“, danach listet ein Ergebnisdialog importiert/Dubletten/
-  fehlgeschlagen samt Grund; das Protokoll lässt sich als CSV speichern
-  (Quelle/Status/Ziel/Grund, Semikolon, UTF-8-BOM für Excel).
+epuby bringt Ordnung in deine EPUB-Sammlung und lässt dich direkt darin lesen –
+alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
+
+- **Deine Bücher auf einen Blick:** Die Sammlung erscheint als Cover-Raster
+  (oder als Liste) mit Titel, Autor und Jahr. Ein Klick auf ein Buch öffnet die
+  Detailansicht; oben rechts schaltest du zwischen hellem und dunklem Design um.
+- **Schnell wiederfinden:** Tippe einen Begriff ein – gesucht wird in Titel,
+  Autor, Verlag, Beschreibung und Tags (Schlagwörtern). Zusätzlich filterst du
+  nach Autor oder Sprache und sortierst nach Titel, Autor oder Jahr. Die Filter
+  zeigen jeweils, wie viele Bücher dazu passen.
+- **Ordnung machen:** Titel, Autor, Serie und Tags lassen sich direkt bearbeiten –
+  für ein einzelnes Buch oder für mehrere gleichzeitig. Mehrere Autor:innen
+  trennst du mit einem Semikolon (so bleibt ein Komma im Namen erhalten, z. B.
+  „Fanu, Sheridan le“). Deine Änderungen werden nur in der Bibliothek gespeichert;
+  die EPUB-Datei selbst bleibt unverändert.
+- **Direkt lesen:** Ein eingebauter Lesemodus zeigt den Buchtext mit
+  Kapitel-Navigation. Schriftgröße, Textbreite und Farbe (Hell, Sepia, Dunkel)
+  stellst du nach Geschmack ein; die App merkt sich pro Buch, wo du zuletzt
+  gelesen hast. Der **Zen-Modus** blendet alle Leisten aus und geht ins Vollbild –
+  verlassen kannst du ihn mit `Esc` oder der Schaltfläche oben rechts. Für das
+  originale Buchlayout gibt es „Extern öffnen“.
+- **Bücher hinzufügen:** Über „Importieren …“ wählst du einen Ordner mit EPUBs;
+  die Bücher werden in deine Sammlung kopiert (die Originale bleiben, wo sie
+  sind). Bereits vorhandene Bücher erkennt die App automatisch und überspringt
+  sie. Ein Fortschrittsbalken zeigt den Stand, danach berichtet ein Dialog, was
+  importiert, übersprungen oder fehlgeschlagen ist – auf Wunsch als speicherbare
+  Liste.
+- **Bücher weitergeben:** Einzelne oder mehrere Bücher exportierst du in einen
+  Ordner deiner Wahl. Die Originale bleiben erhalten; wann du ein Buch zuletzt
+  exportiert hast, steht in der Detailansicht.
+- **Sicher löschen:** Gelöschte Bücher wandern in einen Papierkorb und lassen
+  sich von dort wiederherstellen – es geht also nichts versehentlich verloren.
+- **Sichern & wiederherstellen:** Mit einem Klick (oder per Kommandozeile)
+  sicherst du deine ganze Bibliothek als ZIP-Datei und stellst sie bei Bedarf
+  wieder her. Vor dem Wiederherstellen fragt die App zur Sicherheit nach.
+- **Praktische Extras:** Ein Rechtsklick auf ein Buch öffnet ein Menü zum
+  Exportieren, Löschen, Bearbeiten oder für eine Internet-Suche nach Titel/Autor.
+  Mit dem Auswahl-Modus hakst du mehrere Bücher an und bearbeitest sie zusammen.
 
 ## Installation
 
