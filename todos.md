@@ -17,7 +17,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 - [x] **6 · Rasteransicht-Layout fixen** (S) – ✅ 12.12.2026: Ursache war fixe Cover-Höhe (218 px) + Kachelhöhe aus Aspect-Ratio → bei schmalen Spalten lief Text über die Ränder. Cover jetzt `expand=True` (füllt Restplatz), Textblock fix – Überlauf unmöglich; Jahr mit Ellipsis bei Platzmangel. **Nach Feedback:** Cover zentriert (Column-Default `START` war die Ursache → `STRETCH` + `Alignment.CENTER`). *(orig #11)*
 - [x] **7 · Übersichtskacheln & Liste luftiger** (S) – ✅ 12.12.2026: Kacheln 195→220 px, Abstand 14→18, Padding 16, Text leicht größer (Titel 14, Autor 12); Listen-Cover 42×62→56×84, Zeilenabstand 4. **Nach Feedback noch luftiger:** Kacheln 230 px, Abstand 22, Padding 20, Text-Padding 14; Liste spacing 6 + content_padding, Toolbar/Footer-Padding 20. *(orig #8)*
 - [x] **8 · Detailansicht-Layout** (M) – ✅ 12.12.2026: Dialog 780→880 px, Cover 200×300, Metadaten-Spalte höher (480) + längere Beschreibung (600 Zeichen). Buttons unten: Löschen (links, rot) mit Rückfrage-Dialog → `Library.delete()` verschiebt EPUB in Papierkorb `archive/.trash/` (Sync ignoriert ihn, wiederherstellbar) und entfernt DB-Eintrag; rechts Zurück, Exportieren, Lesen, Speichern. Tests für Löschen + Kollision. **Nach Feedback:** 920 px, Cover 220×330, Metadaten-Höhe dynamisch (Fensterhöhe − 230, 360–640 px) → Scrollleiste erst bei Bedarf; Buttons als explizite Reihe am Content-Ende (actions-Overflow umgangen). *(orig #19)*
-- [x] **9 · Splashscreen** (S) – ✅ 12.12.2026: `epuby/ui/components/splash.py` – „Happy reading" + Jahreszeiten-Bild (meteorologische Monate, `resources/*.png` wird in den Asset-Ordner kopiert). Overlay blendet nach 2 s oder Klick aus; in `app.py` verdrahtet. Tests für Saison-Logik + Overlay. *(orig #5)*
+- [x] **9 · Splashscreen** (S) – ✅ 12.12.2026, Feinschliff 14.12.2026: `epuby/ui/components/splash.py` – großes Jahreszeiten-Bild (meteorologische Monate, `resources/*.png` → Asset-Ordner) mit knackigem Saison-Slogan (`SLOGANS`) statt „Happy reading“; Bildgröße skaliert mit dem Fenster (≈ 68 % der kleineren Kante, 360–680 px). Overlay blendet nach 2 s oder Klick aus. Sommer-Bild als Anwendungs-Icon: `set_app_icon` setzt das Fenster-Icon, `scripts/build_desktop.py` gibt `--icon` (Windows `.ico`, sonst `.png`). Tests für Saison-Logik, Slogans, Overlay und Icon. *(orig #5)*
 
 ## Phase C – Workflows vervollständigen (M3/M4-Reste)
 
@@ -57,7 +57,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 ## Quer laufend (kein eigener Rang)
 
-- [ ] **Unit-Tests für zentrale Komponenten** – 122 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, Backup/Restore, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature (Normalisierung, Reader-Lesebreite) Tests mitliefern. *(orig #6)*
+- [ ] **Unit-Tests für zentrale Komponenten** – 125 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, Backup/Restore, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature (Normalisierung, Reader-Lesebreite) Tests mitliefern. *(orig #6)*
 - [x] **prototype.py-Shim entfernen** (S) – ✅ 12.12.2026: `prototype.py` gelöscht; Smoke-Test prüft nur noch `epuby.py` und den Entry-Point; Verweise in README/KONZEPT/pyproject bereinigt.
 
 ## Entscheidung / optional

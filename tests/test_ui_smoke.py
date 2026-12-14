@@ -381,6 +381,54 @@ class SplashTest(unittest.TestCase):
             season = season_for_month(date.today().month)
             self.assertTrue((assets / "splash" / f"{season}.png").exists())
 
+    def test_slogans_cover_all_seasons(self):
+        from epuby.ui.components.splash import SEASONS, SLOGANS
+
+        self.assertEqual(set(SLOGANS), set(SEASONS))
+        self.assertTrue(all(isinstance(s, str) and s.strip() for s in SLOGANS.values()))
+
+    def test_splash_shows_seasonal_slogan(self):
+        import tempfile
+        from datetime import date
+        from pathlib import Path
+
+        from epuby.ui.components.splash import SLOGANS, season_for_month, show_splash
+
+        class StubPage:
+            def __init__(self):
+                self.overlay = []
+                self.tasks = []
+
+            def update(self):
+                pass
+
+            def run_task(self, handler, *args, **kwargs):
+                handler(*args, **kwargs).close()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            page = StubPage()
+            show_splash(page, Path(tmp) / "assets", duration=0.01)
+            season = season_for_month(date.today().month)
+            self.assertIn(SLOGANS[season], _all_texts(page.overlay[0]))
+
+    def test_set_app_icon_copies_and_sets_window_icon(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+
+        from epuby.ui.components.splash import set_app_icon
+
+        class StubPage:
+            def __init__(self):
+                self.window = SimpleNamespace(icon=None)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            assets = Path(tmp) / "assets"
+            page = StubPage()
+            set_app_icon(page, assets)
+            self.assertTrue((assets / "app" / "icon.png").exists())
+            self.assertEqual(page.window.icon, "app/icon.png")
+
 
 class SelectionTest(unittest.TestCase):
     """Auswahl-Modus headless: Toggle, Persistenz über Filter, Prune, Leiste."""

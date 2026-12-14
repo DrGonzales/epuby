@@ -46,6 +46,9 @@ def main() -> int:
         # Jahreszeiten-Bilder für den Splashscreen.
         "--add-data",
         f"{ROOT / 'resources'}{sep}resources",
+        # Anwendungs-Icon (Sommer-Bild): .ico für Windows, .png sonst.
+        "--icon",
+        str(ROOT / "resources" / ("icon.ico" if os.name == "nt" else "icon.png")),
         # Windows-Metadaten (auf Linux/macOS ignoriert).
         "--product-name",
         "epuby",

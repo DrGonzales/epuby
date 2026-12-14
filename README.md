@@ -169,7 +169,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (122)
+python -m unittest discover -s tests   # Tests (125)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
@@ -266,7 +266,7 @@ epuby/
 │       └── components/  # books (Cover/Karte/Zeile), context_menu, splash
 ├── epuby.py         # App-Starter (python epuby.py)
 ├── tests/           # unittest (core, db, config, ui-smoke)
-├── resources/       # Jahreszeiten-Bilder für den Splashscreen
+├── resources/       # Jahreszeiten-Bilder (Splashscreen) + Anwendungs-Icon (icon.png/icon.ico)
 └── KONZEPT.md       # Anforderungen, Framework-/DB-Prüfung, Roadmap, Stand
 ```
 

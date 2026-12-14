@@ -17,7 +17,7 @@ import flet as ft
 from epuby.core.backup import BackupError, create_backup, inspect_backup, restore_backup
 from epuby.core.config import load_config, migrate_legacy_data
 from epuby.core.library import Book, Library
-from epuby.ui.components.splash import show_splash
+from epuby.ui.components.splash import set_app_icon, show_splash
 from epuby.ui.context import AppContext
 from epuby.ui.theme import SEED
 from epuby.ui.views.detail import open_detail
@@ -243,6 +243,7 @@ def main(page: ft.Page) -> None:
     if migration["db_moved"] or migration["epubs_moved"]:
         ctx.snack(f"Bestehende Daten nach {cfg.db_dir.parent} migriert")
 
+    set_app_icon(page, cfg.db_dir)
     show_splash(page, cfg.db_dir)
 
 
