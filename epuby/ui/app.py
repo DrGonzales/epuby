@@ -6,10 +6,15 @@ Hinweis: Metadaten-Änderungen werden nur in der DB gespeichert, nicht ins EPUB.
 
 from __future__ import annotations
 
+import argparse
+import asyncio
 import logging
+from datetime import datetime, timezone
+from pathlib import Path
 
 import flet as ft
 
+from epuby.core.backup import BackupError, create_backup, inspect_backup, restore_backup
 from epuby.core.config import load_config, migrate_legacy_data
 from epuby.core.library import Book, Library
 from epuby.ui.components.splash import show_splash
@@ -20,6 +25,22 @@ from epuby.ui.views.library import LibraryView
 from epuby.ui.views.reader import open_reader
 
 log = logging.getLogger(__name__)
+
+
+def _format_size(size: int) -> str:
+    if size >= 1_000_000:
+        return f"{size / 1_000_000:.1f} MB"
+    return f"{max(1, round(size / 1000))} KB"
+
+
+def _format_backup_time(value: str) -> str:
+    try:
+        ts = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return value or "–"
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return ts.astimezone().strftime("%d.%m.%Y %H:%M")
 
 
 def main(page: ft.Page) -> None:
@@ -61,6 +82,128 @@ def main(page: ft.Page) -> None:
     view = LibraryView(ctx, show_detail, show_reader)
     library_controls = [view.toolbar_area, view.content, view.footer]
 
+    def reload_library() -> None:
+        """Nach einem Restore: neue DB öffnen und die Ansicht auffrischen."""
+        fresh = Library(config=cfg)
+        fresh.sync()
+        ctx.lib = fresh
+        view.lib = fresh
+        view.total_covers = fresh.repo.covers_count()
+        view.state["selected"].clear()
+        view.refresh_filters()
+        view.refresh()
+
+    async def backup_clicked(e) -> None:
+        target = await ctx.file_picker.save_file(
+            dialog_title="Sicherung speichern unter …",
+            file_name=f"epuby-backup-{datetime.now():%Y%m%d-%H%M%S}.zip",
+            initial_directory=str(cfg.export_dir),
+            allowed_extensions=["zip"],
+        )
+        if not target:
+            return
+        try:
+            result = await asyncio.to_thread(create_backup, cfg, Path(target))
+        except Exception as exc:
+            log.exception("Sicherung fehlgeschlagen")
+            ctx.snack(f"Sicherung fehlgeschlagen: {exc}")
+            return
+        size = _format_size(result["size"])
+        ctx.snack(f"Sicherung erstellt: {result['path'].name} ({result['books']} Bücher, {size})")
+
+    async def restore_clicked(e) -> None:
+        picked = await ctx.file_picker.pick_files(
+            dialog_title="Sicherung auswählen …",
+            initial_directory=str(cfg.export_dir),
+            allowed_extensions=["zip"],
+            allow_multiple=False,
+        )
+        if not picked or not picked[0].path:
+            return
+        source = Path(picked[0].path)
+        try:
+            manifest = await asyncio.to_thread(inspect_backup, source)
+        except Exception as exc:
+            log.error("Sicherung nicht lesbar: %s", exc)
+            ctx.snack(f"Keine gültige Sicherung: {exc}")
+            return
+
+        def confirm(e2) -> None:
+            page.pop_dialog()
+            page.run_task(do_restore, source)
+
+        def cancel(e2) -> None:
+            page.pop_dialog()
+
+        dialog = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Sicherung wiederherstellen?"),
+            content=ft.Column(
+                [
+                    ft.Text(f"Datei: {source.name}"),
+                    ft.Text(f"Erstellt: {_format_backup_time(manifest.get('created_at', '–'))}"),
+                    ft.Text(
+                        f"Bücher: {manifest.get('books', 0)} · "
+                        f"EPUBs: {manifest.get('epubs', 0)} · "
+                        f"Cover: {manifest.get('covers', 0)}"
+                    ),
+                    ft.Text(
+                        "Datenbank, Cover und Archiv werden ersetzt. Die Konfiguration "
+                        "bleibt unverändert. Die App bleibt geöffnet und lädt die "
+                        "Bibliothek neu.",
+                        size=12,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                    ),
+                ],
+                spacing=8,
+                tight=True,
+            ),
+            actions=[
+                ft.TextButton("Abbrechen", on_click=cancel),
+                ft.FilledButton(
+                    "Wiederherstellen",
+                    icon=ft.Icons.RESTORE,
+                    on_click=confirm,
+                    style=ft.ButtonStyle(bgcolor=ft.Colors.ERROR, color=ft.Colors.ON_ERROR),
+                ),
+            ],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        page.show_dialog(dialog)
+
+    async def do_restore(source: Path) -> None:
+        ctx.snack("Sicherung wird wiederhergestellt …")
+        ctx.lib.close()
+        try:
+            result = await asyncio.to_thread(restore_backup, cfg, source)
+        except Exception as exc:
+            log.exception("Wiederherstellung fehlgeschlagen")
+            reload_library()
+            ctx.snack(f"Wiederherstellung fehlgeschlagen: {exc}")
+            return
+        reload_library()
+        ctx.snack(
+            f"Wiederhergestellt: {result['books']} Bücher, "
+            f"{result['epubs']} EPUBs, {result['covers']} Cover"
+        )
+
+    backup_btn = ft.PopupMenuButton(
+        icon=ft.Icons.ARCHIVE,
+        tooltip="Sicherung",
+        items=[
+            ft.PopupMenuItem(
+                content=ft.Text("Sicherung erstellen …"),
+                icon=ft.Icons.SAVE_ALT,
+                on_click=backup_clicked,
+            ),
+            ft.PopupMenuItem(
+                content=ft.Text("Sicherung wiederherstellen …"),
+                icon=ft.Icons.RESTORE,
+                on_click=restore_clicked,
+            ),
+        ],
+    )
+
     def toggle_theme(e) -> None:
         dark = page.theme_mode == ft.ThemeMode.DARK
         page.theme_mode = ft.ThemeMode.LIGHT if dark else ft.ThemeMode.DARK
@@ -82,7 +225,14 @@ def main(page: ft.Page) -> None:
             ],
             spacing=10,
         ),
-        actions=[view.import_btn, view.select_btn, view.view_btn, theme_btn, ft.Container(width=8)],
+        actions=[
+            view.import_btn,
+            view.select_btn,
+            view.view_btn,
+            backup_btn,
+            theme_btn,
+            ft.Container(width=8),
+        ],
         bgcolor=ft.Colors.with_opacity(0.04, ft.Colors.ON_SURFACE),
     )
     page.appbar = library_appbar
@@ -96,9 +246,75 @@ def main(page: ft.Page) -> None:
     show_splash(page, cfg.db_dir)
 
 
-def run() -> None:
-    """Startet das Desktop-Fenster (assets_dir für Cover- und Reader-Cache)."""
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="epuby",
+        description="EPUB-Bibliothek verwalten; ohne Optionen startet die Desktop-App.",
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "-backup",
+        "--backup",
+        metavar="DATEI",
+        type=Path,
+        help="ZIP-Sicherung erstellen (ohne GUI), z. B. -backup ~/epuby/backup.zip",
+    )
+    group.add_argument(
+        "-restore",
+        "--restore",
+        metavar="DATEI",
+        type=Path,
+        help="ZIP-Sicherung wiederherstellen (App vorher schließen)",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="vorhandene Zieldatei bei -backup überschreiben",
+    )
+    return parser.parse_args(argv)
+
+
+def _print_backup(result: dict) -> None:
+    print(
+        f"Sicherung erstellt: {result['path']} "
+        f"({result['books']} Bücher, {result['epubs']} EPUBs, "
+        f"{result['covers']} Cover, {_format_size(result['size'])})"
+    )
+
+
+def run(argv: list[str] | None = None) -> None:
+    """Startet die Desktop-App oder führt ``-backup``/``-restore`` aus."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    args = _parse_args(argv)
     cfg = load_config()
+
+    if args.backup:
+        target = args.backup.expanduser()
+        if target.suffix.lower() != ".zip":
+            target = target.with_name(target.name + ".zip")
+        if target.is_dir():
+            raise SystemExit(f"Fehler: {target} ist ein Ordner")
+        if target.exists() and not args.force:
+            raise SystemExit(f"Fehler: {target} existiert bereits (--force zum Überschreiben)")
+        try:
+            result = create_backup(cfg, target)
+        except (BackupError, OSError) as exc:
+            raise SystemExit(f"Fehler: {exc}") from exc
+        _print_backup(result)
+        return
+
+    if args.restore:
+        try:
+            result = restore_backup(cfg, args.restore)
+        except (BackupError, OSError) as exc:
+            raise SystemExit(f"Fehler: {exc}") from exc
+        print(
+            f"Wiederhergestellt: {result['books']} Bücher, "
+            f"{result['epubs']} EPUBs, {result['covers']} Cover"
+        )
+        if result["config_in_backup"]:
+            print("Hinweis: Die Konfiguration aus der Sicherung wurde nicht übernommen.")
+        return
+
     cfg.db_dir.mkdir(parents=True, exist_ok=True)
     ft.run(main, assets_dir=str(cfg.db_dir))
