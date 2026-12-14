@@ -44,8 +44,10 @@ keine Cloud.
   Bibliothek neu geladen; `.trash/` und der Reader-Cache bleiben außen vor.
 - **Import (UI):** „Importieren …“ in der AppBar, Ordner wählen; EPUBs der
   obersten Ebene werden ins Archiv kopiert (Quelle bleibt unverändert),
-  inhaltlich identische Dateien per SHA-256 übersprungen; der Snack nennt
-  importiert/Dubletten/fehlgeschlagen.
+  inhaltlich identische Dateien per SHA-256 übersprungen. Ein Fortschrittsbalken
+  zeigt „x von y“, danach listet ein Ergebnisdialog importiert/Dubletten/
+  fehlgeschlagen samt Grund; das Protokoll lässt sich als CSV speichern
+  (Quelle/Status/Ziel/Grund, Semikolon, UTF-8-BOM für Excel).
 
 ## Installation
 
@@ -154,7 +156,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (118)
+python -m unittest discover -s tests   # Tests (122)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
@@ -192,8 +194,10 @@ einmal mit `epuby` prüfen:
    Gesamtzahl; Suche oder der jeweils andere Filter verändert die Zahlen; ein
    gewählter Wert bleibt bei 0 Treffern als „Wert (0)“ ausgewählt.
 8. **Import:** „Importieren …“ in der AppBar → Quellordner mit EPUBs wählen →
-   Bücher erscheinen, Quelle bleibt unverändert; eine inhaltsgleiche Kopie wird
-   als Dublette übersprungen, eine defekte Datei als fehlgeschlagen gemeldet.
+   Fortschrittsbalken läuft, Bücher erscheinen, Quelle bleibt unverändert; eine
+   inhaltsgleiche Kopie wird als Dublette übersprungen, eine defekte Datei als
+   fehlgeschlagen gemeldet. Der Ergebnisdialog listet alles mit Grund;
+   „Protokoll speichern …“ schreibt eine CSV in den Export-Ordner.
 9. **Backup & Restore:** Sicherungsmenü → „Sicherung erstellen …“ → ZIP wählen;
    Snack nennt Bücher/EPUBs/Größe. Danach „Sicherung wiederherstellen …“ →
    gleiche ZIP wählen → Bestätigung → Bibliothek wird neu geladen; Datei in
