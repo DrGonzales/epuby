@@ -75,12 +75,16 @@ class ReaderView:
             "scheme": settings["scheme"],
             "temperature": settings["temperature"],
             "scroll": restore,
+            "zen": False,
             "closed": False,
         }
+        self._fullscreen_before = False
         self.palette = reader_palette(self.state["scheme"], self.state["temperature"])
         self._build()
         self._apply_palette()
         self._go(start, restore=restore, initial=True)
+        self._prev_keyboard = getattr(self.page, "on_keyboard_event", None)
+        self.page.on_keyboard_event = self._on_keyboard
 
     # ---------------------------------------------------------- Einstellungen
 
@@ -127,6 +131,11 @@ class ReaderView:
             tooltip="Extern öffnen",
             on_click=lambda e: _open_external(self.book.path),
         )
+        self.zen_btn = ft.IconButton(
+            ft.Icons.FULLSCREEN,
+            tooltip="Zen-Modus (Vollbild)",
+            on_click=lambda e: self._enter_zen(),
+        )
         self.title_text = ft.Text(
             self.book.title,
             size=17,
@@ -141,7 +150,7 @@ class ReaderView:
                 spacing=8,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            actions=[self.external_btn, ft.Container(width=8)],
+            actions=[self.zen_btn, self.external_btn, ft.Container(width=8)],
         )
 
         self.md = ft.Markdown(
@@ -156,18 +165,33 @@ class ReaderView:
             scroll=ft.ScrollMode.AUTO,
             expand=True,
             spacing=0,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             on_scroll=self._on_scroll,
         )
         self.width_container = ft.Container(
             width=self.state["width"],
-            expand=True,
             padding=ft.Padding.symmetric(horizontal=24, vertical=8),
             content=self.scroll_col,
         )
-        self.reading_area = ft.Container(
+        self.reading_area = ft.Row(
+            [self.width_container],
             expand=True,
-            alignment=ft.Alignment.TOP_CENTER,
-            content=self.width_container,
+            alignment=ft.MainAxisAlignment.CENTER,
+            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+        self.zen_exit = ft.IconButton(
+            ft.Icons.FULLSCREEN_EXIT,
+            tooltip="Zen-Modus beenden (Esc)",
+            visible=False,
+            on_click=lambda e: self._exit_zen(),
+        )
+        self.reading_stack = ft.Stack(
+            [
+                self.reading_area,
+                ft.Container(content=self.zen_exit, right=16, top=12),
+            ],
+            expand=True,
+            fit=ft.StackFit.EXPAND,
         )
 
         self.chapter_dd = ft.Dropdown(
@@ -258,7 +282,7 @@ class ReaderView:
         self.control = ft.Container(
             expand=True,
             content=ft.Column(
-                [self.toolbar, self.divider, self.reading_area],
+                [self.toolbar, self.divider, self.reading_stack],
                 expand=True,
                 spacing=0,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -307,6 +331,7 @@ class ReaderView:
         for control in (
             self.back_btn,
             self.external_btn,
+            self.zen_btn,
             self.prev_btn,
             self.next_btn,
             self.font_minus,
@@ -315,6 +340,8 @@ class ReaderView:
             control.icon_color = p.text
         for text in (self.font_label, self.width_label):
             text.color = p.muted
+        self.zen_exit.icon_color = p.text
+        self.zen_exit.bgcolor = ft.Colors.with_opacity(0.12, p.text)
         self.temp_icon.color = p.muted
         for slider in (self.width_slider, self.temp_slider):
             slider.active_color = p.accent
@@ -339,6 +366,8 @@ class ReaderView:
             self.next_btn,
             self.back_btn,
             self.external_btn,
+            self.zen_btn,
+            self.zen_exit,
             self.temp_icon,
             self.font_label,
             self.width_label,
@@ -369,6 +398,43 @@ class ReaderView:
 
     def _save_width(self, e) -> None:
         self.ctx.lib.repo.set_setting("reader.line_width", str(self.state["width"]))
+
+    # -------------------------------------------------------------- Zen-Modus
+
+    def _enter_zen(self) -> None:
+        """Blendet die Leisten aus und wechselt nach Möglichkeit ins Vollbild."""
+        if self.state["zen"] or self.state["closed"]:
+            return
+        self.state["zen"] = True
+        window = getattr(self.page, "window", None)
+        if window is not None:
+            self._fullscreen_before = bool(getattr(window, "full_screen", False))
+            window.full_screen = True
+        self.page.appbar = None
+        self.toolbar.visible = False
+        self.divider.visible = False
+        self.zen_exit.visible = True
+        self.ctx.snack("Zen-Modus: Esc oder die Schaltfläche oben rechts beendet ihn.")
+        self._refresh()
+
+    def _exit_zen(self) -> None:
+        """Stellt Leisten und den vorherigen Vollbildzustand wieder her."""
+        if not self.state["zen"]:
+            return
+        self.state["zen"] = False
+        window = getattr(self.page, "window", None)
+        if window is not None:
+            window.full_screen = self._fullscreen_before
+        self.page.appbar = self.appbar
+        self.toolbar.visible = True
+        self.divider.visible = True
+        self.zen_exit.visible = False
+        self._refresh()
+
+    def _on_keyboard(self, e) -> None:
+        key = str(getattr(e, "key", "")).replace(" ", "").casefold()
+        if key in {"escape", "esc"} and self.state["zen"]:
+            self._exit_zen()
 
     def _change_scheme(self, e) -> None:
         value = e.control.value or "hell"
@@ -438,6 +504,9 @@ class ReaderView:
         if self.state["closed"]:
             return
         self.state["closed"] = True
+        if self.state["zen"]:
+            self._exit_zen()
+        self.page.on_keyboard_event = self._prev_keyboard
         self._save_position()
         self.on_close()
 

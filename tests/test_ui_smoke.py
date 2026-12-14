@@ -156,9 +156,12 @@ class ReaderViewTest(unittest.TestCase):
 
     class StubPage:
         def __init__(self):
+            from types import SimpleNamespace
+
             self.services = []
             self.dialogs = []
             self.updates = 0
+            self.window = SimpleNamespace(full_screen=False)
 
         def show_dialog(self, dialog):
             self.dialogs.append(dialog)
@@ -272,6 +275,70 @@ class ReaderViewTest(unittest.TestCase):
         self.assertEqual(_clamp_width(2000), 900)
         self.assertEqual(_clamp_width(733), 740)
         self.assertEqual(_clamp_width(720), 720)
+
+    def test_zen_enter_and_exit(self):
+        from types import SimpleNamespace
+
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertFalse(view.state["zen"])
+        view._enter_zen()
+        self.assertTrue(view.state["zen"])
+        self.assertIsNone(self.page.appbar)
+        self.assertFalse(view.toolbar.visible)
+        self.assertFalse(view.divider.visible)
+        self.assertTrue(view.zen_exit.visible)
+        self.assertTrue(self.page.window.full_screen)
+
+        view._on_keyboard(SimpleNamespace(key="Escape"))
+        self.assertFalse(view.state["zen"])
+        self.assertIs(self.page.appbar, view.appbar)
+        self.assertTrue(view.toolbar.visible)
+        self.assertTrue(view.divider.visible)
+        self.assertFalse(view.zen_exit.visible)
+        self.assertFalse(self.page.window.full_screen)
+        view.close()
+
+    def test_zen_restores_previous_fullscreen(self):
+        from epuby.ui.views.reader import ReaderView
+
+        self.page.window.full_screen = True
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        view._enter_zen()
+        view._exit_zen()
+        self.assertTrue(self.page.window.full_screen)
+        view.close()
+
+    def test_close_from_zen_restores_chrome(self):
+        from epuby.ui.views.reader import ReaderView
+
+        closed = []
+        view = ReaderView(self.ctx, self.book, lambda: closed.append(True))
+        view._enter_zen()
+        view.close()
+        self.assertEqual(closed, [True])
+        self.assertFalse(self.page.window.full_screen)
+        self.assertIs(self.page.appbar, view.appbar)
+        self.assertTrue(view.toolbar.visible)
+
+    def test_zen_not_persisted(self):
+        from epuby.ui.views.reader import ReaderView
+
+        first = ReaderView(self.ctx, self.book, lambda: None)
+        first._enter_zen()
+        first.close()
+        second = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertFalse(second.state["zen"])
+        second.close()
+
+    def test_keyboard_handler_installed_and_cleaned_up(self):
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertEqual(self.page.on_keyboard_event, view._on_keyboard)
+        view.close()
+        self.assertIsNone(self.page.on_keyboard_event)
 
 
 class SplashTest(unittest.TestCase):
