@@ -4,6 +4,23 @@ Eine Desktop-App zur Verwaltung der eigenen EPUB-Sammlung: moderne Dark-Mode-Obe
 (Flet), SQLite mit Volltextsuche (FTS5), integrierter Lesemodus. Lokal, single-user,
 keine Cloud.
 
+## Screenshots
+
+Die Bilder zeigen eine Demo-Bibliothek (keine echten Sammlungsdaten).
+
+**Bibliothek** – Cover-Raster mit Volltextsuche und Filtern samt Trefferzahlen:
+
+![Bibliothek mit Cover-Raster, Suche und Filtern](screenshots/epuby_verwaltung.jpg)
+
+**Detailansicht** – Metadaten bearbeiten, Datei-Infos, Exportieren und Lesen:
+
+![Detailansicht mit Metadaten-Formular und Datei-Infos](screenshots/epuby_detail.jpg)
+
+**Lesemodus** – einstellbare Lesebreite, Schriftgröße und Leseschema; der Zen-Modus
+blendet die Leisten aus und geht ins Vollbild:
+
+![Lesemodus mit Kapitel-Navigation und Darstellungsreglern](screenshots/epuby_reader.jpg)
+
 ## Was macht es?
 
 - **Bibliothek:** Scannt den Archiv-Ordner, liest Metadaten und Cover aus jedem EPUB
@@ -166,9 +183,10 @@ epuby                            # App starten
 - Die Kernlogik (`epuby/core`, `epuby/db`) ist framework-unabhängig und nur mit
   Standardbibliothek + `markdownify`/`beautifulsoup4` gebaut; die UI liegt in `epuby/ui`.
 - Tests laufen ohne Fenster (headless), UI-Module werden per Smoke-Test geprüft.
-- **Packaging als Single-Binary** (Meilenstein M5, in Arbeit): geplant über
-  `flet build linux` bzw. `flet build windows` (in `flet[all]` bereits enthalten).
-  Daten liegen bewusst außerhalb der Binary (`~/epuby` bzw. portabel per Konfig).
+- **Packaging als Single-Binary** (Meilenstein M5, erledigt): PyInstaller via
+  `scripts/build_desktop.py` (durch `flet pack`), gebaut für Linux und Windows in
+  der GitHub-Release-Pipeline. Daten liegen bewusst außerhalb der Binary
+  (`~/epuby` bzw. portabel per Konfig).
 
 ### Manuelle GUI-Prüfung
 
