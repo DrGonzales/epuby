@@ -238,7 +238,7 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 | M4 – Import & Feinschliff | teilweise | Pfad-Einstellungen ✅ (config.toml), Import-UI + SHA-256-Dublettenprüfung ✅ (12.12.2026); Sprach-Normalisierung übersprungen, weitere Politur offen |
 | M5 – Packaging | offen | `flet build linux/windows` |
 
-**Struktur:** `epuby/core/` (epub, naming, library, reader, config), `epuby/db/` (schema.sql, repository), `epuby/ui/` (app.py, context.py, theme.py; views/: library, detail, reader; components/: books, context_menu, splash). `epuby.py` ist der Repo-Starter (der frühere `prototype.py`-Shim ist entfernt). Start über `epuby`, `python epuby.py` oder `python -m epuby`. Tests: `tests/` (106 Tests: test_epuby.py, test_config.py, test_ui_smoke.py; `.venv/bin/python -m unittest discover -s tests`). README.md vorhanden (Was/Wie/Bauen, manuelle GUI-Checkliste).
+**Struktur:** `epuby/core/` (epub, naming, library, reader, config), `epuby/db/` (schema.sql, repository), `epuby/ui/` (app.py, context.py, theme.py; views/: library, detail, reader; components/: books, context_menu, splash). `epuby.py` ist der Repo-Starter (der frühere `prototype.py`-Shim ist entfernt). Start über `epuby`, `python epuby.py` oder `python -m epuby`. Tests: `tests/` (108 Tests: test_epuby.py, test_config.py, test_ui_smoke.py; `.venv/bin/python -m unittest discover -s tests`). README.md vorhanden (Was/Wie/Bauen, manuelle GUI-Checkliste).
 
 **Phase A – Fundament ✅ (12.12.2026, Todos 1–4):** `pyproject.toml` mit gepinnten Deps (flet[all]==1.1.4, markdownify, beautifulsoup4, tomli-Fallback) und Entry-Point `epuby`; ruff (Lint + Format) als dev-Extra; Logging statt print im Core, Type-Hints; UI modularisiert nach `epuby/ui/`; Konfigdatei mit Pfad-Defaults + Migration.
 
@@ -287,4 +287,5 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 | Mehrfach-Export (M3 Rest) | Mehrere Bücher auswählen → Zielordner-Dialog, Namensschema | ✅ erledigt 12.12.2026 |
 | Import-UI + Normalisierung (M4) | `import/` → `archive/` per Knopfdruck ✅ 12.12.2026 (UI-Dialog + SHA-256-Dubletten); Sprachcodes (`de`/`de-DE`/`deu`/`ger`) und Autorenformate vereinheitlichen offen (Sprach-Normalisierung übersprungen) | teilweise |
 | Packaging (M5) | PyInstaller via `scripts/build_desktop.py` → Linux/Windows-Binary; GitHub-Workflow baut „latest“ | ✅ erledigt 13.12.2026; Tag-Releases siehe todos 27 |
+| Autoren-Semantik | Detail-Editor trennt Autor:innen an `;`, Komma bleibt im Namen („Fanu, Sheridan le“); Import unverändert | ✅ erledigt 14.12.2026 (Todos 20) |
 | Metadaten ins EPUB zurückschreiben | Bewusst vertagt (Entscheidung 11.12.2026: erst mal nur DB); optional als separate Aktion mit Vorschau | vertagt |

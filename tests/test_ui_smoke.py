@@ -606,6 +606,61 @@ class ExportUiTest(UiLibraryBase):
         self.assertRegex(text, r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}")
 
 
+class DetailAuthorsTest(UiLibraryBase):
+    """Autoren im Detail-Dialog: Semikolon trennt, Komma bleibt im Namen (Todo 20)."""
+
+    def _open(self):
+        from epuby.ui.views.detail import open_detail
+
+        open_detail(self.ctx, self.lib.books()[0], lambda: None)
+        return self.page.dialogs[-1]
+
+    def _author_field(self, dialog):
+        import flet as ft
+
+        fields = [c for c in _all_controls(dialog) if isinstance(c, ft.TextField)]
+        return next(f for f in fields if f.label.startswith("Autor"))
+
+    def _save(self, dialog):
+        import flet as ft
+
+        button = next(
+            c
+            for c in _all_controls(dialog)
+            if isinstance(c, ft.FilledButton) and c.content == "Speichern"
+        )
+        button.on_click(None)
+
+    def test_parse_authors_keeps_comma(self):
+        from epuby.ui.views.detail import format_authors, parse_authors
+
+        self.assertEqual(parse_authors("Fanu, Sheridan le"), ["Fanu, Sheridan le"])
+        self.assertEqual(
+            parse_authors("Kang, Han; Fanu, Sheridan le"), ["Kang, Han", "Fanu, Sheridan le"]
+        )
+        self.assertEqual(parse_authors("  A ;; B ;  "), ["A", "B"])
+        self.assertEqual(parse_authors(""), [])
+        self.assertEqual(
+            format_authors(["Fanu, Sheridan le", "Han Kang"]),
+            "Fanu, Sheridan le; Han Kang",
+        )
+        self.assertEqual(format_authors([]), "")
+
+    def test_dialog_roundtrip_keeps_comma_name(self):
+        b = self.lib.books()[0]
+        dialog = self._open()
+        self.assertEqual(self._author_field(dialog).value, "Autor, Test")
+        self._author_field(dialog).value = "Fanu, Sheridan le"
+        self._save(dialog)
+        self.assertEqual(self.lib.get(b.id).authors, ["Fanu, Sheridan le"])
+
+        dialog = self._open()
+        self.assertEqual(self._author_field(dialog).value, "Fanu, Sheridan le")
+        self._author_field(dialog).value = "Kang, Han; Fanu, Sheridan le"
+        self._save(dialog)
+        self.assertEqual(self.lib.get(b.id).authors, ["Kang, Han", "Fanu, Sheridan le"])
+
+
 class FilterCountsUiTest(UiLibraryBase):
     """Facetten-Zähler in den Autor-/Sprachfiltern (Todo 16)."""
 

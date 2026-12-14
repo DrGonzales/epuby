@@ -46,7 +46,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 ## Phase F – Alltag & Release (ab 14.12.2026, aus `todo_2`)
 
-- [ ] **20 · Autoren-Semantik korrigieren** (S–M) – Problem: Detail-Editor trennt an `,` (`detail.py`), der Import übernimmt `<dc:creator>` einzeln – „Fanu, Sheridan le“ wird beim manuellen Speichern zu zwei Autoren. **Entscheidung 14.12.:** Semikolon trennt Autoren, Komma bleibt Teil des Namens. Label „Autor(en), mit Semikolon getrennt“, Anzeige `"; ".join`, Speichern `split(";")`; Import unverändert; Tests für Einzelname mit Komma und zwei Autoren. Bereits zerrissene Altdaten werden nicht automatisch repariert (manuell). *(todo_2)*
+- [x] **20 · Autoren-Semantik korrigieren** (S) – ✅ 14.12.2026: Detail-Editor trennt nur noch an `;` (`parse_authors`/`format_authors` in `detail.py`), Komma bleibt Teil des Namens; Label „Autor(en), mit Semikolon getrennt“, Import unverändert. Tests: `DetailAuthorsTest` (Komma-Name, zwei Autoren, Dialog-Roundtrip). Bereits zerrissene Altdaten werden nicht automatisch repariert (manuell). *(todo_2)*
 - [ ] **21 · Dateiname in der Metadaten-Anzeige** (S) – Stand: Die Detailansicht zeigt bereits `Datei: b.path.name` in den Datei-Infos. Offen ist nur, ob zusätzlich der **vollständige Pfad/Archivname** gewünscht ist; sonst als erledigt abhaken. Vor Umsetzung kurz bestätigen. *(todo_2)*
 - [ ] **22 · About-Dialog** (S) – AppBar-Menü/Info: App-Version (`importlib.metadata`, Fallback `0.1.0`), Flet/Python-Version, DB-/Archiv-Pfad, Lizenz (Apache 2.0), GitHub-Link, kurzer Danke-Text. Headless-Test für Versions-/Pfadaufbau. *(todo_2)*
 - [ ] **23 · Backup & Restore** (M) – **Entscheidung 14.12.:** ZIP mit konsistenter DB (SQLite-Backup-API/VACUUM INTO, nicht einfach Datei kopieren), `covers/`, Archiv + `config.toml`; Reader-Cache bleibt draußen. Restore: ZIP validieren, vorhandene Daten überschreiben, **Bestätigung** und anschließender Neustart (DB ist geöffnet/Sperren auf Windows). Dialog in der AppBar. Gefahrlos erst nach diesem Punkt aufräumen (25). *(todo_2)*
@@ -57,7 +57,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 ## Quer laufend (kein eigener Rang)
 
-- [ ] **Unit-Tests für zentrale Komponenten** – 106 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature (Normalisierung, Reader-Lesebreite) Tests mitliefern. *(orig #6)*
+- [ ] **Unit-Tests für zentrale Komponenten** – 108 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature (Normalisierung, Reader-Lesebreite) Tests mitliefern. *(orig #6)*
 - [x] **prototype.py-Shim entfernen** (S) – ✅ 12.12.2026: `prototype.py` gelöscht; Smoke-Test prüft nur noch `epuby.py` und den Entry-Point; Verweise in README/KONZEPT/pyproject bereinigt.
 
 ## Entscheidung / optional

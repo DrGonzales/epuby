@@ -12,6 +12,22 @@ from epuby.core.library import Book
 from epuby.ui.context import AppContext
 from epuby.ui.views.reader import open_reader
 
+AUTHOR_SEPARATOR = "; "
+
+
+def format_authors(authors: list[str]) -> str:
+    """Mehrere Autor:innen als Text; Kommas bleiben Teil eines Namens."""
+    return AUTHOR_SEPARATOR.join(authors)
+
+
+def parse_authors(value: str) -> list[str]:
+    """Trennt Autor:innen an Semikolons; Kommas bleiben Teil des Namens.
+
+    So bleibt „Fanu, Sheridan le“ ein Name. Der Import liefert die Namen
+    bereits einzeln aus den ``dc:creator``-Einträgen.
+    """
+    return [a.strip() for a in value.split(";") if a.strip()]
+
 
 def format_exported(value: str) -> str:
     """UTC-Zeitstempel aus der DB als lokale Zeit; „–“ wenn nie exportiert."""
@@ -41,7 +57,9 @@ def open_detail(
 
     title_f = ft.TextField(label="Titel", value=b.title, dense=True)
     authors_f = ft.TextField(
-        label="Autor(en), kommagetrennt", value=", ".join(b.authors), dense=True
+        label="Autor(en), mit Semikolon getrennt",
+        value=format_authors(b.authors),
+        dense=True,
     )
     series_f = ft.TextField(label="Serie", value=b.series, dense=True)
     tags_f = ft.TextField(label="Tags, kommagetrennt", value=", ".join(b.tags), dense=True)
@@ -124,7 +142,7 @@ def open_detail(
 
     def save(e) -> None:
         title = title_f.value.strip() or b.title
-        authors = [a.strip() for a in authors_f.value.split(",") if a.strip()]
+        authors = parse_authors(authors_f.value)
         series = series_f.value.strip()
         tags = [t.strip() for t in tags_f.value.split(",") if t.strip()]
         lib.save_edits(b.id, title, authors, series, tags)

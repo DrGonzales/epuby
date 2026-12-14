@@ -18,6 +18,8 @@ keine Cloud.
   Suche, Filter- und Ansichtswechsel erhalten.
 - **Metadaten bearbeiten:** Titel, Autor(en), Serie, Tags – gespeichert in der DB;
   die EPUB-Datei bleibt unangetastet (bewusste Entscheidung, siehe `KONZEPT.md`).
+  Mehrere Autor:innen werden mit Semikolon getrennt, damit Kommas in Namen
+  („Fanu, Sheridan le“) erhalten bleiben.
 - **Gruppen-Metadaten:** Serie/Tags für alle ausgewählten Bücher setzen; nur
   ausgefüllte Felder werden angewendet.
 - **Export:** Einzelne Bücher per Dialog oder die ganze Auswahl per Ordner-Dialog
@@ -130,7 +132,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (106)
+python -m unittest discover -s tests   # Tests (108)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
