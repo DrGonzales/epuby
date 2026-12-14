@@ -789,6 +789,45 @@ class ImportUiTest(UiLibraryBase):
         self.assertEqual(self.lib.repo.count(), 3)
         self.assertIn("Keine EPUB-Dateien", self._snack_texts()[-1])
 
+    def test_result_dialog_lists_entries(self):
+        from test_epuby import make_epub
+
+        source = self._source()
+        make_epub(source / "a.epub", title="A")
+        (source / "kaputt.epub").write_bytes(b"kein epub")
+        self.ctx.file_picker = self.StubPicker(source)
+
+        asyncio.run(self.view._import_clicked(None))
+
+        dialog = self.page.dialogs[-1]
+        texts = _all_texts(dialog)
+        self.assertIn("Import abgeschlossen", texts)
+        self.assertIn("a.epub", texts)
+        self.assertIn("kaputt.epub", texts)
+
+    def test_save_log_writes_csv_via_picker(self):
+        from test_epuby import make_epub
+
+        source = self._source()
+        make_epub(source / "a.epub", title="A")
+        self.ctx.file_picker = self.StubPicker(source)
+        asyncio.run(self.view._import_clicked(None))
+        dialog = self.page.dialogs[-1]
+        button = _find_button(dialog, "Protokoll speichern …")
+
+        csv_target = Path(self.tmp.name) / "protokoll.csv"
+        self.ctx.file_picker = self.StubPicker(csv_target)
+        asyncio.run(button.on_click(None))
+
+        kind, kwargs = self.ctx.file_picker.calls[-1]
+        self.assertEqual(kind, "save_file")
+        self.assertRegex(kwargs["file_name"], r"import-\d{8}-\d{6}\.csv")
+        data = kwargs["src_bytes"].decode("utf-8-sig")
+        self.assertIn("Quelle;Status;Ziel;Grund", data)
+        self.assertIn("a.epub", data)
+        self.assertIn("importiert", data)
+        self.assertIn("Protokoll gespeichert", self._snack_texts()[-1])
+
 
 def _children(control):
     """Direkte Kind-Controls (content, title, controls, actions)."""

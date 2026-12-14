@@ -4,6 +4,8 @@ Aufruf:  .venv/bin/python -m unittest discover -s tests -v
 """
 
 import base64
+import csv
+import io
 import shutil
 import sys
 import tempfile
@@ -14,7 +16,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from epuby.core.library import Library, sha256_of  # noqa: E402
+from epuby.core.library import Library, import_csv, sha256_of  # noqa: E402
 from epuby.db.repository import Repository  # noqa: E402
 
 PNG_1PX = base64.b64decode(
@@ -710,13 +712,50 @@ class ImportTest(unittest.TestCase):
 
     def test_empty_folder(self):
         result = self.lib.import_books(self.source, self.lib.repo.file_hashes())
-        self.assertEqual(result, {"imported": [], "duplicates": [], "failed": []})
+        self.assertEqual(result, {"imported": [], "duplicates": [], "failed": [], "entries": []})
 
     def test_source_is_archive_skips_all(self):
         make_epub(self.archive / "da.epub", title="Schon da")
         result = self.lib.import_books(self.archive, set())
         self.assertEqual(result["imported"], [])
         self.assertEqual(result["duplicates"], ["da.epub"])
+
+    def test_progress_callback_reports_each_file(self):
+        make_epub(self.source / "a.epub", title="A")
+        make_epub(self.source / "b.epub", title="B")
+        (self.source / "kaputt.epub").write_bytes(b"kein epub")
+        calls = []
+
+        def on_progress(done, total, entry):
+            calls.append((done, total, entry["status"]))
+
+        result = self.lib.import_books(self.source, set(), on_progress)
+        self.assertEqual(len(result["entries"]), 3)
+        self.assertEqual([c[0] for c in calls], [1, 2, 3])
+        self.assertTrue(all(c[1] == 3 for c in calls))
+        self.assertEqual({c[2] for c in calls}, {"importiert", "fehlgeschlagen"})
+
+    def test_entries_and_csv_contain_source_status_target_reason(self):
+        make_epub(self.source / "a.epub", title="Neu")
+        shutil.copy2(self.source / "a.epub", self.source / "b.epub")
+        (self.source / "kaputt.epub").write_bytes(b"kein epub")
+        result = self.lib.import_books(self.source, set())
+
+        by_name = {Path(e["source"]).name: e for e in result["entries"]}
+        self.assertEqual(by_name["a.epub"]["status"], "importiert")
+        self.assertTrue(by_name["a.epub"]["target"])
+        self.assertEqual(by_name["b.epub"]["status"], "dublette")
+        self.assertIn("Dublette", by_name["b.epub"]["reason"])
+        self.assertEqual(by_name["kaputt.epub"]["status"], "fehlgeschlagen")
+        self.assertTrue(by_name["kaputt.epub"]["reason"])
+
+        text = import_csv(result)
+        rows = list(csv.reader(io.StringIO(text), delimiter=";"))
+        self.assertEqual(rows[0], ["Quelle", "Status", "Ziel", "Grund"])
+        self.assertEqual(len(rows), 4)
+        self.assertIn("importiert", text)
+        self.assertIn("dublette", text)
+        self.assertIn("fehlgeschlagen", text)
 
 
 if __name__ == "__main__":

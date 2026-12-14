@@ -9,11 +9,12 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 import flet as ft
 
-from epuby.core.library import Book
+from epuby.core.library import Book, import_csv
 from epuby.ui.components.books import book_card, book_row
 from epuby.ui.components.context_menu import book_context_menu
 from epuby.ui.context import AppContext
@@ -294,27 +295,71 @@ class LibraryView:
         return str(candidate if candidate.is_dir() else Path.home())
 
     async def _import_clicked(self, e) -> None:
-        """Ordner wählen, EPUBs im Worker kopieren, danach indizieren."""
+        """Ordner wählen, EPUBs mit Fortschritt im Worker kopieren, danach indizieren."""
+        page = self.ctx.page
         source = await self.ctx.file_picker.get_directory_path(
             dialog_title="EPUB-Ordner wählen",
             initial_directory=self._import_start_dir(),
         )
         if not source:
             return
+        source_path = Path(source)
+        try:
+            total = sum(
+                1 for p in source_path.iterdir() if p.is_file() and p.suffix.lower() == ".epub"
+            )
+        except OSError as exc:
+            log.error("Import fehlgeschlagen: %s", exc)
+            self.ctx.snack(f"Import fehlgeschlagen: {exc}")
+            return
+        if total == 0:
+            message = "Keine EPUB-Dateien im Ordner gefunden"
+            self.ctx.snack(message)
+            self._set_status(message)
+            return
+
         self.import_btn.disabled = True
         _update(self.import_btn)
         self._set_status(f"Importiere EPUBs aus {source} …")
+
+        progress = ft.ProgressBar(value=0)
+        progress_text = ft.Text(f"0 von {total}")
+        page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Importiere EPUBs …"),
+                content=ft.Column([progress_text, progress], spacing=12, tight=True),
+            )
+        )
+        active = True
+        loop = asyncio.get_running_loop()
+
+        def on_progress(done: int, count: int, entry: dict) -> None:
+            def apply() -> None:
+                if not active:
+                    return
+                progress.value = done / count if count else 1.0
+                progress_text.value = f"{done} von {count}: {Path(entry['source']).name}"
+                _update(progress)
+                _update(progress_text)
+
+            loop.call_soon_threadsafe(apply)
+
         try:
             result = await asyncio.to_thread(
-                self.lib.import_books, Path(source), self.lib.repo.file_hashes()
+                self.lib.import_books, source_path, self.lib.repo.file_hashes(), on_progress
             )
         except Exception as exc:  # Ordner nicht lesbar o. Ä.
+            active = False
+            page.pop_dialog()
             log.error("Import fehlgeschlagen: %s", exc)
             self.import_btn.disabled = False
             _update(self.import_btn)
             self.refresh()
             self.ctx.snack(f"Import fehlgeschlagen: {exc}")
             return
+        active = False
+        page.pop_dialog()
         self.import_btn.disabled = False
         _update(self.import_btn)
 
@@ -328,8 +373,84 @@ class LibraryView:
             self.refresh()
         else:
             self.refresh()
-        self.ctx.snack(self._import_message(imported, duplicates, failed))
-        self._set_status(self._import_message(imported, duplicates, failed))
+        message = self._import_message(imported, duplicates, failed)
+        self.ctx.snack(message)
+        self._set_status(message)
+        self._show_import_result(result)
+
+    def _show_import_result(self, result: dict) -> None:
+        """Ergebnisdialog mit Liste und speicherbarem CSV-Protokoll (Todo 24)."""
+        page = self.ctx.page
+        rows = []
+        for entry in result.get("entries", []):
+            status = entry.get("status", "")
+            if status == "importiert":
+                icon, color = ft.Icons.CHECK_CIRCLE, ft.Colors.GREEN
+                detail = Path(entry["target"]).name if entry.get("target") else ""
+            elif status == "dublette":
+                icon, color = ft.Icons.CONTENT_COPY, ft.Colors.ON_SURFACE_VARIANT
+                detail = entry.get("reason", "")
+            else:
+                icon, color = ft.Icons.ERROR, ft.Colors.ERROR
+                detail = entry.get("reason", "")
+            rows.append(
+                ft.Row(
+                    [
+                        ft.Icon(icon, color=color, size=18),
+                        ft.Column(
+                            [
+                                ft.Text(Path(entry["source"]).name, size=13),
+                                ft.Text(detail, size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ],
+                            spacing=2,
+                            expand=True,
+                        ),
+                    ],
+                    spacing=10,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                )
+            )
+        summary = self._import_message(
+            len(result["imported"]), len(result["duplicates"]), result["failed"]
+        )
+
+        async def save_log(e) -> None:
+            target = await self.ctx.file_picker.save_file(
+                dialog_title="Import-Protokoll speichern …",
+                file_name=f"import-{datetime.now():%Y%m%d-%H%M%S}.csv",
+                initial_directory=str(self.ctx.cfg.export_dir),
+                allowed_extensions=["csv"],
+                src_bytes=import_csv(result).encode("utf-8-sig"),
+            )
+            if target:
+                self.ctx.snack(f"Protokoll gespeichert: {target}")
+
+        page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Import abgeschlossen"),
+                content=ft.Container(
+                    width=720,
+                    content=ft.Column(
+                        [
+                            ft.Text(summary, size=13, weight=ft.FontWeight.BOLD),
+                            ft.Column(rows, spacing=8, scroll=ft.ScrollMode.AUTO, height=360),
+                        ],
+                        spacing=12,
+                        tight=True,
+                    ),
+                ),
+                actions=[
+                    ft.OutlinedButton(
+                        "Protokoll speichern …",
+                        icon=ft.Icons.SAVE_ALT,
+                        on_click=save_log,
+                    ),
+                    ft.FilledButton("Schließen", on_click=lambda e: page.pop_dialog()),
+                ],
+                actions_alignment=ft.MainAxisAlignment.END,
+            )
+        )
 
     @staticmethod
     def _import_message(imported: int, duplicates: int, failed: list[tuple[str, str]]) -> str:

@@ -6,10 +6,13 @@ Das Archiv bleibt die Quelle der Wahrheit für Dateien; die DB hält Metadaten,
 manuelle Änderungen (Titel, Autoren, Serie, Tags) und den Cover-Cache.
 """
 
+import csv
 import hashlib
+import io
 import logging
 import re
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -41,6 +44,27 @@ def _unique_path(target: Path) -> Path:
         if not cand.exists():
             return cand
         i += 1
+
+
+def import_csv(result: dict) -> str:
+    """Import-Protokoll als CSV-Text (Semikolon; UTF-8-BOM setzt der Aufrufer).
+
+    Spalten: Quelle, Status, Ziel, Grund. ``result`` stammt aus
+    ``Library.import_books`` und enthält die ``entries``-Liste.
+    """
+    buf = io.StringIO()
+    writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+    writer.writerow(["Quelle", "Status", "Ziel", "Grund"])
+    for entry in result.get("entries", []):
+        writer.writerow(
+            [
+                entry.get("source", ""),
+                entry.get("status", ""),
+                entry.get("target", ""),
+                entry.get("reason", ""),
+            ]
+        )
+    return buf.getvalue()
 
 
 @dataclass
@@ -174,7 +198,12 @@ class Library:
             target.write_bytes(cover)
         return rel
 
-    def import_books(self, source_dir: Path, known_hashes: set[str] | None = None) -> dict:
+    def import_books(
+        self,
+        source_dir: Path,
+        known_hashes: set[str] | None = None,
+        on_progress: Callable[[int, int, dict], None] | None = None,
+    ) -> dict:
         """Kopiert EPUBs aus ``source_dir`` ins Archiv (ohne DB-Zugriff).
 
         Nach dem Kopieren indiziert ``sync()`` die neuen Bücher. Inhaltlich
@@ -183,36 +212,57 @@ class Library:
         bleibt unverändert; vorhandene Zieldateien werden nie überschrieben.
 
         Ergebnis: ``{"imported": [Pfade], "duplicates": [Namen],
-        "failed": [(Name, Fehler)]}``.
+        "failed": [(Name, Fehler)], "entries": [Protokollzeilen]}``.
+        ``on_progress(done, total, entry)`` wird nach jeder Datei aufgerufen
+        (läuft im Worker-Thread; UI-Updates müssen zurück auf den UI-Thread).
         """
         source_dir = Path(source_dir)
         known = set(known_hashes or ())
         batch: set[str] = set()
         archive = self.archive_dir.resolve()
-        result: dict = {"imported": [], "duplicates": [], "failed": []}
+        result: dict = {"imported": [], "duplicates": [], "failed": [], "entries": []}
+        files = [
+            p for p in sorted(source_dir.iterdir()) if p.is_file() and p.suffix.lower() == ".epub"
+        ]
+        total = len(files)
 
-        for path in sorted(source_dir.iterdir()):
-            if not path.is_file() or path.suffix.lower() != ".epub":
-                continue
+        for done, path in enumerate(files, start=1):
+            entry = {"source": str(path), "status": "", "target": "", "reason": ""}
             try:
                 # Quelle liegt bereits im Archiv: nichts kopieren (sonst auf sich selbst).
                 if path.resolve().parent == archive:
+                    entry.update(status="dublette", reason="liegt bereits im Archiv")
                     result["duplicates"].append(path.name)
-                    continue
-                file_hash = sha256_of(path)
-                if file_hash in known or file_hash in batch:
-                    result["duplicates"].append(path.name)
-                    continue
-                meta = read_metadata(path)
-                title = meta["title"] or path.stem
-                filename = build_filename({"title": title, "authors": meta["authors"]})
-                target = _unique_path(self.archive_dir / filename)
-                shutil.copy2(path, target)
-                batch.add(file_hash)
-                result["imported"].append(target)
+                else:
+                    file_hash = sha256_of(path)
+                    if file_hash in known:
+                        entry.update(
+                            status="dublette",
+                            reason="Inhalt bereits in der Bibliothek (SHA-256)",
+                        )
+                        result["duplicates"].append(path.name)
+                    elif file_hash in batch:
+                        entry.update(status="dublette", reason="inhaltsgleiche Dublette im Import")
+                        result["duplicates"].append(path.name)
+                    else:
+                        meta = read_metadata(path)
+                        title = meta["title"] or path.stem
+                        filename = build_filename({"title": title, "authors": meta["authors"]})
+                        target = _unique_path(self.archive_dir / filename)
+                        shutil.copy2(path, target)
+                        batch.add(file_hash)
+                        entry.update(status="importiert", target=str(target))
+                        result["imported"].append(target)
             except Exception as exc:
                 log.error("Import fehlgeschlagen: %s: %s", path.name, exc)
+                entry.update(status="fehlgeschlagen", reason=str(exc))
                 result["failed"].append((path.name, str(exc)))
+            result["entries"].append(entry)
+            if on_progress:
+                try:
+                    on_progress(done, total, entry)
+                except Exception:
+                    log.exception("Import-Fortschritt-Callback fehlgeschlagen")
         return result
 
     # ------------------------------------------------------------ Lesen
