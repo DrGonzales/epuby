@@ -1,6 +1,6 @@
-# epuby – Todos (priorisiert am 12.12.2026)
+# epuby – Todos (priorisiert am 14.12.2026)
 
-Reihenfolge-Logik: Fundament → Quick Wins & UX → Workflows → Reader → Datenabhängiges.
+Reihenfolge-Logik: Fundament → Quick Wins & UX → Workflows → Reader → Datenabhängiges → Alltag & Release.
 Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer aus der ursprünglichen Liste.
 
 ## Phase A – Fundament (blockiert alles Weitere)
@@ -43,6 +43,17 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 ## Phase E – datenabhängig
 
 - [ ] **19 · Genre-Filter** (M) – Testbücher haben wahrscheinlich keine Genre-Tags → Filter wäre leer. Braucht erst Mapping (Subjects → Genre) oder manuelles Taggen, wofür Massen-Edit (10) die Vorarbeit ist. Deshalb zuletzt. *(orig #14)*
+
+## Phase F – Alltag & Release (ab 14.12.2026, aus `todo_2`)
+
+- [ ] **20 · Autoren-Semantik korrigieren** (S–M) – Problem: Detail-Editor trennt an `,` (`detail.py`), der Import übernimmt `<dc:creator>` einzeln – „Fanu, Sheridan le“ wird beim manuellen Speichern zu zwei Autoren. **Entscheidung 14.12.:** Semikolon trennt Autoren, Komma bleibt Teil des Namens. Label „Autor(en), mit Semikolon getrennt“, Anzeige `"; ".join`, Speichern `split(";")`; Import unverändert; Tests für Einzelname mit Komma und zwei Autoren. Bereits zerrissene Altdaten werden nicht automatisch repariert (manuell). *(todo_2)*
+- [ ] **21 · Dateiname in der Metadaten-Anzeige** (S) – Stand: Die Detailansicht zeigt bereits `Datei: b.path.name` in den Datei-Infos. Offen ist nur, ob zusätzlich der **vollständige Pfad/Archivname** gewünscht ist; sonst als erledigt abhaken. Vor Umsetzung kurz bestätigen. *(todo_2)*
+- [ ] **22 · About-Dialog** (S) – AppBar-Menü/Info: App-Version (`importlib.metadata`, Fallback `0.1.0`), Flet/Python-Version, DB-/Archiv-Pfad, Lizenz (Apache 2.0), GitHub-Link, kurzer Danke-Text. Headless-Test für Versions-/Pfadaufbau. *(todo_2)*
+- [ ] **23 · Backup & Restore** (M) – **Entscheidung 14.12.:** ZIP mit konsistenter DB (SQLite-Backup-API/VACUUM INTO, nicht einfach Datei kopieren), `covers/`, Archiv + `config.toml`; Reader-Cache bleibt draußen. Restore: ZIP validieren, vorhandene Daten überschreiben, **Bestätigung** und anschließender Neustart (DB ist geöffnet/Sperren auf Windows). Dialog in der AppBar. Gefahrlos erst nach diesem Punkt aufräumen (25). *(todo_2)*
+- [ ] **24 · Import: Fortschritt + Protokoll** (M) – **Entscheidung 14.12.:** Fortschrittsbalken pro EPUB (determiniert nach Zählung; Callback aus dem Worker, UI-Update im UI-Thread), Ergebnisdialog mit importiert/Dubletten/fehlgeschlagen samt Grund und „Protokoll speichern“ als CSV (Default `import-YYYYMMDD-HHMMSS.csv` im Export-Ordner). `import_books` liefert die Listen bereits; Quelle/Status/Ziel/Grund ins CSV. *(todo_2)*
+- [ ] **25 · Datenleichen & Wartung** (M) – **Entscheidung 14.12.:** Wartungsdialog mit Vorschau und Bestätigung. Bestand: verwaiste Cover (Dateien ohne DB-Verweis), Reader-Cache-Verzeichnisse ohne passenden `stem_size_mtime`-Schlüssel, `.trash` (Anzahl/Größe, optional leeren), DB-Abgleich (fehlende Dateien entfernen = `sync`, fehlende Cover neu extrahieren). Bericht mit freigegebenen Bytes. `reading_positions` ist per Cascade sauber. *(todo_2)*
+- [ ] **26 · Linux/Windows-Härtung** (M) – **Entscheidung 14.12.:** CI + Checkliste, Fixes nach Befund. Neue CI für `main`/PRs (ruff + Tests), Windows-Matrix behalten; manuelle Checkliste (Start des Builds, Pfade mit Umlauten/Leerzeichen, externe Öffnung, Import/Export-Dialoge, Vollbild/Zen, Konfig-Pfade, lange Dateinamen). Bekannte Befunde werden zuerst behoben. *(todo_2)*
+- [ ] **27 · Release über Tags** (M) – **Entscheidung 14.12.:** Push von `vX.Y.Z` baut das versionierte Release und aktualisiert zusätzlich „latest“; `main` löst keinen Release mehr aus, sondern nur CI (26). Workflow: Tag-Trigger, Check `Tag == pyproject.version`, Assets versioniert benennen, Release-Notes; Version-Bump-Prozess in README dokumentieren. *(todo_2)*
 
 ## Quer laufend (kein eigener Rang)
 

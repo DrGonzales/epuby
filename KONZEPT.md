@@ -286,5 +286,5 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 | **Leseansicht optimieren** | ✅ erledigt 13.12.2026 (Change `improve-reader-comfort`, archiviert): eigene Ansicht, einstellbare Lesebreite/Serif, Sepia-Hell-Dunkel + Temperatur, Frontmatter überspringen, Leseposition. Paginierung verworfen, stattdessen Textlaufweite regulierbar (17b) | erledigt |
 | Mehrfach-Export (M3 Rest) | Mehrere Bücher auswählen → Zielordner-Dialog, Namensschema | ✅ erledigt 12.12.2026 |
 | Import-UI + Normalisierung (M4) | `import/` → `archive/` per Knopfdruck ✅ 12.12.2026 (UI-Dialog + SHA-256-Dubletten); Sprachcodes (`de`/`de-DE`/`deu`/`ger`) und Autorenformate vereinheitlichen offen (Sprach-Normalisierung übersprungen) | teilweise |
-| Packaging (M5) | `flet build linux/windows` → eine ausführbare Datei; Datenordner-Logik | offen |
+| Packaging (M5) | PyInstaller via `scripts/build_desktop.py` → Linux/Windows-Binary; GitHub-Workflow baut „latest“ | ✅ erledigt 13.12.2026; Tag-Releases siehe todos 27 |
 | Metadaten ins EPUB zurückschreiben | Bewusst vertagt (Entscheidung 11.12.2026: erst mal nur DB); optional als separate Aktion mit Vorschau | vertagt |
