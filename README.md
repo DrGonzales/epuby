@@ -132,7 +132,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (108)
+python -m unittest discover -s tests   # Tests (109)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 

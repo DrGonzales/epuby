@@ -99,6 +99,7 @@ def open_detail(
             info_row("Sprache", b.language),
             info_row("Identifier", ids),
             info_row("Datei", b.path.name),
+            info_row("Ordner", str(b.path.parent)),
             info_row("Größe", f"{b.size_mb:.1f} MB"),
             info_row_control("Zuletzt exportiert", exported_value),
             *(

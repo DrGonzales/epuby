@@ -661,6 +661,21 @@ class DetailAuthorsTest(UiLibraryBase):
         self.assertEqual(self.lib.get(b.id).authors, ["Kang, Han", "Fanu, Sheridan le"])
 
 
+class DetailFileInfoTest(UiLibraryBase):
+    """Detailansicht zeigt Dateiname und Archivordner (Todo 21)."""
+
+    def test_file_name_and_folder_visible(self):
+        from epuby.ui.views.detail import open_detail
+
+        b = self.lib.books()[0]
+        open_detail(self.ctx, b, lambda: None)
+        texts = _all_texts(self.page.dialogs[-1])
+        self.assertIn("Datei", texts)
+        self.assertIn(b.path.name, texts)
+        self.assertIn("Ordner", texts)
+        self.assertIn(str(b.path.parent), texts)
+
+
 class FilterCountsUiTest(UiLibraryBase):
     """Facetten-Zähler in den Autor-/Sprachfiltern (Todo 16)."""
 
