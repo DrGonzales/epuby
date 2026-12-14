@@ -38,7 +38,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 - [x] **17 · Lesefenster-Umbau** (L) – ✅ 13.12.2026: Reader als eigene Ansicht statt Dialog (zurück zur Bibliothek mit erhaltenem Zustand), zentrierte Lesebreite mit Serif-Typografie, Lesefarbschemata Hell/Sepia/Dunkel plus Temperaturregler, Frontmatter-Start über TOC-Heuristik, Leseposition (Kapitel + Scroll) pro Buch in `reading_positions`, Darstellung in `settings`. Change `improve-reader-comfort`, 101 Tests grün. *(orig #20)*
 - [x] **17b · Lesebreite (Textlaufweite)** (S) – ✅ 13.12.2026: Regler 480–900 px (Default 720, Schritt 20) in der Reader-Werkzeugleiste, Wert sofort wirksam und als `reader.line_width` gespeichert. Ersetzt die ursprünglich geplante Paginierung. *(orig Paginierungs-Idee)*
-- [ ] **18 · Zen-Modus** (M) – für Reader und Verwaltung; hängt an 17 und der Verwaltungs-UI – erst danach. *(orig #21)*
+- [ ] **18 · Zen-Modus** (M) – Reader-Teil ✅ 14.12.2026 (Change `add-reader-zen`): AppBar und Werkzeugleiste ausblenden, echtes Vollbild, Einstieg über die Reader-Kopfleiste, Ausstieg über `Esc` und schwebende Schaltfläche, sitzungsbezogen ohne Persistenz. Ausstieg stellt Leisten und vorherigen Vollbildzustand wieder her. Bibliotheks-/Verwaltungs-Zen bleibt offen. *(orig #21)*
 
 ## Phase E – datenabhängig
 
@@ -46,7 +46,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 ## Quer laufend (kein eigener Rang)
 
-- [ ] **Unit-Tests für zentrale Komponenten** – 101 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign). Zu jedem neuen Core-Feature (Normalisierung, Reader-Lesebreite) Tests mitliefern. *(orig #6)*
+- [ ] **Unit-Tests für zentrale Komponenten** – 106 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature (Normalisierung, Reader-Lesebreite) Tests mitliefern. *(orig #6)*
 - [x] **prototype.py-Shim entfernen** (S) – ✅ 12.12.2026: `prototype.py` gelöscht; Smoke-Test prüft nur noch `epuby.py` und den Entry-Point; Verweise in README/KONZEPT/pyproject bereinigt.
 
 ## Entscheidung / optional

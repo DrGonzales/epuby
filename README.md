@@ -30,8 +30,10 @@ keine Cloud.
 - **Lesen:** Eigene Leseansicht mit Kapitel-Navigation (EPUB3-Nav/EPUB2-NCX),
   einstellbarer Lesebreite (480–900 px) und Serif-Typografie, Schriftgröße
   12–28 px, Leseschema Hell/Sepia/Dunkel plus Temperaturregler; Frontmatter wird
-  übersprungen, die letzte Leseposition pro Buch gespeichert. „Extern öffnen“
-  bleibt der Fallback für volles Original-Layout.
+  übersprungen, die letzte Leseposition pro Buch gespeichert. **Zen-Modus**
+  blendet Leisten aus, geht ins Vollbild und lässt sich über `Esc` oder die
+  schwebende Schaltfläche verlassen. „Extern öffnen“ bleibt der Fallback für
+  volles Original-Layout.
 - **Löschen mit Rückfrage:** Einzelne oder alle ausgewählten Bücher; die EPUBs
   wandern in den Papierkorb (`.trash/` im Archiv) und sind wiederherstellbar.
 - **Import (UI):** „Importieren …“ in der AppBar, Ordner wählen; EPUBs der
@@ -128,7 +130,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (101)
+python -m unittest discover -s tests   # Tests (106)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
