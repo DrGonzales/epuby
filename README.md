@@ -64,26 +64,30 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
 
 ## Installation
 
-Fertige Builds liegen unter **[Releases → latest](https://github.com/DrGonzales/epuby/releases/latest)**
-(werden bei jedem Push auf `main` automatisch ersetzt; ohne Installer und unsigniert –
-beim ersten Start ggf. eine Sicherheitswarnung des Systems bestätigen):
+**Aktuelle Version: v0.1.0** – fertige Builds liegen unter
+**[Releases](https://github.com/DrGonzales/epuby/releases/latest)** (neuestes
+Release; jede Version ist an ihren Git-Tag gebunden, ohne Installer und
+unsigniert – beim ersten Start ggf. eine Sicherheitswarnung des Systems
+bestätigen):
 
 | Download | Plattform |
 |---|---|
-| `epuby-linux-x86_64` | Linux x86_64 (gebaut auf Ubuntu 22.04, GTK 3) |
-| `epuby-windows-x86_64.exe` | Windows 10/11 x64 |
+| `epuby-vX.Y.Z-linux-x86_64` | Linux x86_64 (gebaut auf Ubuntu 22.04, GTK 3) |
+| `epuby-vX.Y.Z-windows-x86_64.exe` | Windows 10/11 x64 |
+
+`vX.Y.Z` ist der Tag des Releases (z. B. `epuby-v0.1.0-linux-x86_64`).
 
 **Linux:**
 
 ```bash
-chmod +x epuby-linux-x86_64
-./epuby-linux-x86_64
+chmod +x epuby-vX.Y.Z-linux-x86_64
+./epuby-vX.Y.Z-linux-x86_64
 ```
 
 Auf einem frischen System müssen ggf. GTK 3 und WebKit2GTK vorhanden sein
 (Grafik-Bibliotheken, siehe `KONZEPT.md`).
 
-**Windows:** `epuby-windows-x86_64.exe` herunterladen und starten. Die Datei ist
+**Windows:** `epuby-vX.Y.Z-windows-x86_64.exe` herunterladen und starten. Die Datei ist
 nicht signiert – SmartScreen meldet „Unbekannter Herausgeber“ → „Weitere
 Informationen“ → „Trotzdem ausführen“. Voraussetzung ist die WebView2-Runtime
 (auf Windows 10/11 in der Regel vorinstalliert, sonst bei Microsoft nachinstallieren).
@@ -183,6 +187,25 @@ epuby                            # App starten
   `scripts/build_desktop.py` (durch `flet pack`), gebaut für Linux und Windows in
   der GitHub-Release-Pipeline. Daten liegen bewusst außerhalb der Binary
   (`~/epuby` bzw. portabel per Konfig).
+
+### Version-Bump-Prozess
+
+Releases entstehen **nur über Tags**; Pushes auf `main` lösen nur die CI aus.
+Für eine neue Version:
+
+1. `version` in `pyproject.toml` erhöhen und die Zeile „Aktuelle Version“ oben
+   im README anpassen.
+2. Commit (`chore: Version vX.Y.Z`) – Tests und Lint laufen lassen.
+3. Tag setzen und pushen:
+
+   ```bash
+   git tag vX.Y.Z
+   git push origin main --tags
+   ```
+
+4. Der Workflow „Release“ prüft `Tag == pyproject.version`, baut Linux und
+   Windows und veröffentlicht das Release mit versionierten Assets, Tag-Info
+   und Changelog. Bei Abweichung bricht er **vor** dem Build ab.
 
 ### Manuelle GUI-Prüfung
 

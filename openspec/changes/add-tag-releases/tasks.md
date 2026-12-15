@@ -16,13 +16,13 @@
 - [x] 1.2 Versionsprüf-Logik lokal trocken üben: Snippet mit passendem
   Tag/Version-Paar und mit Diskrepanz ausführen. Verifikation: passend →
   Exit 0, Diskrepanz/Formatfehler → Exit 1.
-- [ ] 1.3 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 1.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `ci: Release-Pipeline auf Tag-Trigger umstellen`. Verifikation: 132 Tests
   OK, ruff sauber, `git log -1` zeigt den Commit.
 
 ## 2. README: Download-Abschnitt und Version-Bump-Prozess
 
-- [ ] 2.1 README-Installation umstellen: „Aktuelle Version: vX.Y.Z“-Zeile,
+- [x] 2.1 README-Installation umstellen: „Aktuelle Version: vX.Y.Z“-Zeile,
   Link auf die Release-Seite, versioniertes Namensschema `epuby-vX.Y.Z-…`
   statt fester „latest“-Dateinamen; Satz „bei jedem Push auf main ersetzt“
   entfernen. Neuen Abschnitt „Version-Bump-Prozess“ ergänzen (pyproject →
