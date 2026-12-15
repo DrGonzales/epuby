@@ -45,14 +45,14 @@
 
 ## 4. Erstes Tag-Release (mit Nutzer)
 
-- [ ] 4.1 Version mit dem Nutzer abstimmen (`v0.1.0` oder Bump, z. B.
+- [x] 4.1 Version mit dem Nutzer abstimmen (`v0.1.0` oder Bump, z. B.
   `0.2.0`); bei Bump: `pyproject.toml` + README-Version aktualisieren,
   Tests + ruff, Commit `chore: Version vX.Y.Z`. Verifikation: Tag-Version ==
   pyproject == README.
 - [ ] 4.2 Altes „latest“-Release samt Tag mit Nutzer-Rückfrage entfernen
   (GitHub-UI oder `gh release delete latest --yes --cleanup-tag`).
   Verifikation: Release-Liste enthält kein „latest“ mehr.
-- [ ] 4.3 Tag pushen und den Workflow beobachten: Versionsprüfung grün,
+- [x] 4.3 Tag pushen und den Workflow beobachten: Versionsprüfung grün,
   beide Builds grün, Release „epuby vX.Y.Z“ mit versionierten Assets und
   Tag-Info/Changelog veröffentlicht; `/releases/latest` zeigt darauf.
   Verifikation: Release-Seite + API-Check (Assets, Notes, Tag).
