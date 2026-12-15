@@ -169,7 +169,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (125)
+python -m unittest discover -s tests   # Tests (132)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
@@ -216,6 +216,32 @@ einmal mit `epuby` prüfen:
    Snack nennt Bücher/EPUBs/Größe. Danach „Sicherung wiederherstellen …“ →
    gleiche ZIP wählen → Bestätigung → Bibliothek wird neu geladen; Datei in
    `.trash/` und lokale `config.toml` bleiben erhalten.
+
+### Build-&-Release-Checkliste
+
+Was headless nicht prüfbar ist, einmal pro Release (vor dem Tag) mit dem
+gebauten Binary durchgehen – Linux und Windows:
+
+- [ ] **Start auf jungfräulichem System:** Build ohne Python/venv starten
+  (Linux: `chmod +x`, GTK 3 vorhanden; Windows: SmartScreen-Warnung bestätigen,
+  WebView2-Runtime). Splashscreen erscheint, Bibliothek lädt.
+- [ ] **Pfade mit Umlauten/Leerzeichen:** Archiv, Export-Ziel und Konfig-Ordner
+  z. B. „Bücher Sammlung“ – Import, Export, Suche und Cover funktionieren.
+- [ ] **Konfig-Pfade:** Default `~/epuby/config.toml`, portabel per `epuby.toml`
+  neben der App und `EPUBY_CONFIG` – die App findet DB/Archiv jeweils korrekt.
+- [ ] **Import-/Export-Dialoge:** Ordnerauswahl öffnet; Import mit Fortschritt
+  und Ergebnisdialog; Export (Einzel + Masse) legt Kopien an, Quelle bleibt
+  unverändert.
+- [ ] **Externes Öffnen:** „Extern öffnen“ im Reader startet den
+  plattformüblichen Standard-Reader.
+- [ ] **Vollbild/Zen:** Zen-Modus im Reader schaltet ins Vollbild; `Esc` und die
+  schwebende Schaltfläche stellen Leisten und vorherigen Fensterzustand wieder
+  her.
+- [ ] **Lange Dateinamen:** Buch mit sehr langem Titel/Autor importieren und
+  exportieren – Namensschema und Kollisionsnummerierung greifen, kein Absturz.
+
+Befunde in `todos.md` festhalten: kleine Fixes direkt mit eigenem Commit +
+Tests, größere als eigenes Todo/Change.
 
 ### Entwicklungs-Workflow (OpenSpec)
 

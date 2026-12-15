@@ -13,19 +13,19 @@
 - [x] 1.2 Die exakten CI-Kommandos lokal ausführen:
   `.venv/bin/python -m unittest discover -s tests` (132 OK),
   `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .` sauber.
-- [ ] 1.3 Commit nach Konvention, z. B. `ci: Qualitäts-Gates für main und PRs`.
+- [x] 1.3 Commit nach Konvention, z. B. `ci: Qualitäts-Gates für main und PRs`.
   Verifikation: `git log -1` zeigt den Commit, Tests + ruff liefen vorher grün.
 
 ## 2. Build-&-Release-Checkliste (README)
 
-- [ ] 2.1 README-Abschnitt „Build-&-Release-Checkliste“ unter der manuellen
+- [x] 2.1 README-Abschnitt „Build-&-Release-Checkliste“ unter der manuellen
   GUI-Prüfung ergänzen, mit Checkboxen: Start des gebauten Binarys auf
   jungfräulichem System (Linux + Windows), Pfade mit Umlauten/Leerzeichen
   (Archiv, Export, Konfig), externes Öffnen, Import-/Export-Dialoge,
   Vollbild/Zen, Konfig-Pfade (Default, portabel, `EPUBY_CONFIG`), lange
   Dateinamen. Verifikation: Abschnitt deckt die Befundliste aus todos.md 26
   vollständig ab.
-- [ ] 2.2 README-Testzahl korrigieren (125 → 132). Verifikation: `grep` findet
+- [x] 2.2 README-Testzahl korrigieren (125 → 132). Verifikation: `grep` findet
   keine 125 mehr im README.
 - [ ] 2.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `docs: Build-&-Release-Checkliste ergänzt`. Verifikation: 132 Tests OK,
