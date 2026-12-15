@@ -29,13 +29,13 @@
   README-Version → Commit → Tag → Push → Workflow). Verifikation: keine
   „latest“-Automatik-Versprechen mehr im README; Namensschema stimmt mit
   Workflow überein.
-- [ ] 2.2 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 2.2 Tests + ruff laufen lassen, dann Commit, z. B.
   `docs: Versionierte Downloads und Version-Bump-Prozess`. Verifikation:
   132 Tests OK, ruff sauber, `git log -1` zeigt den Commit.
 
 ## 3. Stand-Dokumentation
 
-- [ ] 3.1 todos.md 27 auf den neuen Stand bringen (Workflow/README erledigt,
+- [x] 3.1 todos.md 27 auf den neuen Stand bringen (Workflow/README erledigt,
   erstes Tag-Release ausstehend) und KONZEPT.md §9/§11 aktualisieren
   (Tag-Releases statt „latest“, Verweis auf Change `add-tag-releases`).
   Verifikation: beide Dokumente konsistent, kein „latest“-Versprechen mehr.
