@@ -1,20 +1,52 @@
-name: Release (latest)
+name: Release
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    tags: ["v*"]
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-latest
-  cancel-in-progress: true
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
+  check:
+    name: Version prüfen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tag-Format und Version prüfen
+        run: |
+          python - <<'EOF'
+          import os
+          import re
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+              sys.exit(f"Ungültiges Tag-Format: {tag} (erwartet vX.Y.Z)")
+
+          version = tomllib.loads(
+              Path("pyproject.toml").read_text(encoding="utf-8")
+          )["project"]["version"]
+          if tag != f"v{version}":
+              sys.exit(f"Tag {tag} passt nicht zu pyproject.version {version}")
+
+          print(f"Tag {tag} == Version {version}")
+          EOF
+
   build:
     name: Build ${{ matrix.os }}
+    needs: check
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -23,9 +55,9 @@ jobs:
           # 22.04 statt latest: ältere glibc (2.35) und passender Flet-Client
           # machen das Binary auch auf älteren Distributionen lauffähig.
           - os: ubuntu-22.04
-            asset: epuby-linux-x86_64
+            asset_suffix: linux-x86_64
           - os: windows-latest
-            asset: epuby-windows-x86_64.exe
+            asset_suffix: windows-x86_64.exe
     steps:
       - uses: actions/checkout@v4
 
@@ -48,23 +80,23 @@ jobs:
 
       - name: Artefakt umbenennen (Linux)
         if: runner.os == 'Linux'
-        run: mv dist/epuby "dist/${{ matrix.asset }}"
+        run: mv dist/epuby "dist/epuby-${GITHUB_REF_NAME}-${{ matrix.asset_suffix }}"
 
       - name: Artefakt umbenennen (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Move-Item dist/epuby.exe "dist/${{ matrix.asset }}"
+        run: Move-Item dist/epuby.exe "dist/epuby-${env:GITHUB_REF_NAME}-${{ matrix.asset_suffix }}"
 
       - name: Artefakt hochladen
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.asset }}
-          path: dist/${{ matrix.asset }}
+          name: epuby-${{ github.ref_name }}-${{ matrix.asset_suffix }}
+          path: dist/epuby-${{ github.ref_name }}-${{ matrix.asset_suffix }}
           if-no-files-found: error
           retention-days: 1
 
   release:
-    name: Latest-Release veröffentlichen
+    name: Release veröffentlichen
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -74,17 +106,17 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Release "latest" ersetzen
+      - name: Release veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
           # Kein Checkout in diesem Job: gh kennt das Repo sonst nicht.
           GH_REPO: ${{ github.repository }}
         run: |
           ls -lh release/
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest release/* \
-            --title "epuby (latest)" \
-            --notes "Automatischer Build von \`main\` @ \`${GITHUB_SHA::7}\` – [Workflow-Run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
+          gh release create "${GITHUB_REF_NAME}" release/* \
+            --title "epuby ${GITHUB_REF_NAME}" \
+            --notes "Version \`${GITHUB_REF_NAME#v}\` (Tag \`${GITHUB_REF_NAME}\`), Commit \`${GITHUB_SHA::7}\`, [Workflow-Run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
 
-          Linux: \`epuby-linux-x86_64\` (Ubuntu 22.04+, x86_64, GTK 3) – ggf. \`chmod +x\` nötig. Windows: \`epuby-windows-x86_64.exe\` (x64)." \
+          Linux: \`epuby-${GITHUB_REF_NAME}-linux-x86_64\` (Ubuntu 22.04+, x86_64, GTK 3) – ggf. \`chmod +x\` nötig. Windows: \`epuby-${GITHUB_REF_NAME}-windows-x86_64.exe\` (x64, WebView2, unsigniert)." \
+            --generate-notes \
             --latest

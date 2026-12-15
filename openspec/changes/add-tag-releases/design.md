@@ -33,11 +33,12 @@ verlinkt „Releases → latest“ und verspricht Ersatz bei jedem main-Push.
    Alternative „workflow_dispatch behalten" verworfen: ein Dispatch auf einem
    Branch hätte keine Tag-Version und würde die Versionsprüfung verwässern.
 
-2. **Versionsprüfung als eigener Schritt nach setup-python (3.12, `tomllib`):**
-   Tag-Format `v\d+\.\d+\.\d+` validieren und `GITHUB_REF_NAME[1:]` gegen
-   `pyproject.toml → project.version` prüfen; bei Abweichung `exit 1` vor
-   Install/Build. Alternative grep auf die Versionszeile verworfen: fragil bei
-   Formatierungsänderungen.
+2. **Versionsprüfung als eigener `check`-Job** (ubuntu-latest, bash) vor der
+   Build-Matrix: Tag-Format `v\d+\.\d+\.\d+` validieren und `GITHUB_REF_NAME[1:]`
+   gegen `pyproject.toml → project.version` prüfen; bei Abweichung `exit 1`.
+   Vorteile: scheitert, bevor zwei Build-Maschinen starten, und umgeht die
+   Windows-Shell (pwsh kann kein Heredoc). Alternative grep auf die Versionszeile
+   verworfen: fragil bei Formatierungsänderungen.
 
 3. **Assets tragen den Tag:** `epuby-${{ github.ref_name }}-linux-x86_64` bzw.
    `…-windows-x86_64.exe`; Rename-Schritte wie bisher, nur mit Tag im Namen.

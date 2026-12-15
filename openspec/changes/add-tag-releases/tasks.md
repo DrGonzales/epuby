@@ -2,7 +2,7 @@
 
 ## 1. Release-Workflow auf Tags umstellen
 
-- [ ] 1.1 `.github/workflows/release.yml` umverdrahten: Trigger nur
+- [x] 1.1 `.github/workflows/release.yml` umverdrahten: Trigger nur
   `push: tags: ["v*"]` (main + workflow_dispatch entfernen); neuer Schritt
   „Version prüfen" nach setup-python (Tag-Format `v\d+\.\d+\.\d+` +
   `tomllib`-Vergleich mit `pyproject.toml`, Abbruch vor Install/Build);
@@ -13,7 +13,7 @@
   `cancel-in-progress`, `permissions: contents: write`, `GH_REPO` bleibt.
   Verifikation: YAML-Syntax per PyYAML geprüft, Aufbau gegen Design 1–4
   abgeglichen; `ci.yml` unverändert.
-- [ ] 1.2 Versionsprüf-Logik lokal trocken üben: Snippet mit passendem
+- [x] 1.2 Versionsprüf-Logik lokal trocken üben: Snippet mit passendem
   Tag/Version-Paar und mit Diskrepanz ausführen. Verifikation: passend →
   Exit 0, Diskrepanz/Formatfehler → Exit 1.
 - [ ] 1.3 Tests + ruff laufen lassen, dann Commit, z. B.
