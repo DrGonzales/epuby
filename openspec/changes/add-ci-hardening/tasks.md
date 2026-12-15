@@ -27,13 +27,13 @@
   vollständig ab.
 - [x] 2.2 README-Testzahl korrigieren (125 → 132). Verifikation: `grep` findet
   keine 125 mehr im README.
-- [ ] 2.3 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 2.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `docs: Build-&-Release-Checkliste ergänzt`. Verifikation: 132 Tests OK,
   ruff sauber, `git log -1` zeigt den Commit.
 
 ## 3. Stand-Dokumentation
 
-- [ ] 3.1 todos.md 26 abhaken (CI + Checkliste erledigt, Befundlage
+- [x] 3.1 todos.md 26 abhaken (CI + Checkliste erledigt, Befundlage
   dokumentieren) und KONZEPT.md §9 auf den neuen Stand bringen (CI-Workflow,
   Checkliste, Hinweis dass Release-Trigger erst Todo 27 umverdrahtet).
   Verifikation: beide Dokumente nennen CI und Checkliste konsistent.
