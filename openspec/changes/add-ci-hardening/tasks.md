@@ -10,7 +10,7 @@
   `cancel-in-progress: true`. Verifikation: YAML-Syntax per
   `.venv/bin/python -c "import yaml, …"` geprüft und Aufbau gegen Design
   Decision 1–5 abgeglichen; `release.yml` unverändert.
-- [ ] 1.2 Die exakten CI-Kommandos lokal ausführen:
+- [x] 1.2 Die exakten CI-Kommandos lokal ausführen:
   `.venv/bin/python -m unittest discover -s tests` (132 OK),
   `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .` sauber.
 - [ ] 1.3 Commit nach Konvention, z. B. `ci: Qualitäts-Gates für main und PRs`.
