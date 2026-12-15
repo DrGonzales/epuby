@@ -43,7 +43,7 @@
 
 ## 4. Integration und manuelle Härtung
 
-- [ ] 4.1 Mit Nutzer-Freigabe pushen und den ersten CI-Lauf auf GitHub
+- [x] 4.1 Mit Nutzer-Freigabe pushen und den ersten CI-Lauf auf GitHub
   beobachten: beide Matrix-Jobs (Linux + Windows) grün, kein Release wird
   erstellt/verändert. Verifikation: Actions-Run zeigt zwei grüne Jobs;
   „latest“-Release unverändert (CI hat keinen Schreibzugriff).
