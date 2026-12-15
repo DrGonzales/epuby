@@ -37,7 +37,7 @@
   dokumentieren) und KONZEPT.md §9 auf den neuen Stand bringen (CI-Workflow,
   Checkliste, Hinweis dass Release-Trigger erst Todo 27 umverdrahtet).
   Verifikation: beide Dokumente nennen CI und Checkliste konsistent.
-- [ ] 3.2 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 3.2 Tests + ruff laufen lassen, dann Commit, z. B.
   `docs: Todo 26 und Konzept-Stand nach CI-Härtung`. Verifikation: 132 Tests
   OK, ruff sauber, `git log -1` zeigt den Commit.
 
@@ -52,7 +52,7 @@
   festhalten: kleine Fixes direkt mit eigenem Commit + Tests, größere als
   neues Todo in todos.md. Verifikation: Befundliste abgearbeitet oder
   „keine Befunde“ in todos.md 26 vermerkt.
-- [ ] 4.3 Gesamtlauf: `.venv/bin/python -m unittest discover -s tests` grün,
+- [x] 4.3 Gesamtlauf: `.venv/bin/python -m unittest discover -s tests` grün,
   `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .` sauber;
   `openspec validate add-ci-hardening` valide.
 
