@@ -235,7 +235,7 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 | **M1 – Kern + SQLite** | ✅ fertig | Package `epuby/` (core: epub/naming/library, db: schema/repository), FTS5-Suche, Cover-Cache `data/covers/`, DB `data/library.db`; Archiv migriert (23 Bücher, 23 Cover); Prototyp an DB angebunden – Edits (Titel, Autoren, Serie, Tags) werden dauerhaft gespeichert, **nicht** ins EPUB zurückgeschrieben (Entscheidung 11.12.2026) |
 | M2 – UI-Basis | ✅ vorgezogen | Suche/Filter laufen bereits über FTS5 + SQL; Autor-/Sprachfilter mit Facetten-Zählern (12.12.2026) |
 | M3 – Edit & Export | ✅ fertig | Edit + Einzel-Export + Löschen (Rückfrage, Papierkorb `.trash/`), Mehrfachauswahl, Massen-Export, Gruppen-Edit, Kontextmenü + Internet-Suche, Export-Vermerk (12.12.2026) |
-| M4 – Import & Feinschliff | teilweise | Pfad-Einstellungen ✅ (config.toml), Import-UI + SHA-256-Dublettenprüfung ✅ (12.12.2026); Sprach-Normalisierung übersprungen, weitere Politur offen |
+| M4 – Import & Feinschliff | teilweise | Pfad-Einstellungen ✅ (config.toml), Import-UI + SHA-256-Dublettenprüfung ✅ (12.12.2026); Sprachcode-Gruppierung nur in der App geplant (Entscheidung 16.12.: kein Import-Eingriff, keine DB-Migration), weitere Politur offen |
 | M5 – Packaging | ✅ erledigt 13.12.2026 | PyInstaller via `scripts/build_desktop.py`; Release-Pipeline baut Linux/Windows-Binaries – seit 15.12.2026 versioniert per Tag (Todo 27) |
 
 **Struktur:** `epuby/core/` (epub, naming, library, reader, config, backup, version, runtime), `epuby/db/` (schema.sql, repository), `epuby/ui/` (app.py, context.py, theme.py; views/: library, detail, reader; components/: books, context_menu, splash). `epuby.py` ist der Repo-Starter (der frühere `prototype.py`-Shim ist entfernt). Start über `epuby`, `python epuby.py` oder `python -m epuby`. Tests: `tests/` (132 Tests: test_epuby.py, test_backup.py, test_config.py, test_runtime.py, test_ui_smoke.py; `.venv/bin/python -m unittest discover -s tests`). README.md vorhanden (Was/Wie/Bauen, manuelle GUI-Checkliste).
@@ -258,7 +258,7 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 
 **Datenablage (konfigurierbar, Todo 4):** `epuby/core/config.py` liest in Reihenfolge `EPUBY_CONFIG` (Env) → `<Projekt>/epuby.toml` (portabel) → `~/epuby/config.toml` (Default; wird bei Erststart kommentiert erzeugt). Defaults: DB/Cover/Reader-Cache in `~/epuby/db`, Archiv in `~/epuby/archive`, Export-Default `~/epuby/export` (Startordner des Export-Dialogs). Beim Erststart werden alte Projektdaten (`data/`, `archive/`) einmalig und idempotent an die konfigurierten Pfade migriert – nur wenn das Ziel noch keinen eigenen Bestand hat; beide Bestände werden bewusst nicht gemischt (Warnung im Log). Archiv bleibt Quelle der Wahrheit für Dateien. Sync beim App-Start prüft Größe/mtime + SHA-256; manuelle Felder (Serie, Tags, Rating) bleiben bei Datei-Updates erhalten.
 
-**Offene Datenqualität-Punkte:** Sprachcodes uneinheitlich (`de`, `de-DE`, `deu`, `ger`) → Normalisierung in M4; Autorenformate uneinheitlich („Fanu, Sheridan le“ vs. „Han Kang“) → optionaler Sortiername-Abgleich.
+**Offene Datenqualität-Punkte:** Sprachcodes uneinheitlich (`de`, `de-DE`, `deu`, `ger`) → Gruppierung nur in der App (Anzeige/Filter, Entscheidung 16.12.), kein Import-Eingriff und keine DB-Migration; Autorenformate uneinheitlich („Fanu, Sheridan le“ vs. „Han Kang“) → optionaler Sortiername-Abgleich.
 
 ---
 
@@ -289,7 +289,7 @@ Begründung: erfüllt A1–A7 mit dem geringsten Aufwand für ein modernes Dark-
 |---|---|---|
 | **Leseansicht optimieren** | ✅ erledigt 13.12.2026 (Change `improve-reader-comfort`, archiviert): eigene Ansicht, einstellbare Lesebreite/Serif, Sepia-Hell-Dunkel + Temperatur, Frontmatter überspringen, Leseposition. Paginierung verworfen, stattdessen Textlaufweite regulierbar (17b) | erledigt |
 | Mehrfach-Export (M3 Rest) | Mehrere Bücher auswählen → Zielordner-Dialog, Namensschema | ✅ erledigt 12.12.2026 |
-| Import-UI + Normalisierung (M4) | `import/` → `archive/` per Knopfdruck ✅ 12.12.2026 (UI-Dialog + SHA-256-Dubletten); Fortschritt + Ergebnisdialog + CSV-Protokoll ✅ 14.12.2026 (Todos 24); Sprachcodes (`de`/`de-DE`/`deu`/`ger`) und Autorenformate vereinheitlichen offen (Sprach-Normalisierung übersprungen) | teilweise |
+| Import-UI + Normalisierung (M4) | `import/` → `archive/` per Knopfdruck ✅ 12.12.2026 (UI-Dialog + SHA-256-Dubletten); Fortschritt + Ergebnisdialog + CSV-Protokoll ✅ 14.12.2026 (Todos 24); Sprachcodes (`de`/`de-DE`/`deu`/`ger`) werden in der App gruppiert (Entscheidung 16.12., Todo 15); Autorenformate vereinheitlichen offen | teilweise |
 | Packaging (M5) | PyInstaller via `scripts/build_desktop.py` → Linux/Windows-Binary; GitHub-Workflow baut versionierte Tag-Releases (`epuby-vX.Y.Z-…`) mit Tag-Info | ✅ erledigt 13.12.2026; Tag-Releases 15.12.2026 (Todo 27) |
 | Autoren-Semantik | Detail-Editor trennt Autor:innen an `;`, Komma bleibt im Namen („Fanu, Sheridan le“); Import unverändert | ✅ erledigt 14.12.2026 (Todos 20) |
 | Backup & Restore | ZIP mit konsistenter DB (SQLite-Backup-API), Covern, Archiv und Konfig-Referenz; `.trash`/Reader-Cache außen vor; CLI `-backup`/`-restore`; Restore prüft und lädt die Bibliothek neu | ✅ erledigt 14.12.2026 (Todos 23) |
