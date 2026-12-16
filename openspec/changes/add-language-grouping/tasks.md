@@ -2,8 +2,8 @@
 
 ## 1. Kanonischer Sprach-Mapper
 
-- [ ] 1.1 `epuby/core/languages.py` mit `canonical_language(raw)` anlegen: trimmen, Primärtag (`-`, `_`, `/`), 2-Buchstaben groß, ISO-639-2-Tabelle (B und T) auf 639-1, unbekannt groß, leer leer; Verify: `python -c "from epuby.core.languages import canonical_language as c; print([c(v) for v in ['de','de-DE','deu','ger','DE','en-US','xyz','']])"` liefert `['DE','DE','DE','DE','DE','EN','XYZ','']`
-- [ ] 1.2 Unit-Tests `tests/test_languages.py` für Mapping-Tabelle, Groß-/Kleinschreibung, Subtags, unbekannte und leere Codes; Verify: `.venv/bin/python -m unittest tests.test_languages` grün, danach `ruff check .` + `ruff format --check .`
+- [x] 1.1 `epuby/core/languages.py` mit `canonical_language(raw)` anlegen: trimmen, Primärtag (`-`, `_`, `/`), 2-Buchstaben groß, ISO-639-2-Tabelle (B und T) auf 639-1, unbekannt groß, leer leer; Verify: `python -c "from epuby.core.languages import canonical_language as c; print([c(v) for v in ['de','de-DE','deu','ger','DE','en-US','xyz','']])"` liefert `['DE','DE','DE','DE','DE','EN','XYZ','']`
+- [x] 1.2 Unit-Tests `tests/test_languages.py` für Mapping-Tabelle, Groß-/Kleinschreibung, Subtags, unbekannte und leere Codes; Verify: `.venv/bin/python -m unittest tests.test_languages` grün, danach `ruff check .` + `ruff format --check .`
 
 ## 2. Repository: Zähler und Filter auf Gruppen
 
