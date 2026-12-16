@@ -39,7 +39,7 @@
   erstes Tag-Release ausstehend) und KONZEPT.md §9/§11 aktualisieren
   (Tag-Releases statt „latest“, Verweis auf Change `add-tag-releases`).
   Verifikation: beide Dokumente konsistent, kein „latest“-Versprechen mehr.
-- [ ] 3.2 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 3.2 Tests + ruff laufen lassen, dann Commit, z. B.
   `docs: Todo 27 und Konzept-Stand nach Tag-Release-Umbau`. Verifikation:
   132 Tests OK, ruff sauber, `git log -1` zeigt den Commit.
 
