@@ -28,7 +28,7 @@
 
 ## 3. Dokumentation und Abschluss
 
-- [ ] 3.1 `todos.md` 22 auf `[x]` mit Zusammenfassung; `KONZEPT.md`-Stand
+- [x] 3.1 `todos.md` 22 auf `[x]` mit Zusammenfassung; `KONZEPT.md`-Stand
   (About-Dialog, Header-Version) ergänzen.
-- [ ] 3.2 Gesamtlauf `.venv/bin/python -m unittest discover -s tests` + ruff;
+- [x] 3.2 Gesamtlauf `.venv/bin/python -m unittest discover -s tests` + ruff;
   danach Commit, z. B. `docs: Todo 22 abgeschlossen - About-Dialog`.
