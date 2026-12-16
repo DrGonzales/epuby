@@ -1128,5 +1128,71 @@ class DetailReadWiringTest(UiLibraryBase):
         self.assertEqual(self.page.dialogs, [])
 
 
+class AboutDialogTest(unittest.TestCase):
+    """„Über epuby“-Dialog über Stub-Page (Todo 22)."""
+
+    def setUp(self):
+        from epuby.core.config import Config
+
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.cfg = Config(
+            db_dir=root / "db",
+            archive_dir=root / "archiv",
+            export_dir=root / "export",
+        )
+
+        class StubPage:
+            def __init__(self):
+                self.dialogs = []
+
+            def show_dialog(self, dialog):
+                self.dialogs.append(dialog)
+
+            def pop_dialog(self):
+                if self.dialogs:
+                    self.dialogs.pop()
+
+            def update(self):
+                pass
+
+        self.page = StubPage()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _dialog(self):
+        from epuby.ui.components.about import build_about_dialog
+
+        dialog = build_about_dialog(self.cfg, self.page)
+        self.page.show_dialog(dialog)
+        return dialog
+
+    def test_dialog_shows_version_and_paths(self):
+        from epuby.core.version import app_version
+
+        texts = _all_texts(self._dialog())
+        self.assertIn("Über epuby", texts)
+        self.assertIn(app_version(), texts)
+        self.assertIn(str(self.cfg.db_dir), texts)
+        self.assertIn(str(self.cfg.archive_dir), texts)
+        self.assertIn("Apache 2.0", texts)
+
+    def test_close_removes_dialog(self):
+        dialog = self._dialog()
+        _find_button(dialog, "Schließen").on_click(None)
+        self.assertEqual(self.page.dialogs, [])
+
+    def test_repository_link_opens_browser(self):
+        from unittest import mock
+
+        from epuby.ui.components.about import REPO_URL
+
+        dialog = self._dialog()
+        with mock.patch("epuby.ui.components.about.webbrowser.open") as opened:
+            _find_button(dialog, REPO_URL).on_click(None)
+        opened.assert_called_once_with(REPO_URL)
+
+
 if __name__ == "__main__":
     unittest.main()

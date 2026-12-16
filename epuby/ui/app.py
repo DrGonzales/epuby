@@ -20,6 +20,7 @@ from epuby.core.backup import BackupError, create_backup, inspect_backup, restor
 from epuby.core.config import load_config, migrate_legacy_data
 from epuby.core.library import Book, Library
 from epuby.core.runtime import restore_system_library_path
+from epuby.ui.components.about import build_about_dialog, version_label
 from epuby.ui.components.splash import set_app_icon, show_splash
 from epuby.ui.context import AppContext
 from epuby.ui.theme import SEED
@@ -214,13 +215,22 @@ def main(page: ft.Page) -> None:
         page.update()
 
     theme_btn = ft.IconButton(ft.Icons.LIGHT_MODE, tooltip="Light/Dark", on_click=toggle_theme)
+
+    def show_about(e=None) -> None:
+        page.show_dialog(build_about_dialog(cfg, page))
+
+    info_btn = ft.IconButton(
+        ft.Icons.INFO_OUTLINE,
+        tooltip="Über epuby",
+        on_click=show_about,
+    )
     library_appbar = ft.AppBar(
         title=ft.Row(
             [
                 ft.Icon(ft.Icons.AUTO_STORIES, color=SEED),
                 ft.Text("epuby", size=22, weight=ft.FontWeight.BOLD),
                 ft.Container(
-                    content=ft.Text("M1 · SQLite", size=11),
+                    content=ft.Text(version_label(), size=11),
                     bgcolor=ft.Colors.with_opacity(0.15, SEED),
                     padding=ft.Padding.symmetric(horizontal=8, vertical=2),
                     border_radius=8,
@@ -234,6 +244,7 @@ def main(page: ft.Page) -> None:
             view.view_btn,
             backup_btn,
             theme_btn,
+            info_btn,
             ft.Container(width=8),
         ],
         bgcolor=ft.Colors.with_opacity(0.04, ft.Colors.ON_SURFACE),

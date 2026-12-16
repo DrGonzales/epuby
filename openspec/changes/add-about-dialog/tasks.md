@@ -15,15 +15,15 @@
 
 ## 2. AppBar-Anbindung
 
-- [ ] 2.1 `epuby/ui/app.py`: Badge „M1 · SQLite“ durch `version_label()` im
+- [x] 2.1 `epuby/ui/app.py`: Badge „M1 · SQLite“ durch `version_label()` im
   Stil `v0.1.0` ersetzen (Container bleibt). Verifikation: kein „M1“-Text mehr,
   Import-Smoke grün.
-- [ ] 2.2 Info-`IconButton` neben dem Theme-Schalter, der den Dialog öffnet
+- [x] 2.2 Info-`IconButton` neben dem Theme-Schalter, der den Dialog öffnet
   (`page.open`/`page.update`). Verifikation: Import-Smoke, bestehende
   UI-Smoke-Tests unverändert grün.
-- [ ] 2.3 UI-Smoke-Test für den Dialog über Stub-Page ergänzen (Dialog öffnet,
+- [x] 2.3 UI-Smoke-Test für den Dialog über Stub-Page ergänzen (Dialog öffnet,
   enthält App-Version und Pfade). Verifikation: Test grün.
-- [ ] 2.4 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 2.4 Tests + ruff laufen lassen, dann Commit, z. B.
   `feat(ui): Info-Button und Versions-Badge in der AppBar`.
 
 ## 3. Dokumentation und Abschluss
