@@ -49,14 +49,14 @@
   `0.2.0`); bei Bump: `pyproject.toml` + README-Version aktualisieren,
   Tests + ruff, Commit `chore: Version vX.Y.Z`. Verifikation: Tag-Version ==
   pyproject == README.
-- [ ] 4.2 Altes „latest“-Release samt Tag mit Nutzer-Rückfrage entfernen
+- [x] 4.2 Altes „latest“-Release samt Tag mit Nutzer-Rückfrage entfernen
   (GitHub-UI oder `gh release delete latest --yes --cleanup-tag`).
   Verifikation: Release-Liste enthält kein „latest“ mehr.
 - [x] 4.3 Tag pushen und den Workflow beobachten: Versionsprüfung grün,
   beide Builds grün, Release „epuby vX.Y.Z“ mit versionierten Assets und
   Tag-Info/Changelog veröffentlicht; `/releases/latest` zeigt darauf.
   Verifikation: Release-Seite + API-Check (Assets, Notes, Tag).
-- [ ] 4.4 todos.md 27 endgültig abhaken, KONZEPT final abgleichen; Tests +
+- [x] 4.4 todos.md 27 endgültig abhaken, KONZEPT final abgleichen; Tests +
   ruff, Commit, z. B. `docs: Todo 27 abgeschlossen – erstes Tag-Release`.
   Verifikation: 132 Tests OK, ruff sauber, Doku nennt Version/Tag konsistent.
 
