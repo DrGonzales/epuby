@@ -16,10 +16,12 @@ zentraler „Über“-Dialog macht Support und Fehlersuche einfacher (Todo 22).
   (Apache 2.0), GitHub-Link und einen kurzen Danke-Text.
 - Der GitHub-Link öffnet das Repository im Standardbrowser; „Schließen“
   schließt den Dialog.
+- Das bisherige AppBar-Badge „M1 · SQLite“ zeigt künftig die laufende
+  App-Version (`v0.1.0`, aus denselben Metadaten).
 - Headless-Test für den Aufbau der Versions-/Pfadangaben und den Dialog.
 
-Out of scope: keine Update-Prüfung, keine Lizenzdatei, kein Ändern der
-AppBar-Badges, keine neuen Einstellungen.
+Out of scope: keine Update-Prüfung, keine Lizenzdatei, keine neuen
+Einstellungen.
 
 ## Capabilities
 
@@ -30,13 +32,15 @@ AppBar-Badges, keine neuen Einstellungen.
 ### Modified Capabilities
 
 - `ui-library`: Die AppBar bietet einen „Über epuby“-Dialog mit App-, Flet- und
-  Python-Version, Datenpfaden, Lizenz und Repository-Link.
+  Python-Version, Datenpfaden, Lizenz und Repository-Link; das AppBar-Badge
+  zeigt die laufende App-Version.
 
 ## Impact
 
 - Neue Datei `epuby/ui/components/about.py` (Aufbau der Angaben + Dialog).
-- `epuby/ui/app.py`: Info-Button in der AppBar.
-- Tests: `tests/test_about.py` (Angaben, Fallback, Link) und ggf.
+- `epuby/ui/app.py`: Info-Button in der AppBar; Badge „M1 · SQLite“ durch die
+  Version ersetzen.
+- Tests: `tests/test_about.py` (Angaben, Fallback, Link, Versionslabel) und ggf.
   `tests/test_ui_smoke.py` (Dialog über Stub-Page).
 - Dokumentation: `todos.md` 22, `KONZEPT.md` §12-Stand.
 - Keine Änderungen an DB, Import/Export oder Release-Workflow.

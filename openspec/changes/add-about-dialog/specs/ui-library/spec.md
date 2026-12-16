@@ -25,3 +25,17 @@ angezeigt werden.
 #### Scenario: Dialog schließen
 - **WHEN** der Nutzer „Schließen“ klickt
 - **THEN** wird der Dialog geschlossen und die Bibliothek bleibt unverändert
+
+### Requirement: App-Version im Header
+
+Das Badge in der AppBar SHALL die laufende App-Version im Format `vX.Y.Z`
+anzeigen (aus den installierten Paketmetadaten, Fallback `v0.1.0`); der
+bisherige Platzhalter „M1 · SQLite“ SHALL entfallen.
+
+#### Scenario: Header zeigt Version
+- **WHEN** die Bibliothek geladen ist
+- **THEN** zeigt das Badge in der AppBar `v0.1.0` bzw. die installierte Version statt „M1 · SQLite“
+
+#### Scenario: Quellstart ohne Metadaten
+- **WHEN** die Paketmetadaten fehlen
+- **THEN** zeigt das Badge `v0.1.0`

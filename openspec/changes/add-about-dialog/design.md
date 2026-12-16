@@ -47,6 +47,11 @@ mit `on_click`, das `webbrowser.open("https://github.com/DrGonzales/epuby")`
 aufruft; ein „Schließen“-Button setzt `dialog.open = False` und `page.update()`.
 Die URL steht als Konstante im Modul (testbar).
 
+**5. Header-Badge = Version.** Das bestehende Badge (bisher „M1 · SQLite“)
+behält Größe/Farbe, zeigt aber `version_label()` = `v` + `app_version()`.
+Dieselbe Funktion nutzen Dialog und Badge, damit beide nie auseinanderlaufen;
+der Fallback `v0.1.0` gilt für Quellstarts ohne installierte Metadaten.
+
 ## Risks / Trade-offs
 
 - **Flet-Version intern:** `flet.__version__` ist vorhanden (1.1.4), aber kein
