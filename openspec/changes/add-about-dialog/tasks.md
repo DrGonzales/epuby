@@ -2,15 +2,15 @@
 
 ## 1. About-Modul und Tests
 
-- [ ] 1.1 `epuby/ui/components/about.py` anlegen: `REPO_URL`-Konstante,
+- [x] 1.1 `epuby/ui/components/about.py` anlegen: `REPO_URL`-Konstante,
   `version_label()` (`v` + `app_version()` mit Fallback `0.1.0`),
   `about_entries(cfg)` (App-Version, Flet, Python, DB-Pfad, Archiv-Pfad,
   Lizenz Apache 2.0) und `build_about_dialog(cfg, page)` mit Schließen-Button
   und GitHub-Link. Verifikation: Import-Smoke.
-- [ ] 1.2 `tests/test_about.py` anlegen: Einträge enthalten Version/Pfade/
+- [x] 1.2 `tests/test_about.py` anlegen: Einträge enthalten Version/Pfade/
   Lizenz, Fallback `0.1.0` bei fehlenden Metadaten (Mock), `REPO_URL` korrekt,
   `version_label()` liefert `v0.1.0`. Verifikation: neue Tests grün.
-- [ ] 1.3 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 1.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `feat(ui): Über-Dialog mit Version und Pfaden`.
 
 ## 2. AppBar-Anbindung
