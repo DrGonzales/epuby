@@ -736,12 +736,12 @@ class FilterCountsUiTest(UiLibraryBase):
         self.assertEqual(authors["Autor, Test"], "Autor, Test (3)")
         langs = self._labels(self.view.lang_dd)
         self.assertEqual(langs[""], "Alle (3)")
-        self.assertEqual(langs["de"], "de (3)")
+        self.assertEqual(langs["DE"], "DE (3)")
 
     def test_counts_respect_other_filter(self):
         b = self.lib.books()[1]
         self.lib.repo.update_book(b.id, authors=["Kang, Han"], language="en")
-        self.view.state["language"] = "en"
+        self.view.state["language"] = "EN"
         self.view.refresh_filters()
         authors = self._labels(self.view.author_dd)
         self.assertEqual(authors["Kang, Han"], "Kang, Han (1)")
@@ -752,9 +752,9 @@ class FilterCountsUiTest(UiLibraryBase):
         self.view.state["language"] = ""
         self.view.refresh_filters()
         langs = self._labels(self.view.lang_dd)
-        self.assertEqual(langs["de"], "de (2)")
+        self.assertEqual(langs["DE"], "DE (2)")
         self.assertEqual(langs[""], "Alle (2)")
-        self.assertNotIn("en", langs)
+        self.assertNotIn("EN", langs)
 
     def test_counts_follow_search_query(self):
         self.view.state["query"] = "seefahrt"

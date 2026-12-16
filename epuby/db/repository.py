@@ -9,6 +9,8 @@ import re
 import sqlite3
 from pathlib import Path
 
+from epuby.core.languages import canonical_language
+
 SCHEMA = Path(__file__).with_name("schema.sql")
 
 JSON_FIELDS = ("authors", "publisher", "identifiers", "tags")
@@ -61,6 +63,8 @@ class Repository:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
+        # Sprachvarianten (de, de-DE, deu, ger) für Filter und Zähler gruppieren.
+        self.conn.create_function("language_code", 1, canonical_language, deterministic=True)
         self.conn.executescript(SCHEMA.read_text(encoding="utf-8"))
         self._migrate()
 
@@ -144,8 +148,10 @@ class Repository:
             where.append("EXISTS (SELECT 1 FROM json_each(b.authors) WHERE value = ?)")
             params.append(author)
         if language:
-            where.append("b.language = ?")
-            params.append(language)
+            code = canonical_language(language)
+            if code:
+                where.append("language_code(b.language) = ?")
+                params.append(code)
         return where, params
 
     def _query_filtered(
@@ -202,12 +208,12 @@ class Repository:
         return [(r["name"], r["n"]) for r in rows]
 
     def language_counts(self, query: str = "", author: str = "") -> list[tuple[str, int]]:
-        """Sprachen mit Anzahl im Scope aus Suche + Autorfilter (ohne Sprachfilter)."""
+        """Sprachen (kanonisch gruppiert) mit Anzahl im Scope aus Suche + Autorfilter."""
         rows = self._query_filtered(
-            "SELECT b.language AS name, COUNT(*) AS n",
+            "SELECT language_code(b.language) AS name, COUNT(*) AS n",
             "books b",
-            ["b.language != ''"],
-            " GROUP BY b.language ORDER BY n DESC, b.language",
+            ["language_code(b.language) != ''"],
+            " GROUP BY language_code(b.language) ORDER BY n DESC, name",
             query,
             author,
             "",

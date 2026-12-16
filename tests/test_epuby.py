@@ -198,9 +198,9 @@ class RepositoryTest(unittest.TestCase):
                 "file_path": "nocturnes.epub",
             }
         )
-        self.assertEqual(self.repo.language_counts(), [("de", 2), ("en", 1)])
-        self.assertEqual(self.repo.language_counts(author="Kang, Han"), [("de", 1)])
-        self.assertEqual(self.repo.language_counts(query="vegetarierin"), [("de", 1)])
+        self.assertEqual(self.repo.language_counts(), [("DE", 2), ("EN", 1)])
+        self.assertEqual(self.repo.language_counts(author="Kang, Han"), [("DE", 1)])
+        self.assertEqual(self.repo.language_counts(query="vegetarierin"), [("DE", 1)])
 
     def test_count_matching_combines_query_and_filters(self):
         self.repo.upsert_book(
@@ -228,8 +228,74 @@ class RepositoryTest(unittest.TestCase):
         # Ein Buch mit mehreren Autoren zählt je Autor genau einmal.
         self.assertEqual(self.repo.author_counts()[0], ("Kang, Han", 2))
         # Leere Sprache wird nicht als Option geführt, zählt aber zu „Alle".
-        self.assertEqual(self.repo.language_counts(), [("de", 2)])
+        self.assertEqual(self.repo.language_counts(), [("DE", 2)])
         self.assertEqual(self.repo.count_matching(), 3)
+
+    def test_language_filter_groups_variants(self):
+        for i, language in enumerate(("de-DE", "deu", "ger", "de_DE")):
+            self.repo.upsert_book(
+                {
+                    "title": f"Variante {i}",
+                    "authors": ["Variant, Vera"],
+                    "language": language,
+                    "file_path": f"variante-{i}.epub",
+                }
+            )
+        self.assertEqual(self.repo.language_counts(), [("DE", 6)])
+        for value in ("DE", "de", "deu", "ger"):
+            with self.subTest(value=value):
+                self.assertEqual(len(self.repo.list_books(language=value)), 6)
+        self.assertEqual(self.repo.count_matching(language="DE"), 6)
+
+    def test_language_counts_scope_with_variants(self):
+        self.repo.upsert_book(
+            {
+                "title": "Nocturnes",
+                "authors": ["Ishiguro, Kazuo"],
+                "language": "en-GB",
+                "file_path": "nocturnes.epub",
+            }
+        )
+        self.repo.upsert_book(
+            {
+                "title": "Variante",
+                "authors": ["Kang, Han"],
+                "language": "deu",
+                "file_path": "variante.epub",
+            }
+        )
+        self.assertEqual(self.repo.language_counts(), [("DE", 3), ("EN", 1)])
+        self.assertEqual(self.repo.language_counts(author="Kang, Han"), [("DE", 2)])
+        self.assertEqual(self.repo.language_counts(query="vegetarierin"), [("DE", 1)])
+        self.assertEqual(
+            self.repo.author_counts(language="DE"),
+            [("Kang, Han", 2), ("Müller, Anna", 1)],
+        )
+
+    def test_language_filter_ignores_blank_values(self):
+        for i, language in enumerate(("", "   ")):
+            self.repo.upsert_book(
+                {
+                    "title": f"Ohne Sprache {i}",
+                    "authors": ["Niemand"],
+                    "language": language,
+                    "file_path": f"leer-{i}.epub",
+                }
+            )
+        self.assertEqual(self.repo.language_counts(), [("DE", 2)])
+        self.assertEqual(self.repo.count_matching(), 4)
+
+    def test_unknown_language_code_is_uppercased(self):
+        self.repo.upsert_book(
+            {
+                "title": "Klingonisch",
+                "authors": ["X"],
+                "language": "tlh",
+                "file_path": "tlh.epub",
+            }
+        )
+        self.assertEqual(self.repo.language_counts(), [("DE", 2), ("TLH", 1)])
+        self.assertEqual(len(self.repo.list_books(language="TLH")), 1)
 
 
 class LibraryTest(unittest.TestCase):

@@ -7,8 +7,8 @@
 
 ## 2. Repository: Zähler und Filter auf Gruppen
 
-- [ ] 2.1 In `Repository.__init__` die deterministische SQL-Funktion `language_code` registrieren; `_where` auf `language_code(b.language) = ?` umstellen (Filterwert vorher mit `canonical_language` normalisieren) und `language_counts` über `language_code(b.language)` gruppieren; Verify: bestehende Sprachfilter-Tests laufen (erwartete Schlüssel werden kanonisch) und `list_books(language="DE")` findet Rohwert `deu`
-- [ ] 2.2 Tests ergänzen: Aggregation `de`/`de-DE`/`deu`/`ger` → `DE (n)` inkl. Suche/Autor-Scope, Filter mit kanonischem und rohem Eingabewert, leere/Whitespace-Sprache erzeugt keine Option; bestehende Erwartungen in `tests/test_epuby.py` auf `DE`/`EN` anpassen; Verify: `.venv/bin/python -m unittest discover -s tests` grün, danach ruff
+- [x] 2.1 In `Repository.__init__` die deterministische SQL-Funktion `language_code` registrieren; `_where` auf `language_code(b.language) = ?` umstellen (Filterwert vorher mit `canonical_language` normalisieren) und `language_counts` über `language_code(b.language)` gruppieren; Verify: bestehende Sprachfilter-Tests laufen (erwartete Schlüssel werden kanonisch) und `list_books(language="DE")` findet Rohwert `deu`
+- [x] 2.2 Tests ergänzen: Aggregation `de`/`de-DE`/`deu`/`ger` → `DE (n)` inkl. Suche/Autor-Scope, Filter mit kanonischem und rohem Eingabewert, leere/Whitespace-Sprache erzeugt keine Option; bestehende Erwartungen in `tests/test_epuby.py` auf `DE`/`EN` anpassen; Verify: `.venv/bin/python -m unittest discover -s tests` grün, danach ruff
 
 ## 3. UI und Dokumentation
 
