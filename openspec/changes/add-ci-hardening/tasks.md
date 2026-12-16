@@ -47,7 +47,7 @@
   beobachten: beide Matrix-Jobs (Linux + Windows) grün, kein Release wird
   erstellt/verändert. Verifikation: Actions-Run zeigt zwei grüne Jobs;
   „latest“-Release unverändert (CI hat keinen Schreibzugriff).
-- [ ] 4.2 Checkliste einmal durchgehen (GUI-Teile gemeinsam mit dem Nutzer,
+- [x] 4.2 Checkliste einmal durchgehen (GUI-Teile gemeinsam mit dem Nutzer,
   Linux lokal; Windows-Abdeckung über CI + Nutzer-Test des Builds). Befunde
   festhalten: kleine Fixes direkt mit eigenem Commit + Tests, größere als
   neues Todo in todos.md. Verifikation: Befundliste abgearbeitet oder
