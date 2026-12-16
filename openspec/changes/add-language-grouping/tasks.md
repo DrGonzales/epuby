@@ -17,7 +17,7 @@
 
 ## 4. Abschlussprüfung
 
-- [ ] 4.1 Gesamtlauf `.venv/bin/python -m unittest discover -s tests` + ruff; die drei Szenarien aus `specs/search-filter/spec.md` (eine Option, Filter trifft alle Varianten, unbekannter Code groß) stichprobenartig über Repository und Dropdown prüfen
+- [x] 4.1 Gesamtlauf `.venv/bin/python -m unittest discover -s tests` + ruff; die drei Szenarien aus `specs/search-filter/spec.md` (eine Option, Filter trifft alle Varianten, unbekannter Code groß) stichprobenartig über Repository und Dropdown prüfen
 
 ## Workflow follow-up
 
