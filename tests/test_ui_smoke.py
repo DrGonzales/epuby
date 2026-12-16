@@ -772,6 +772,25 @@ class FilterCountsUiTest(UiLibraryBase):
         self.assertEqual(self.view._shown_books(), [])
 
 
+class LanguageGroupingUiTest(UiLibraryBase):
+    """Sprachfilter fasst Varianten im Dropdown zusammen (Todo 15)."""
+
+    def test_dropdown_groups_variants_and_sets_canonical_filter(self):
+        for book, language in zip(self.lib.books(), ("de", "de-DE", "deu"), strict=True):
+            self.lib.repo.update_book(book.id, language=language)
+
+        self.view.refresh_filters()
+        labels = {option.key: option.text for option in self.view.lang_dd.options}
+        self.assertEqual(labels, {"": "Alle (3)", "DE": "DE (3)"})
+
+        # Auswahl über das Dropdown setzt den Filterwert kanonisch.
+        self.view.lang_dd.value = "DE"
+        event = type("Event", (), {"control": self.view.lang_dd})()
+        self.view.lang_dd.on_select(event)
+        self.assertEqual(self.view.state["language"], "DE")
+        self.assertEqual(len(self.view._shown_books()), 3)
+
+
 class ImportUiTest(UiLibraryBase):
     """Import-Aktion: Picker, Kopieren, Dubletten, Teilausfall (Todo 14)."""
 

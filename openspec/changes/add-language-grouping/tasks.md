@@ -12,8 +12,8 @@
 
 ## 3. UI und Dokumentation
 
-- [ ] 3.1 UI-Test in `tests/test_ui_smoke.py`: `LibraryView`-Dropdown zeigt bei gemischten Rohwerten genau eine Option „DE (n)“ (Stub-Page), Auswahl setzt den Filter kanonisch; Verify: Test grün, danach ruff
-- [ ] 3.2 Doku: `todos.md` 15 auf `[x]` mit Zusammenfassung, `KONZEPT.md` §9 (Absatz Sprachgruppierung) sowie M4-/§11-Zeile auf erledigt; Verify: keine veralteten „Normalisierung beim Import“-Aussagen, danach `unittest` + ruff
+- [x] 3.1 UI-Test in `tests/test_ui_smoke.py`: `LibraryView`-Dropdown zeigt bei gemischten Rohwerten genau eine Option „DE (n)“ (Stub-Page), Auswahl setzt den Filter kanonisch; Verify: Test grün, danach ruff
+- [x] 3.2 Doku: `todos.md` 15 auf `[x]` mit Zusammenfassung, `KONZEPT.md` §9 (Absatz Sprachgruppierung) sowie M4-/§11-Zeile auf erledigt; Verify: keine veralteten „Normalisierung beim Import“-Aussagen, danach `unittest` + ruff
 
 ## 4. Abschlussprüfung
 
