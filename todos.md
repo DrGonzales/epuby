@@ -59,7 +59,7 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 ## Quer laufend (kein eigener Rang)
 
-- [ ] **Unit-Tests für zentrale Komponenten** – 132 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, Backup/Restore, Runtime/LD_LIBRARY_PATH, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature (Normalisierung, Reader-Lesebreite) Tests mitliefern. *(orig #6)*
+- [ ] **Unit-Tests für zentrale Komponenten** – 144 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, Backup/Restore, Runtime/LD_LIBRARY_PATH, Sprach-Mapping, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature (Sprach-Mapping, Reader-Lesebreite) Tests mitliefern. *(orig #6)*
 - [x] **prototype.py-Shim entfernen** (S) – ✅ 12.12.2026: `prototype.py` gelöscht; Smoke-Test prüft nur noch `epuby.py` und den Entry-Point; Verweise in README/KONZEPT/pyproject bereinigt.
 
 ## Entscheidung / optional
