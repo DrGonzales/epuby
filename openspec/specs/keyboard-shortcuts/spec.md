@@ -1,6 +1,11 @@
-# Spec Delta
+# keyboard-shortcuts Specification
 
-## ADDED Requirements
+## Purpose
+
+Tastenkürzel ermöglichen die schnelle Bedienung von Bibliothek, Detail-Dialog
+und Reader – mit Kontextschutz und auffindbarer Hilfe.
+
+## Requirements
 
 ### Requirement: Kapitel- und Zen-Tastenkürzel im Reader
 
