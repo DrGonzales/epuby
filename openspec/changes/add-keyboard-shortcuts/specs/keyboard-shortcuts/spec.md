@@ -2,16 +2,12 @@
 
 ## ADDED Requirements
 
-### Requirement: Tastenkürzel im Reader
+### Requirement: Kapitel- und Zen-Tastenkürzel im Reader
 
-Der Reader SHALL folgende Tastenkürzel unterstützen: `Alt+Links`/`Alt+Rechts`
-für vorheriges/nächstes Kapitel, `F11` für Zen-Modus ein/aus (beenden mit
-`Esc`), `Strg+Plus`/`Strg+Minus` für Schrift größer/kleiner,
-`Strg+Links`/`Strg+Rechts` für schmalere/breitere Lesebreite,
-`Strg+1`/`Strg+2`/`Strg+3` für Hell/Sepia/Dunkel sowie `Alt+Hoch`/`Alt+Runter`
-für wärmere/kältere Farbtemperatur. Natives Scrollen (`PageUp`, `PageDown`,
-`Leertaste`, Pfeil hoch/runter) SHALL unverändert bleiben und keinen
-Kapitelwechsel auslösen.
+Der Reader SHALL `Alt+Links`/`Alt+Rechts` für vorheriges/nächstes Kapitel sowie
+`F11` für Zen-Modus ein/aus (beenden mit `Esc`) unterstützen. Natives Scrollen
+(`PageUp`, `PageDown`, `Leertaste`, Pfeil hoch/runter) SHALL unverändert bleiben
+und keinen Kapitelwechsel auslösen.
 
 #### Scenario: Kapitel blättern
 - **WHEN** der Reader geöffnet ist und der Nutzer `Alt+Rechts` bzw. `Alt+Links` drückt
@@ -21,23 +17,28 @@ Kapitelwechsel auslösen.
 - **WHEN** der Nutzer `F11` drückt
 - **THEN** wechselt der Zen-Modus (Leisten aus, Vollbild) ein bzw. aus; `Esc` beendet den Zen-Modus
 
-#### Scenario: Schrift, Breite, Farbschema und Temperatur
-- **WHEN** der Nutzer `Strg+Plus`, `Strg+Rechts`, `Strg+2` oder `Alt+Hoch` drückt
-- **THEN** wird die Schrift größer, die Lesebreite breiter, das Farbschema auf Sepia gesetzt bzw. die Temperatur wärmer; die Werte bleiben in ihren Grenzen (Schrift 12–28 px, Breite 480–900 px, Temperatur −1…+1) und werden gespeichert
-
 #### Scenario: Scrollen bleibt nativ
 - **WHEN** der Nutzer `PageDown` oder die Leertaste drückt
 - **THEN** scrollt der Reader nur innerhalb des Kapitels und wechselt nicht das Kapitel
 
-### Requirement: Tastenkürzel in der Bibliothek
+### Requirement: Darstellungs-Tastenkürzel im Reader
 
-Die Bibliothek SHALL folgende Tastenkürzel unterstützen: `Strg+F` fokussiert
-die Suche, `Strg+I` startet den Import, `Strg+Shift+A` schaltet den
-Auswahl-Modus um, `Strg+A` aktiviert den Auswahl-Modus und wählt alle
-sichtbaren Bücher, `Esc` hebt die Auswahl auf und verlässt den Auswahl-Modus,
-`Strg+E` exportiert die Auswahl, `Entf`/`Backspace` löscht die Auswahl (mit
-Rückfrage), `Enter` öffnet die Detailansicht bei genau einem ausgewählten Buch
-und `Strg+Shift+L` wechselt zwischen Raster- und Listenansicht.
+Der Reader SHALL `Strg+Plus`/`Strg+Minus` für Schrift größer/kleiner,
+`Strg+Links`/`Strg+Rechts` für schmalere/breitere Lesebreite,
+`Strg+1`/`Strg+2`/`Strg+3` für Hell/Sepia/Dunkel und `Alt+Hoch`/`Alt+Runter`
+für wärmere/kältere Farbtemperatur unterstützen. Werte SHALL in ihren Grenzen
+bleiben und gespeichert werden.
+
+#### Scenario: Schrift, Breite, Farbschema und Temperatur
+- **WHEN** der Nutzer `Strg+Plus`, `Strg+Rechts`, `Strg+2` oder `Alt+Hoch` drückt
+- **THEN** wird die Schrift größer, die Lesebreite breiter, das Farbschema auf Sepia gesetzt bzw. die Temperatur wärmer; die Werte bleiben in ihren Grenzen (Schrift 12–28 px, Breite 480–900 px, Temperatur −1…+1) und werden gespeichert
+
+### Requirement: Suche und Auswahl per Tastatur in der Bibliothek
+
+Die Bibliothek SHALL `Strg+F` (Suche fokussieren), `Strg+Shift+A`
+(Auswahl-Modus umschalten), `Strg+A` (Auswahl-Modus aktivieren und alle
+sichtbaren Bücher wählen) und `Esc` (Auswahl leeren, Auswahl-Modus verlassen)
+unterstützen.
 
 #### Scenario: Suche fokussieren
 - **WHEN** der Nutzer `Strg+F` drückt
@@ -46,6 +47,17 @@ und `Strg+Shift+L` wechselt zwischen Raster- und Listenansicht.
 #### Scenario: Auswahl per Tastatur
 - **WHEN** der Nutzer `Strg+A` drückt
 - **THEN** ist der Auswahl-Modus aktiv und alle sichtbaren Bücher sind ausgewählt; `Esc` leert die Auswahl und verlässt den Auswahl-Modus
+
+### Requirement: Aktionen der Auswahl per Tastatur
+
+Die Bibliothek SHALL `Strg+I` (Import starten), `Strg+E` (Auswahl exportieren),
+`Entf`/`Backspace` (Auswahl löschen mit Rückfrage), `Enter` (Detail bei genau
+einem ausgewählten Buch) und `Strg+Shift+L` (Raster/Liste umschalten)
+unterstützen.
+
+#### Scenario: Import per Tastatur
+- **WHEN** der Nutzer `Strg+I` drückt
+- **THEN** startet der Import-Dialog für einen EPUB-Ordner
 
 #### Scenario: Export und Löschen der Auswahl
 - **WHEN** mindestens ein Buch ausgewählt ist und der Nutzer `Strg+E` bzw. `Entf` drückt
