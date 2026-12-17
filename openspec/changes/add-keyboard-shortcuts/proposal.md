@@ -15,9 +15,12 @@ expliziter Roadmap-Punkt (Todo 28).
 - **Bibliothek/Verwaltung:** Tastenkürzel für Suche, Import, Auswahl-Modus,
   Alle-auswählen, Aufheben, Export der Auswahl, Löschen mit Rückfrage, Detail
   bei genau einem ausgewählten Buch und Ansichtswechsel.
+- **Detail-Dialog:** `Strg+S` speichert die Metadaten wie der „Speichern“-Button
+  (nur bei offenem Detail-Dialog; nicht bei darüberliegender Rückfrage).
 - **Kontextschutz:** Kürzel lösen nicht aus, solange ein modaler Dialog offen
-  ist; bei fokussiertem Suchfeld bleibt die Texteingabe unangetastet (außer
-  Strg+F). Snackbars blockieren keine Kürzel; Aktionen mit fehlender
+  ist; ausgenommen sind dialogeigene Kürzel wie `Strg+S` im Detail-Dialog.
+  Bei fokussiertem Suchfeld bleibt die Texteingabe unangetastet (außer
+  `Strg+F`). Snackbars blockieren keine Kürzel; Aktionen mit fehlender
   Vorbedingung (leere Auswahl, erstes/letztes Kapitel) sind No-ops.
 - **Auffindbarkeit:** F1 öffnet einen Dialog „Tastenkürzel“ mit allen Kürzeln;
   ein Tastatur-Button in der AppBar (Tooltip „Tastenkürzel (F1)“) öffnet ihn

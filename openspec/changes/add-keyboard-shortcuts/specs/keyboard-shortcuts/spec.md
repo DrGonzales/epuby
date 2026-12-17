@@ -67,14 +67,33 @@ unterstützen.
 - **WHEN** genau ein Buch ausgewählt ist und `Enter` gedrückt wird bzw. `Strg+Shift+L` gedrückt wird
 - **THEN** öffnet sich die Detailansicht des Buchs bzw. wechselt die Ansicht zwischen Raster und Liste; bei null oder mehreren ausgewählten Büchern öffnet `Enter` nichts
 
+### Requirement: Speichern im Detail-Dialog
+
+Der Detail-Dialog SHALL `Strg+S` unterstützen und damit die Metadaten über
+denselben Weg wie der „Speichern“-Button sichern, den Dialog schließen und die
+Bibliothek aktualisieren. Der Tooltip des „Speichern“-Buttons SHALL `Strg+S`
+nennen. Liegt eine Rückfrage oder ein anderer Dialog über dem Detail-Dialog,
+SHALL `Strg+S` nichts auslösen.
+
+#### Scenario: Speichern per Tastatur
+- **WHEN** der Detail-Dialog geöffnet ist, der Nutzer Metadaten ändert und `Strg+S` drückt
+- **THEN** werden die Änderungen wie per „Speichern“ gespeichert, der Dialog schließt und die Bibliothek zeigt den neuen Stand
+
+#### Scenario: Rückfrage blockiert Speichern
+- **WHEN** über dem Detail-Dialog die Lösch-Rückfrage geöffnet ist und der Nutzer `Strg+S` drückt
+- **THEN** wird nichts gespeichert und die Rückfrage bleibt offen
+
+#### Scenario: Kein Detail-Dialog
+- **WHEN** kein Detail-Dialog geöffnet ist und der Nutzer in der Bibliothek `Strg+S` drückt
+- **THEN** löst das keine Aktion aus
+
 ### Requirement: Kontextschutz für Tastenkürzel
 
-Tastenkürzel SHALL nicht ausgelöst werden, solange ein modaler Dialog
-(`AlertDialog`) offen ist; Snackbars SHALL keine Kürzel blockieren. Solange
-das Suchfeld den Fokus hat, SHALL die App Tastendrücke nicht abfangen
-(insbesondere nicht `Strg+A`, `Entf`/`Backspace` oder `Esc`), ausgenommen
-`Strg+F` und die Hilfe. Kürzel ohne erfüllte Vorbedingung (leere Auswahl,
-erstes/letztes Kapitel) SHALL folgenlos bleiben.
+Tastenkürzel SHALL bei offenem modalem Dialog ruhen; dialogeigene Kürzel (wie
+`Strg+S` im Detail-Dialog) SHALL nur für den obersten Dialog gelten. Snackbars
+SHALL keine Kürzel blockieren. Bei fokussiertem Suchfeld SHALL die App nur
+`Strg+F` und die Hilfe behandeln. Kürzel ohne erfüllte Vorbedingung SHALL
+folgenlos bleiben.
 
 #### Scenario: Dialog offen
 - **WHEN** ein Bestätigungsdialog geöffnet ist und der Nutzer `Entf` oder `Strg+I` drückt
@@ -95,10 +114,11 @@ erstes/letztes Kapitel) SHALL folgenlos bleiben.
 ### Requirement: Auffindbarkeit der Tastenkürzel
 
 Die App SHALL mit `F1` einen Dialog „Tastenkürzel“ öffnen, der alle Kürzel für
-Bibliothek und Reader tabellarisch zeigt und sich mit „Schließen“ schließen
-lässt. Ein Tastatur-Button in der AppBar mit Tooltip „Tastenkürzel (F1)“ SHALL
-denselben Dialog öffnen; Tooltips der zugehörigen Schaltflächen SHALL ihre
-Kürzel nennen. `F1` SHALL in Bibliothek und Reader funktionieren.
+Bibliothek, Detail-Dialog und Reader tabellarisch zeigt und sich mit
+„Schließen“ schließen lässt. Ein Tastatur-Button in der AppBar mit Tooltip
+„Tastenkürzel (F1)“ SHALL denselben Dialog öffnen; Tooltips der zugehörigen
+Schaltflächen SHALL ihre Kürzel nennen. `F1` SHALL in Bibliothek und Reader
+funktionieren.
 
 #### Scenario: F1 öffnet Hilfe
 - **WHEN** der Nutzer in der Bibliothek oder im Reader `F1` drückt und kein Dialog offen ist

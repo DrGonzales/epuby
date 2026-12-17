@@ -4,12 +4,13 @@
 
 - [ ] 1.1 `epuby/ui/shortcuts.py` anlegen: `normalize_key`, `event_combo`,
   `matches` (exakte Modifier, Aliase für Esc/Pfeile/Plus/Minus),
-  `is_dialog_open(page)` (nur `ft.AlertDialog`, Stub-Fallback `page.dialogs`),
-  Keymap-Konstanten `LIBRARY_SHORTCUTS`/`READER_SHORTCUTS` (Combo + deutsche
-  Beschreibung). Verifikation: Import-Smoke.
+  `active_dialog(page)`/`is_dialog_open(page)` (nur `ft.AlertDialog`,
+  Stub-Fallback `page.dialogs`), Keymap-Konstanten
+  `LIBRARY_SHORTCUTS`/`READER_SHORTCUTS` (Combo + deutsche Beschreibung).
+  Verifikation: Import-Smoke.
 - [ ] 1.2 `tests/test_shortcuts.py`: Normalisierung/Aliase, exakte Modifier,
   `Strg+Plus` mit/ohne Shift, Dialog-Guard (AlertDialog blockiert, SnackBar
-  nicht), Keymap-Abdeckung. Verifikation: neue Tests grün.
+  nicht, oberster Dialog), Keymap-Abdeckung. Verifikation: neue Tests grün.
 - [ ] 1.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `feat(ui): Tastenkürzel-Matching und Kontextschutz`.
 
@@ -42,25 +43,39 @@
 - [ ] 3.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `feat(ui): Tastenkürzel für Bibliothek und Verwaltung`.
 
-## 4. Reader
+## 4. Detail-Dialog: Strg+S
 
-- [ ] 4.1 `epuby/ui/views/reader.py`: Helfer `_set_scheme`,
+- [ ] 4.1 `epuby/ui/views/detail.py`: eigener Keyboard-Handler nur für den
+  Detail-Dialog (`active_dialog(page) is dlg`), `Strg+S` ruft denselben
+  Speichern-Pfad; vorherigen Handler merken und bei Speichern/Zurück/Lesen/
+  Löschen/`on_dismiss` idempotent wiederherstellen; „Speichern“-Tooltip
+  „(Strg+S)“. Verifikation: Handler-Tests.
+- [ ] 4.2 UI-Smoke-Tests: `Strg+S` speichert und schließt, Guard bei offener
+  Lösch-Rückfrage, `Strg+S` ohne Detail-Dialog folgenlos,
+  Handler-Wiederherstellung nach Schließen. Verifikation: Tests grün.
+- [ ] 4.3 Tests + ruff laufen lassen, dann Commit, z. B.
+  `feat(ui): Strg+S speichert im Detail-Dialog`.
+
+## 5. Reader
+
+- [ ] 5.1 `epuby/ui/views/reader.py`: Helfer `_set_scheme`,
   `_change_width_by`, `_nudge_temperature`, `_toggle_zen`; `_on_keyboard`
   erweitern um `Alt+Links/Rechts`, `F11`/`Esc`, `Strg+Plus/Minus`,
   `Strg+Links/Rechts`, `Strg+1/2/3`, `Alt+Hoch/Runter`, `F1`; Dialog-Guard;
   Werte persistieren; Tooltips um Kürzel ergänzen; Seite bleibt bei nativem
   Scrollen.
-- [ ] 4.2 UI-Smoke-Tests: Kapitelwechsel, Grenzen (erstes/letztes Kapitel),
+- [ ] 5.2 UI-Smoke-Tests: Kapitelwechsel, Grenzen (erstes/letztes Kapitel),
   Zen per F11/Esc, Schrift, Breite (Klemmen + Speichern), Schema (Speichern),
   Temperatur (Klemmen + Speichern), F1, Dialog-Guard, natives Scrollen nicht
   abgefangen (PageDown/Leertaste lösen keinen Kapitelwechsel aus).
-- [ ] 4.3 Tests + ruff laufen lassen, dann Commit, z. B.
+- [ ] 5.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `feat(reader): Tastenkürzel für Kapitel, Zen und Lesedesign`.
 
-## 5. Dokumentation und Abschluss
+## 6. Dokumentation und Abschluss
 
-- [ ] 5.1 README: Abschnitt „Tastenkürzel“ (Tabelle Bibliothek/Reader, Hinweis
-  auf F1), manuellen GUI-Prüfpunkt für Tastenkürzel ergänzen; `todos.md` 28 auf
-  `[x]` mit Zusammenfassung; `KONZEPT.md` §9/Struktur/Testzahl aktualisieren.
-- [ ] 5.2 Gesamtlauf `.venv/bin/python -m unittest discover -s tests` + ruff;
+- [ ] 6.1 README: Abschnitt „Tastenkürzel“ (Tabelle Bibliothek/Detail/Reader,
+  Hinweis auf F1), manuellen GUI-Prüfpunkt für Tastenkürzel ergänzen;
+  `todos.md` 28 auf `[x]` mit Zusammenfassung; `KONZEPT.md`
+  §9/Struktur/Testzahl aktualisieren.
+- [ ] 6.2 Gesamtlauf `.venv/bin/python -m unittest discover -s tests` + ruff;
   danach Commit, z. B. `docs: Todo 28 abgeschlossen - Tastenkürzel`.

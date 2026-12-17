@@ -30,6 +30,7 @@ Stand der Technik in der App:
 | Bibliothek | Auswahl löschen | `Entf` / `Backspace` | Dateimanager-Konvention; Rückfrage bleibt |
 | Bibliothek | Detail öffnen (genau 1 ausgewählt) | `Enter` | Öffnen-Konvention |
 | Bibliothek | Raster/Liste umschalten | `Strg+Shift+L` | „Liste“-Merkbild, kollisionsfrei |
+| Detail-Dialog | Metadaten speichern | `Strg+S` | Editor-/Browser-Konvention „Speichern“ |
 | Reader | Vorheriges/nächstes Kapitel | `Alt+Links` / `Alt+Rechts` | Browser-Navigation zurück/vor |
 | Reader | Zen ein/aus | `F11`; beenden `Esc` | Vollbild-Konvention; `Esc` bereits vorhanden |
 | Reader | Schrift größer/kleiner | `Strg+Plus` / `Strg+Minus` | Zoom-Konvention |
@@ -89,17 +90,19 @@ Stand der Technik in der App:
 `event_combo(event)` und `matches(event, combo)` mit exakter Prüfung der
 Modifier (`ctrl`, `shift`, `alt`, `meta`). Sonderfall `Strg+Plus`: auf
 deutschen Layouts entsteht `+` nur mit Shift, daher werden für `plus`/`minus`
-die Shift-Variante und `=` toleriert. `is_dialog_open(page)` prüft auf offene
-`ft.AlertDialog` (Snackbars ignorieren). Die Keymaps liegen als Konstanten
-`READER_SHORTCUTS` / `LIBRARY_SHORTCUTS` (Combo, Beschreibung) vor – dieselbe
-Quelle für Handler, Hilfe-Dialog und Tooltips.
+die Shift-Variante und `=` toleriert. `active_dialog(page)` liefert den obersten
+offenen `ft.AlertDialog` (Snackbars ignorieren; Stub-Fallback `page.dialogs`),
+`is_dialog_open(page)` ist dessen Bool-Variante. Die Keymaps liegen als
+Konstanten `READER_SHORTCUTS` / `LIBRARY_SHORTCUTS` (Combo, Beschreibung) vor –
+dieselbe Quelle für Handler, Hilfe-Dialog und Tooltips.
 
 **2. Zentrale Handler, dünne Views.**
 Der Bibliotheks-Handler wird nach dem Aufbau in `app.py` als
-`page.on_keyboard_event` gesetzt; der Reader überschreibt ihn wie bisher und
-stellt ihn beim Schließen wieder her. Beide Handler prüfen zuerst
-`is_dialog_open(page)` und rufen dann `matches(...)` auf. F1/Hilfe ist in
-beiden Handlern verdrahtet.
+`page.on_keyboard_event` gesetzt; der Reader und der Detail-Dialog
+überschreiben ihn wie bisher der Reader und stellen beim Schließen den
+vorherigen Handler wieder her (idempotent, nur wenn noch der eigene Handler
+gesetzt ist). Beide Handler prüfen zuerst `active_dialog(page)` und rufen dann
+`matches(...)` auf. F1/Hilfe ist in beiden Handlern verdrahtet.
 
 **3. Fokus-Guard im Suchfeld.**
 `LibraryView` führt `_search_focused` über `on_focus`/`on_blur` am Suchfeld.
@@ -123,13 +126,23 @@ Tooltip „Tastenkürzel (F1)“). Tooltips der betroffenen Buttons werden um ih
 Kürzel ergänzt (z. B. „Importieren … (Strg+I)“, „Vorheriges Kapitel
 (Alt+Links)“). Anzeige-Schreibweise deutsch: `Strg`, `Shift`, `Alt`, `Entf`.
 
-**6. Tests ohne GUI.**
+**6. Dialogeigene Kürzel im Detail-Dialog.**
+`open_detail` merkt sich beim Öffnen den vorherigen Handler und setzt einen
+eigenen, der `Strg+S` abbildet. Der Handler löst nur aus, wenn
+`active_dialog(page) is dlg` (nicht bei der darüberliegenden Lösch-Rückfrage).
+Gespeichert wird über denselben `save()`-Pfad wie der „Speichern“-Button
+(inkl. Schließen, `on_changed`, Snack). Beim Schließen (Speichern, Zurück,
+Lesen, Löschen, zusätzlich `dlg.on_dismiss`) wird der vorherige Handler
+wiederhergestellt; der „Speichern“-Tooltip nennt `Strg+S`.
+
+**7. Tests ohne GUI.**
 `tests/test_shortcuts.py` prüft Normalisierung/Aliase, exakte Modifier,
 Dialog-Guard (AlertDialog blockiert, SnackBar nicht) und die Keymap-Abdeckung.
 `tests/test_ui_smoke.py` ruft die Handler mit Fake-Events auf Stub-Pages auf
-(Bibliothek: Suche-Fokus, Auswahl, Export/Delete-Callbacks, Guards; Reader:
-Kapitel, Zen, Schrift, Breite, Schema, Temperatur, Persistenz) und prüft den
-Hilfe-Dialog.
+(Bibliothek: Suche-Fokus, Auswahl, Export/Delete-Callbacks, Guards; Detail:
+`Strg+S` speichert/schließt, Guard bei Rückfrage, Handler-Wiederherstellung;
+Reader: Kapitel, Zen, Schrift, Breite, Schema, Temperatur, Persistenz) und
+prüft den Hilfe-Dialog.
 
 ## Risks / Trade-offs
 
