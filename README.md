@@ -116,6 +116,37 @@ Beim **ersten Start**:
    nach `~/epuby` migriert (nur wenn das Ziel noch leer ist),
 3. startet die App mit Archiv-Sync, Suche und Cover-Grid.
 
+### Tastenkürzel
+
+Die wichtigsten Aktionen sind auch per Tastatur erreichbar. `F1` öffnet in der
+Bibliothek und im Reader einen Überblick über alle Kürzel; die Tooltips der
+Schaltflächen nennen ihr Kürzel ebenfalls.
+
+| Bereich | Kürzel | Aktion |
+|---|---|---|
+| Bibliothek | `Strg+F` | Suche fokussieren |
+| Bibliothek | `Strg+I` | Importieren … |
+| Bibliothek | `Strg+Shift+A` | Auswahl-Modus umschalten |
+| Bibliothek | `Strg+A` | Alle sichtbaren auswählen (aktiviert den Auswahl-Modus) |
+| Bibliothek | `Esc` | Auswahl aufheben / Auswahl-Modus verlassen |
+| Bibliothek | `Strg+E` | Auswahl exportieren … |
+| Bibliothek | `Entf` / `Backspace` | Auswahl löschen (mit Rückfrage) |
+| Bibliothek | `Enter` | Detail öffnen (genau ein Buch ausgewählt) |
+| Bibliothek | `Strg+Shift+L` | Raster/Liste umschalten |
+| Detail-Dialog | `Strg+S` | Metadaten speichern |
+| Reader | `Alt+Links` / `Alt+Rechts` | Vorheriges / nächstes Kapitel |
+| Reader | `F11` / `Esc` | Zen-Modus ein- bzw. aus- |
+| Reader | `Strg+Plus` / `Strg+Minus` | Schrift größer / kleiner |
+| Reader | `Strg+Links` / `Strg+Rechts` | Lesebreite schmaler / breiter |
+| Reader | `Strg+1` / `Strg+2` / `Strg+3` | Farbschema Hell / Sepia / Dunkel |
+| Reader | `Alt+Hoch` / `Alt+Runter` | Temperatur wärmer / kälter |
+| Bibliothek, Reader | `F1` | Tastenkürzel-Überblick öffnen |
+
+Solange ein modaler Dialog offen ist, lösen die Kürzel nicht aus (dialogeigene
+Kürzel wie `Strg+S` im Detail-Dialog ausgenommen). Bei fokussiertem Suchfeld
+bleibt die Texteingabe unangetastet – nur `Strg+F` und `F1` wirken. Natives
+Scrollen im Reader (`Bild auf/ab`, `Leertaste`, Pfeiltasten) bleibt unverändert.
+
 ### Konfiguration
 
 Reihenfolge der Konfigdatei: `EPUBY_CONFIG` (Umgebungsvariable) →
@@ -173,7 +204,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (151)
+python -m unittest discover -s tests   # Tests (184)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
@@ -239,6 +270,17 @@ einmal mit `epuby` prüfen:
    Snack nennt Bücher/EPUBs/Größe. Danach „Sicherung wiederherstellen …“ →
    gleiche ZIP wählen → Bestätigung → Bibliothek wird neu geladen; Datei in
    `.trash/` und lokale `config.toml` bleiben erhalten.
+10. **Tastenkürzel:** `F1` öffnet in Bibliothek und Reader „Tastenkürzel“,
+   `Esc` oder „Schließen“ schließt den Dialog. In der Bibliothek fokussiert
+   `Strg+F` die Suche, `Strg+A` aktiviert den Auswahl-Modus, `Esc` hebt auf,
+   `Strg+Shift+L` wechselt Raster/Liste, `Strg+I` öffnet den Import; `Strg+E`
+   und `Entf` wirken nur mit Auswahl (Löschen mit Rückfrage), `Enter` öffnet
+   das Detail nur bei genau einem ausgewählten Buch. Im Detail speichert
+   `Strg+S` (bei offener Lösch-Rückfrage wirkungslos). Im Reader wechseln
+   `Alt+Links/Rechts` das Kapitel, `F11`/`Esc` schalten Zen, `Strg+Plus/Minus`
+   ändern die Schrift, `Strg+Links/Rechts` die Breite, `Strg+1/2/3` das Schema
+   und `Alt+Hoch/Runter` die Temperatur. Tippen im Suchfeld löst keine Kürzel
+   aus; offene Dialoge blockieren sie.
 
 ### Build-&-Release-Checkliste
 
@@ -306,9 +348,9 @@ epuby/
 │   ├── core/        # epub.py (Metadaten/Cover), library.py (Sync/Export/Löschen),
 │   │                # naming.py, reader.py (Markdown-Lesemodus), config.py
 │   ├── db/          # schema.sql, repository.py (SQLite + FTS5)
-│   └── ui/          # app.py, context.py, theme.py
+│   └── ui/          # app.py, context.py, shortcuts.py, theme.py
 │       ├── views/   # library (Raster/Liste), detail, reader
-│       └── components/  # books (Cover/Karte/Zeile), context_menu, splash
+│       └── components/  # about, books, context_menu, shortcuts, splash
 ├── epuby.py         # App-Starter (python epuby.py)
 ├── tests/           # unittest (core, db, config, ui-smoke)
 ├── resources/       # Jahreszeiten-Bilder (Splashscreen) + Anwendungs-Icon (icon.png/icon.ico)

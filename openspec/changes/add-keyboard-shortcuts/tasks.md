@@ -73,9 +73,9 @@
 
 ## 6. Dokumentation und Abschluss
 
-- [ ] 6.1 README: Abschnitt „Tastenkürzel“ (Tabelle Bibliothek/Detail/Reader,
+- [x] 6.1 README: Abschnitt „Tastenkürzel“ (Tabelle Bibliothek/Detail/Reader,
   Hinweis auf F1), manuellen GUI-Prüfpunkt für Tastenkürzel ergänzen;
   `todos.md` 28 auf `[x]` mit Zusammenfassung; `KONZEPT.md`
   §9/Struktur/Testzahl aktualisieren.
-- [ ] 6.2 Gesamtlauf `.venv/bin/python -m unittest discover -s tests` + ruff;
+- [x] 6.2 Gesamtlauf `.venv/bin/python -m unittest discover -s tests` + ruff;
   danach Commit, z. B. `docs: Todo 28 abgeschlossen - Tastenkürzel`.
