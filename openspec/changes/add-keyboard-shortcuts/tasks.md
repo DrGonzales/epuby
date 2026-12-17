@@ -29,18 +29,18 @@
 
 ## 3. Bibliothek und Verwaltung
 
-- [ ] 3.1 `epuby/ui/views/library.py`: Fokus-Tracking für die Suche
+- [x] 3.1 `epuby/ui/views/library.py`: Fokus-Tracking für die Suche
   (`on_focus`/`on_blur`), Handler für `Strg+F`, `Strg+I`, `Strg+Shift+A`,
   `Strg+A` (Auswahlmodus an), `Esc` (Modus verlassen/Auswahl leeren),
   `Strg+E`, `Entf`/`Backspace`, `Enter` (genau ein Buch), `Strg+Shift+L`;
   Guards für offenen Dialog, Suchfokus und leere Auswahl; Tooltips um Kürzel
   ergänzen (Import, Ansicht, Auswahl, Export, Löschen).
   Verifikation: Handler-Tests mit Fake-Events/Stubs.
-- [ ] 3.2 `tests/test_ui_smoke.py`: Tests für Suche-Fokus, Auswahl per
+- [x] 3.2 `tests/test_ui_smoke.py`: Tests für Suche-Fokus, Auswahl per
   `Strg+A`/`Esc`, Export-/Lösch-Callbacks, Detail bei genau einem Buch,
   Ansichtswechsel, Guards (Dialog/Suchfokus/leere Auswahl).
   Verifikation: Tests grün.
-- [ ] 3.3 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 3.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `feat(ui): Tastenkürzel für Bibliothek und Verwaltung`.
 
 ## 4. Detail-Dialog: Strg+S

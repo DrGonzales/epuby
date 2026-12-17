@@ -18,6 +18,7 @@ from epuby.core.library import Book, import_csv
 from epuby.ui.components.books import book_card, book_row
 from epuby.ui.components.context_menu import book_context_menu
 from epuby.ui.context import AppContext
+from epuby.ui.shortcuts import is_dialog_open, matches
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +53,7 @@ class LibraryView:
             "selected": set(),
         }
         self.total_covers = self.lib.repo.covers_count()
+        self._search_focused = False
         self._build()
 
     # ------------------------------------------------------------- Aufbau
@@ -64,6 +66,8 @@ class LibraryView:
             dense=True,
             border=ft.OutlineInputBorder(border_radius=12),
             on_change=self._on_search,
+            on_focus=self._on_search_focus,
+            on_blur=self._on_search_blur,
         )
         self.author_dd = self._dropdown(
             "Autor",
@@ -92,16 +96,18 @@ class LibraryView:
             on_select=lambda e: self._set_filter("sort", e.control.value),
         )
         self.view_btn = ft.IconButton(
-            ft.Icons.VIEW_LIST, tooltip="Listenansicht", on_click=lambda e: self.toggle_view()
+            ft.Icons.VIEW_LIST,
+            tooltip="Listenansicht (Strg+Shift+L)",
+            on_click=lambda e: self.toggle_view(),
         )
         self.select_btn = ft.IconButton(
             ft.Icons.CHECKLIST,
-            tooltip="Auswahl-Modus",
+            tooltip="Auswahl-Modus (Strg+Shift+A)",
             on_click=lambda e: self.toggle_select_mode(),
         )
         self.import_btn = ft.IconButton(
             ft.Icons.UPLOAD_FILE,
-            tooltip="Importieren …",
+            tooltip="Importieren … (Strg+I)",
             on_click=self._import_clicked,
         )
         self.toolbar = ft.Container(
@@ -114,6 +120,7 @@ class LibraryView:
         self.export_sel_btn = ft.FilledTonalButton(
             "Exportieren …",
             icon=ft.Icons.DOWNLOAD,
+            tooltip="Auswahl exportieren (Strg+E)",
             disabled=True,
             on_click=self._export_selected,
         )
@@ -123,6 +130,7 @@ class LibraryView:
         self.delete_sel_btn = ft.TextButton(
             "Löschen",
             icon=ft.Icons.DELETE_OUTLINE,
+            tooltip="Auswahl löschen (Entf)",
             disabled=True,
             style=ft.ButtonStyle(color=ft.Colors.ERROR),
             on_click=self._delete_selected,
@@ -138,8 +146,16 @@ class LibraryView:
                     self.edit_sel_btn,
                     self.delete_sel_btn,
                     ft.Container(expand=True),
-                    ft.TextButton("Alle sichtbaren", on_click=lambda e: self.select_all_visible()),
-                    ft.TextButton("Aufheben", on_click=lambda e: self.clear_selection()),
+                    ft.TextButton(
+                        "Alle sichtbaren",
+                        tooltip="Alle sichtbaren auswählen (Strg+A)",
+                        on_click=lambda e: self.select_all_visible(),
+                    ),
+                    ft.TextButton(
+                        "Aufheben",
+                        tooltip="Auswahl aufheben (Esc)",
+                        on_click=lambda e: self.clear_selection(),
+                    ),
                 ],
                 spacing=8,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -203,6 +219,69 @@ class LibraryView:
             options.append(ft.dropdown.Option(selected, f"{selected} (0)"))
         return options
 
+    # ---------------------------------------------------------- Tastenkürzel
+
+    def _on_search_focus(self, e=None) -> None:
+        self._search_focused = True
+
+    def _on_search_blur(self, e=None) -> None:
+        self._search_focused = False
+
+    async def _focus_search_async(self) -> None:
+        await self.search.focus()
+
+    def _focus_search(self) -> None:
+        run_task = getattr(self.ctx.page, "run_task", None)
+        if callable(run_task):
+            run_task(self._focus_search_async)
+
+    def _run_async(self, handler, *args) -> None:
+        run_task = getattr(self.ctx.page, "run_task", None)
+        if callable(run_task):
+            run_task(handler, *args)
+
+    def _select_all_in_mode(self) -> None:
+        if not self.state["select_mode"]:
+            self.toggle_select_mode()
+        self.select_all_visible()
+
+    def _escape_selection(self) -> None:
+        if self.state["select_mode"]:
+            self.toggle_select_mode()
+        elif self.state["selected"]:
+            self.clear_selection()
+
+    def on_keyboard(self, e) -> None:
+        """Verarbeitet Tastenkürzel der Bibliothek samt Kontextschutz."""
+        if is_dialog_open(self.ctx.page):
+            return
+        if self._search_focused:
+            if matches(e, "Strg+F"):
+                self._focus_search()
+            return
+        if matches(e, "Strg+F"):
+            self._focus_search()
+        elif matches(e, "Strg+I"):
+            self._run_async(self._import_clicked, None)
+        elif matches(e, "Strg+Shift+A"):
+            self.toggle_select_mode()
+        elif matches(e, "Strg+A"):
+            self._select_all_in_mode()
+        elif matches(e, "Esc"):
+            self._escape_selection()
+        elif matches(e, "Strg+E"):
+            if self.state["selected"]:
+                self._run_async(self._export_selected, None)
+        elif matches(e, "Entf") or matches(e, "Backspace"):
+            if self.state["selected"]:
+                self._delete_selected(None)
+        elif matches(e, "Enter"):
+            books = self._selected_books()
+            if len(books) == 1:
+                self.on_open_detail(books[0])
+        elif matches(e, "Strg+Shift+L"):
+            self.toggle_view()
+
     # ---------------------------------------------------------- Aktionen
 
     async def _on_search(self, e) -> None:
@@ -223,7 +302,9 @@ class LibraryView:
     def toggle_view(self) -> None:
         self.state["grid"] = not self.state["grid"]
         self.view_btn.icon = ft.Icons.VIEW_LIST if self.state["grid"] else ft.Icons.GRID_VIEW
-        self.view_btn.tooltip = "Listenansicht" if self.state["grid"] else "Rasteransicht"
+        self.view_btn.tooltip = (
+            "Listenansicht (Strg+Shift+L)" if self.state["grid"] else "Rasteransicht (Strg+Shift+L)"
+        )
         _update(self.view_btn)
         self.refresh()
 
@@ -237,7 +318,9 @@ class LibraryView:
         self.toolbar.visible = not mode
         self.selection_bar.visible = mode
         self.select_btn.icon = ft.Icons.CLOSE if mode else ft.Icons.CHECKLIST
-        self.select_btn.tooltip = "Auswahl-Modus beenden" if mode else "Auswahl-Modus"
+        self.select_btn.tooltip = (
+            "Auswahl-Modus beenden (Esc)" if mode else "Auswahl-Modus (Strg+Shift+A)"
+        )
         _update(self.select_btn)
         self.refresh()
 

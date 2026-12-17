@@ -618,6 +618,8 @@ class UiLibraryBase(unittest.TestCase):
             self.services = []
             self.dialogs = []
             self.window = None
+            self.on_keyboard_event = None
+            self.tasks = []
 
         def show_dialog(self, dialog):
             self.dialogs.append(dialog)
@@ -628,6 +630,11 @@ class UiLibraryBase(unittest.TestCase):
 
         def update(self):
             pass
+
+        def run_task(self, handler, *args, **kwargs):
+            coro = handler(*args, **kwargs)
+            self.tasks.append(coro)
+            asyncio.run(coro)
 
     class StubPicker:
         def __init__(self, target):
@@ -1022,6 +1029,172 @@ def _all_texts(control) -> list[str]:
     for child in _children(control):
         texts.extend(_all_texts(child))
     return texts
+
+
+def _key_event(key, **mods):
+    """Fake-KeyboardEvent für Handler-Tests."""
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        key=key,
+        ctrl=mods.get("ctrl", False),
+        shift=mods.get("shift", False),
+        alt=mods.get("alt", False),
+        meta=mods.get("meta", False),
+    )
+
+
+class LibraryKeyboardShortcutTest(UiLibraryBase):
+    """Tastenkürzel der Bibliothek/Verwaltung headless (Todo 28)."""
+
+    def setUp(self):
+        super().setUp()
+        from types import SimpleNamespace
+
+        self.page.window = SimpleNamespace(height=860)
+
+    def test_search_focus_shortcut_and_focus_tracking(self):
+        from unittest import mock
+
+        focused = []
+
+        async def fake_focus():
+            focused.append(True)
+
+        self.assertIsNotNone(self.view.search.on_focus)
+        self.assertIsNotNone(self.view.search.on_blur)
+        with mock.patch.object(self.view, "_focus_search_async", fake_focus):
+            self.view.on_keyboard(_key_event("f", ctrl=True))
+        self.assertEqual(focused, [True])
+
+        self.view.search.on_focus(None)
+        self.assertTrue(self.view._search_focused)
+        with mock.patch.object(self.view, "_focus_search_async", fake_focus):
+            self.view.on_keyboard(_key_event("F", ctrl=True))
+        self.assertEqual(focused, [True, True])
+        self.view.search.on_blur(None)
+        self.assertFalse(self.view._search_focused)
+
+    def test_search_focus_guard_protects_text_editing(self):
+        picker = self.StubPicker(None)
+        self.ctx.file_picker = picker
+        self.view._on_search_focus()
+
+        self.view.on_keyboard(_key_event("a", ctrl=True))
+        self.assertFalse(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], set())
+
+        self.view.on_keyboard(_key_event("Delete"))
+        self.assertEqual(self.page.dialogs, [])
+
+        self.view.on_keyboard(_key_event("i", ctrl=True))
+        self.assertEqual(picker.calls, [])
+
+    def test_select_all_and_escape_shortcuts(self):
+        books = self.lib.books()
+        self.view.on_keyboard(_key_event("a", ctrl=True))
+        self.assertTrue(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], {b.id for b in books})
+        self.assertTrue(self.view.selection_bar.visible)
+
+        self.view.on_keyboard(_key_event("Escape"))
+        self.assertFalse(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], set())
+
+        self.view.on_keyboard(_key_event("a", ctrl=True, shift=True))
+        self.assertTrue(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], set())
+        self.view.on_keyboard(_key_event("a", ctrl=True, shift=True))
+        self.assertFalse(self.view.state["select_mode"])
+
+    def test_view_toggle_shortcut(self):
+        self.assertTrue(self.view.state["grid"])
+        self.view.on_keyboard(_key_event("l", ctrl=True, shift=True))
+        self.assertFalse(self.view.state["grid"])
+        self.assertFalse(self.view.grid.visible)
+        self.assertTrue(self.view.list_view.visible)
+        self.assertIn("Strg+Shift+L", self.view.view_btn.tooltip)
+        self.view.on_keyboard(_key_event("l", ctrl=True, shift=True))
+        self.assertTrue(self.view.state["grid"])
+
+    def test_import_shortcut(self):
+        picker = self.StubPicker(None)
+        self.ctx.file_picker = picker
+        self.view.on_keyboard(_key_event("i", ctrl=True))
+        self.assertEqual(len(picker.calls), 1)
+        self.assertEqual(picker.calls[0][0], "get_directory_path")
+
+    def test_export_shortcut_and_empty_selection_noop(self):
+        picker = self.StubPicker(None)
+        self.ctx.file_picker = picker
+        self.view.on_keyboard(_key_event("e", ctrl=True))
+        self.assertEqual(picker.calls, [])
+
+        book = self.lib.books()[0]
+        self.view.state["selected"] = {book.id}
+        self.view.on_keyboard(_key_event("e", ctrl=True))
+        self.assertEqual(len(picker.calls), 1)
+        self.assertEqual(picker.calls[0][0], "save_file")
+
+    def test_delete_shortcut_with_and_without_selection(self):
+        import flet as ft
+
+        self.view.on_keyboard(_key_event("Delete"))
+        self.assertEqual(self.page.dialogs, [])
+
+        book = self.lib.books()[0]
+        self.view.state["selected"] = {book.id}
+        self.view.on_keyboard(_key_event("Delete"))
+        self.assertIsInstance(self.page.dialogs[-1], ft.AlertDialog)
+        self.assertIn("1 Buch löschen?", _all_texts(self.page.dialogs[-1]))
+
+        self.page.pop_dialog()
+        self.view.on_keyboard(_key_event("Backspace"))
+        self.assertIsInstance(self.page.dialogs[-1], ft.AlertDialog)
+        self.assertIn("1 Buch löschen?", _all_texts(self.page.dialogs[-1]))
+
+    def test_enter_opens_detail_only_for_single_selection(self):
+        opened = []
+        self.view.on_open_detail = opened.append
+        self.view.on_keyboard(_key_event("Enter"))
+        self.assertEqual(opened, [])
+
+        books = self.lib.books()
+        self.view.state["selected"] = {books[0].id, books[1].id}
+        self.view.on_keyboard(_key_event("Enter"))
+        self.assertEqual(opened, [])
+
+        self.view.state["selected"] = {books[0].id}
+        self.view.on_keyboard(_key_event("Enter"))
+        self.assertEqual([b.id for b in opened], [books[0].id])
+
+    def test_dialog_guard_blocks_but_snackbar_does_not(self):
+        import flet as ft
+
+        picker = self.StubPicker(None)
+        self.ctx.file_picker = picker
+        self.page.dialogs.append(ft.AlertDialog(title=ft.Text("Offen")))
+
+        self.view.on_keyboard(_key_event("a", ctrl=True))
+        self.view.on_keyboard(_key_event("i", ctrl=True))
+        self.view.on_keyboard(_key_event("l", ctrl=True, shift=True))
+        self.assertFalse(self.view.state["select_mode"])
+        self.assertTrue(self.view.state["grid"])
+        self.assertEqual(picker.calls, [])
+
+        self.page.dialogs[:] = [ft.SnackBar(ft.Text("Hinweis"))]
+        self.view.on_keyboard(_key_event("a", ctrl=True))
+        self.assertTrue(self.view.state["select_mode"])
+        self.assertTrue(self.view.state["selected"])
+
+    def test_tooltips_mention_shortcuts(self):
+        self.assertIn("Strg+I", self.view.import_btn.tooltip)
+        self.assertIn("Strg+Shift+A", self.view.select_btn.tooltip)
+        self.assertIn("Strg+Shift+L", self.view.view_btn.tooltip)
+        self.assertIn("Strg+E", self.view.export_sel_btn.tooltip)
+        self.assertIn("Entf", self.view.delete_sel_btn.tooltip)
+        self.view.toggle_select_mode()
+        self.assertIn("Esc", self.view.select_btn.tooltip)
 
 
 class GroupWorkflowTest(UiLibraryBase):

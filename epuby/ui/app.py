@@ -282,7 +282,7 @@ def main(page: ft.Page) -> None:
         bgcolor=ft.Colors.with_opacity(0.04, ft.Colors.ON_SURFACE),
     )
     page.appbar = library_appbar
-    page.on_keyboard_event = build_library_keyboard_handler(page, show_shortcuts)
+    page.on_keyboard_event = build_library_keyboard_handler(page, show_shortcuts, view.on_keyboard)
 
     page.add(*library_controls)
     view.refresh()
