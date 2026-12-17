@@ -2,16 +2,16 @@
 
 ## 1. Matching, Keymaps und Kontextschutz
 
-- [ ] 1.1 `epuby/ui/shortcuts.py` anlegen: `normalize_key`, `event_combo`,
+- [x] 1.1 `epuby/ui/shortcuts.py` anlegen: `normalize_key`, `event_combo`,
   `matches` (exakte Modifier, Aliase für Esc/Pfeile/Plus/Minus),
   `active_dialog(page)`/`is_dialog_open(page)` (nur `ft.AlertDialog`,
   Stub-Fallback `page.dialogs`), Keymap-Konstanten
   `LIBRARY_SHORTCUTS`/`READER_SHORTCUTS` (Combo + deutsche Beschreibung).
   Verifikation: Import-Smoke.
-- [ ] 1.2 `tests/test_shortcuts.py`: Normalisierung/Aliase, exakte Modifier,
+- [x] 1.2 `tests/test_shortcuts.py`: Normalisierung/Aliase, exakte Modifier,
   `Strg+Plus` mit/ohne Shift, Dialog-Guard (AlertDialog blockiert, SnackBar
   nicht, oberster Dialog), Keymap-Abdeckung. Verifikation: neue Tests grün.
-- [ ] 1.3 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 1.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `feat(ui): Tastenkürzel-Matching und Kontextschutz`.
 
 ## 2. Hilfe-Dialog und AppBar-Einstieg
