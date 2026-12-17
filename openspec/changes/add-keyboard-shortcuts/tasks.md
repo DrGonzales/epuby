@@ -58,17 +58,17 @@
 
 ## 5. Reader
 
-- [ ] 5.1 `epuby/ui/views/reader.py`: Helfer `_set_scheme`,
+- [x] 5.1 `epuby/ui/views/reader.py`: Helfer `_set_scheme`,
   `_change_width_by`, `_nudge_temperature`, `_toggle_zen`; `_on_keyboard`
   erweitern um `Alt+Links/Rechts`, `F11`/`Esc`, `Strg+Plus/Minus`,
   `Strg+Links/Rechts`, `Strg+1/2/3`, `Alt+Hoch/Runter`, `F1`; Dialog-Guard;
   Werte persistieren; Tooltips um Kürzel ergänzen; Seite bleibt bei nativem
   Scrollen.
-- [ ] 5.2 UI-Smoke-Tests: Kapitelwechsel, Grenzen (erstes/letztes Kapitel),
+- [x] 5.2 UI-Smoke-Tests: Kapitelwechsel, Grenzen (erstes/letztes Kapitel),
   Zen per F11/Esc, Schrift, Breite (Klemmen + Speichern), Schema (Speichern),
   Temperatur (Klemmen + Speichern), F1, Dialog-Guard, natives Scrollen nicht
   abgefangen (PageDown/Leertaste lösen keinen Kapitelwechsel aus).
-- [ ] 5.3 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 5.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `feat(reader): Tastenkürzel für Kapitel, Zen und Lesedesign`.
 
 ## 6. Dokumentation und Abschluss

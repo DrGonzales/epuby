@@ -14,7 +14,9 @@ import flet as ft
 
 from epuby.core.library import Book
 from epuby.core.reader import EpubReader
+from epuby.ui.components.shortcuts import build_shortcuts_dialog
 from epuby.ui.context import AppContext
+from epuby.ui.shortcuts import is_dialog_open, matches
 from epuby.ui.theme import reader_palette
 
 log = logging.getLogger(__name__)
@@ -133,8 +135,8 @@ class ReaderView:
         )
         self.zen_btn = ft.IconButton(
             ft.Icons.FULLSCREEN,
-            tooltip="Zen-Modus (Vollbild)",
-            on_click=lambda e: self._enter_zen(),
+            tooltip="Zen-Modus (F11)",
+            on_click=lambda e: self._toggle_zen(),
         )
         self.title_text = ft.Text(
             self.book.title,
@@ -205,28 +207,29 @@ class ReaderView:
         )
         self.prev_btn = ft.IconButton(
             ft.Icons.SKIP_PREVIOUS,
-            tooltip="Vorheriges Kapitel",
+            tooltip="Vorheriges Kapitel (Alt+Links)",
             on_click=lambda e: self._go(self.state["idx"] - 1, save=True),
         )
         self.next_btn = ft.IconButton(
             ft.Icons.SKIP_NEXT,
-            tooltip="Nächstes Kapitel",
+            tooltip="Nächstes Kapitel (Alt+Rechts)",
             on_click=lambda e: self._go(self.state["idx"] + 1, save=True),
         )
         self.font_minus = ft.IconButton(
             ft.Icons.REMOVE,
-            tooltip="Schrift kleiner",
+            tooltip="Schrift kleiner (Strg+Minus)",
             on_click=lambda e: self._change_font(-2),
         )
         self.font_label = ft.Text(f"{fs} px", size=12)
         self.font_plus = ft.IconButton(
             ft.Icons.ADD,
-            tooltip="Schrift größer",
+            tooltip="Schrift größer (Strg+Plus)",
             on_click=lambda e: self._change_font(2),
         )
         self.scheme_dd = ft.Dropdown(
             width=120,
             dense=True,
+            tooltip="Farbschema (Strg+1 Hell, Strg+2 Sepia, Strg+3 Dunkel)",
             value=self.state["scheme"],
             options=[ft.dropdown.Option(key, label) for key, label in SCHEMES.items()],
             on_select=self._change_scheme,
@@ -239,6 +242,7 @@ class ReaderView:
             value=self.state["width"],
             width=110,
             label="{value} px",
+            tooltip="Lesebreite (Strg+Links/Rechts)",
             on_change=self._change_width,
             on_change_end=self._save_width,
         )
@@ -249,6 +253,7 @@ class ReaderView:
             divisions=20,
             value=self.state["temperature"],
             width=120,
+            tooltip="Temperatur (Alt+Hoch/Runter)",
             on_change=self._change_temperature,
             on_change_end=self._save_temperature,
         )
@@ -389,14 +394,23 @@ class ReaderView:
         self.ctx.lib.repo.set_setting("reader.font_size", str(self.state["font"]))
         self._refresh()
 
-    def _change_width(self, e) -> None:
-        self.state["width"] = _clamp_width(e.control.value or DEFAULT_WIDTH)
+    def _apply_width(self) -> None:
         self.width_container.width = self.state["width"]
         self.divider.width = self.state["width"]
-        _update(self.width_container)
-        _update(self.divider)
+        self.width_slider.value = self.state["width"]
+        for control in (self.width_container, self.divider, self.width_slider):
+            _update(control)
+
+    def _change_width(self, e) -> None:
+        self.state["width"] = _clamp_width(e.control.value or DEFAULT_WIDTH)
+        self._apply_width()
 
     def _save_width(self, e) -> None:
+        self.ctx.lib.repo.set_setting("reader.line_width", str(self.state["width"]))
+
+    def _change_width_by(self, delta: int) -> None:
+        self.state["width"] = _clamp_width(self.state["width"] + delta)
+        self._apply_width()
         self.ctx.lib.repo.set_setting("reader.line_width", str(self.state["width"]))
 
     # -------------------------------------------------------------- Zen-Modus
@@ -431,23 +445,69 @@ class ReaderView:
         self.zen_exit.visible = False
         self._refresh()
 
-    def _on_keyboard(self, e) -> None:
-        key = str(getattr(e, "key", "")).replace(" ", "").casefold()
-        if key in {"escape", "esc"} and self.state["zen"]:
+    def _toggle_zen(self) -> None:
+        if self.state["zen"]:
             self._exit_zen()
+        else:
+            self._enter_zen()
 
-    def _change_scheme(self, e) -> None:
-        value = e.control.value or "hell"
+    def _on_keyboard(self, e) -> None:
+        if is_dialog_open(self.page):
+            return
+        if matches(e, "F1"):
+            self.page.show_dialog(build_shortcuts_dialog(self.page))
+        elif matches(e, "F11"):
+            self._toggle_zen()
+        elif matches(e, "Esc"):
+            if self.state["zen"]:
+                self._exit_zen()
+        elif matches(e, "Alt+Links"):
+            self._go(self.state["idx"] - 1, save=True)
+        elif matches(e, "Alt+Rechts"):
+            self._go(self.state["idx"] + 1, save=True)
+        elif matches(e, "Strg+Plus"):
+            self._change_font(2)
+        elif matches(e, "Strg+Minus"):
+            self._change_font(-2)
+        elif matches(e, "Strg+Links"):
+            self._change_width_by(-WIDTH_STEP)
+        elif matches(e, "Strg+Rechts"):
+            self._change_width_by(WIDTH_STEP)
+        elif matches(e, "Strg+1"):
+            self._set_scheme("hell")
+        elif matches(e, "Strg+2"):
+            self._set_scheme("sepia")
+        elif matches(e, "Strg+3"):
+            self._set_scheme("dunkel")
+        elif matches(e, "Alt+Hoch"):
+            self._nudge_temperature(0.1)
+        elif matches(e, "Alt+Runter"):
+            self._nudge_temperature(-0.1)
+
+    def _set_scheme(self, value: str) -> None:
         self.state["scheme"] = value if value in SCHEMES else "hell"
+        self.scheme_dd.value = self.state["scheme"]
         self.ctx.lib.repo.set_setting("reader.scheme", self.state["scheme"])
         self._apply_palette()
 
-    def _change_temperature(self, e) -> None:
-        self.state["temperature"] = max(-1.0, min(1.0, float(e.control.value or 0.0)))
+    def _change_scheme(self, e) -> None:
+        self._set_scheme(e.control.value or "hell")
+
+    def _set_temperature(self, value: float, save: bool = False) -> None:
+        self.state["temperature"] = round(max(-1.0, min(1.0, float(value))), 2)
+        self.temp_slider.value = self.state["temperature"]
         self._apply_palette()
+        if save:
+            self.ctx.lib.repo.set_setting("reader.temperature", f"{self.state['temperature']:.2f}")
+
+    def _change_temperature(self, e) -> None:
+        self._set_temperature(float(e.control.value or 0.0))
 
     def _save_temperature(self, e) -> None:
         self.ctx.lib.repo.set_setting("reader.temperature", f"{self.state['temperature']:.2f}")
+
+    def _nudge_temperature(self, delta: float) -> None:
+        self._set_temperature(self.state["temperature"] + delta, save=True)
 
     # ------------------------------------------------------------------ Lesen
 

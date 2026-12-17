@@ -425,6 +425,195 @@ class ReaderViewTest(unittest.TestCase):
         view.close()
         self.assertIsNone(self.page.on_keyboard_event)
 
+    def _two_chapter_book(self):
+        import zipfile
+
+        from test_epuby import CONTAINER
+
+        path = self.cfg.archive_dir / "mehr.epub"
+        opf = """<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+ <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:identifier id="uid">urn:isbn:9780000000099</dc:identifier>
+  <dc:title>Mehrkapitel</dc:title>
+  <dc:creator>Autor, Test</dc:creator>
+  <dc:language>de</dc:language>
+ </metadata>
+ <manifest>
+  <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+  <item id="ch2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
+ </manifest>
+ <spine><itemref idref="ch1"/><itemref idref="ch2"/></spine>
+</package>"""
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("mimetype", "application/epub+zip")
+            zf.writestr("META-INF/container.xml", CONTAINER)
+            zf.writestr("OEBPS/content.opf", opf)
+            zf.writestr("OEBPS/ch1.xhtml", "<html><body><p>Kapitel 1</p></body></html>")
+            zf.writestr("OEBPS/ch2.xhtml", "<html><body><p>Kapitel 2</p></body></html>")
+        self.lib.sync()
+        return next(b for b in self.lib.books() if b.title == "Mehrkapitel")
+
+    def test_keyboard_chapter_navigation_and_bounds(self):
+        from epuby.ui.views.reader import ReaderView
+
+        book = self._two_chapter_book()
+        view = ReaderView(self.ctx, book, lambda: None)
+        self.assertEqual(len(view.chapters), 2)
+        self.assertEqual(view.state["idx"], 0)
+
+        view._on_keyboard(_key_event("ArrowRight", alt=True))
+        self.assertEqual(view.state["idx"], 1)
+        self.assertEqual(self.lib.repo.get_reading_position(book.id)["chapter"], 1)
+
+        view._on_keyboard(_key_event("ArrowRight", alt=True))
+        self.assertEqual(view.state["idx"], 1)
+
+        view._on_keyboard(_key_event("ArrowLeft", alt=True))
+        self.assertEqual(view.state["idx"], 0)
+        view._on_keyboard(_key_event("ArrowLeft", alt=True))
+        self.assertEqual(view.state["idx"], 0)
+        self.assertEqual(self.lib.repo.get_reading_position(book.id)["chapter"], 0)
+        view.close()
+
+    def test_keyboard_zen_toggle_and_escape(self):
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        view._on_keyboard(_key_event("F11"))
+        self.assertTrue(view.state["zen"])
+        self.assertIsNone(self.page.appbar)
+        self.assertTrue(self.page.window.full_screen)
+
+        view._on_keyboard(_key_event("F11"))
+        self.assertFalse(view.state["zen"])
+        self.assertIs(self.page.appbar, view.appbar)
+        self.assertFalse(self.page.window.full_screen)
+
+        view._on_keyboard(_key_event("F11"))
+        view._on_keyboard(_key_event("Escape"))
+        self.assertFalse(view.state["zen"])
+        self.assertIs(self.page.appbar, view.appbar)
+        view.close()
+
+    def test_keyboard_font_and_width(self):
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        view._on_keyboard(_key_event("+", ctrl=True, shift=True))
+        self.assertEqual(view.state["font"], 18)
+        self.assertEqual(self.lib.repo.get_setting("reader.font_size"), "18")
+        view._on_keyboard(_key_event("-", ctrl=True))
+        self.assertEqual(view.state["font"], 16)
+        self.assertEqual(self.lib.repo.get_setting("reader.font_size"), "16")
+
+        view.state["font"] = 26
+        view._on_keyboard(_key_event("+", ctrl=True))
+        self.assertEqual(view.state["font"], 28)
+        view._on_keyboard(_key_event("+", ctrl=True))
+        self.assertEqual(view.state["font"], 28)
+        view.state["font"] = 14
+        view._on_keyboard(_key_event("-", ctrl=True))
+        self.assertEqual(view.state["font"], 12)
+        view._on_keyboard(_key_event("-", ctrl=True))
+        self.assertEqual(view.state["font"], 12)
+
+        view._on_keyboard(_key_event("ArrowRight", ctrl=True))
+        self.assertEqual(view.state["width"], 740)
+        self.assertEqual(view.width_container.width, 740)
+        self.assertEqual(self.lib.repo.get_setting("reader.line_width"), "740")
+        view._on_keyboard(_key_event("ArrowLeft", ctrl=True))
+        self.assertEqual(view.state["width"], 720)
+        self.assertEqual(self.lib.repo.get_setting("reader.line_width"), "720")
+
+        view.state["width"] = 890
+        view._on_keyboard(_key_event("ArrowRight", ctrl=True))
+        self.assertEqual(view.state["width"], 900)
+        self.assertEqual(self.lib.repo.get_setting("reader.line_width"), "900")
+        view._on_keyboard(_key_event("ArrowRight", ctrl=True))
+        self.assertEqual(view.state["width"], 900)
+        view.state["width"] = 490
+        view._on_keyboard(_key_event("ArrowLeft", ctrl=True))
+        self.assertEqual(view.state["width"], 480)
+        self.assertEqual(self.lib.repo.get_setting("reader.line_width"), "480")
+        view._on_keyboard(_key_event("ArrowLeft", ctrl=True))
+        self.assertEqual(view.state["width"], 480)
+        view.close()
+
+    def test_keyboard_scheme_and_temperature(self):
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        view._on_keyboard(_key_event("2", ctrl=True))
+        self.assertEqual(view.state["scheme"], "sepia")
+        self.assertEqual(self.lib.repo.get_setting("reader.scheme"), "sepia")
+        view._on_keyboard(_key_event("3", ctrl=True))
+        self.assertEqual(view.state["scheme"], "dunkel")
+        view._on_keyboard(_key_event("1", ctrl=True))
+        self.assertEqual(view.state["scheme"], "hell")
+        self.assertEqual(self.lib.repo.get_setting("reader.scheme"), "hell")
+
+        view._on_keyboard(_key_event("ArrowUp", alt=True))
+        self.assertAlmostEqual(view.state["temperature"], 0.1)
+        self.assertEqual(self.lib.repo.get_setting("reader.temperature"), "0.10")
+        view._on_keyboard(_key_event("ArrowDown", alt=True))
+        self.assertAlmostEqual(view.state["temperature"], 0.0)
+        self.assertEqual(self.lib.repo.get_setting("reader.temperature"), "0.00")
+
+        view.state["temperature"] = 0.95
+        view._on_keyboard(_key_event("ArrowUp", alt=True))
+        self.assertEqual(view.state["temperature"], 1.0)
+        self.assertEqual(self.lib.repo.get_setting("reader.temperature"), "1.00")
+        view._on_keyboard(_key_event("ArrowUp", alt=True))
+        self.assertEqual(view.state["temperature"], 1.0)
+
+        view.state["temperature"] = -0.95
+        view._on_keyboard(_key_event("ArrowDown", alt=True))
+        self.assertEqual(view.state["temperature"], -1.0)
+        self.assertEqual(self.lib.repo.get_setting("reader.temperature"), "-1.00")
+        view._on_keyboard(_key_event("ArrowDown", alt=True))
+        self.assertEqual(view.state["temperature"], -1.0)
+        view.close()
+
+    def test_keyboard_native_scrolling_f1_and_dialog_guard(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        book = self._two_chapter_book()
+        view = ReaderView(self.ctx, book, lambda: None)
+        for key in ("PageDown", " ", "ArrowDown", "ArrowUp", "PageUp"):
+            view._on_keyboard(_key_event(key))
+        self.assertEqual(view.state["idx"], 0)
+        self.assertAlmostEqual(view.state["temperature"], 0.0)
+        self.assertEqual(self.page.dialogs, [])
+
+        view._on_keyboard(_key_event("F1"))
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.assertIsInstance(self.page.dialogs[-1], ft.AlertDialog)
+        self.assertIn("Tastenkürzel", _all_texts(self.page.dialogs[-1]))
+
+        view._on_keyboard(_key_event("2", ctrl=True))
+        view._on_keyboard(_key_event("ArrowRight", alt=True))
+        self.assertEqual(view.state["scheme"], "hell")
+        self.assertEqual(view.state["idx"], 0)
+        self.assertEqual(len(self.page.dialogs), 1)
+        view.close()
+
+    def test_keyboard_tooltips_mention_shortcuts(self):
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertIn("Alt+Links", view.prev_btn.tooltip)
+        self.assertIn("Alt+Rechts", view.next_btn.tooltip)
+        self.assertIn("F11", view.zen_btn.tooltip)
+        self.assertIn("Strg+Plus", view.font_plus.tooltip)
+        self.assertIn("Strg+Minus", view.font_minus.tooltip)
+        self.assertIn("Strg+1", view.scheme_dd.tooltip)
+        self.assertIn("Strg+Links", view.width_slider.tooltip)
+        self.assertIn("Alt+Hoch", view.temp_slider.tooltip)
+        view.close()
+
 
 class SplashTest(unittest.TestCase):
     def test_season_for_month(self):
