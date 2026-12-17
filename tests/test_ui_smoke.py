@@ -15,12 +15,95 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 
+class ShortcutsDialogTest(unittest.TestCase):
+    """Hilfe-Dialog und F1-Handler der Bibliothek (Todo 28)."""
+
+    class StubPage:
+        def __init__(self):
+            self.dialogs = []
+
+        def show_dialog(self, dialog):
+            self.dialogs.append(dialog)
+
+        def pop_dialog(self):
+            if self.dialogs:
+                self.dialogs.pop()
+
+        def update(self):
+            pass
+
+    def setUp(self):
+        self.page = self.StubPage()
+
+    def test_dialog_lists_all_sections_and_closes(self):
+        from epuby.ui.components.shortcuts import build_shortcuts_dialog
+
+        dialog = build_shortcuts_dialog(self.page)
+        self.page.show_dialog(dialog)
+        texts = _all_texts(dialog)
+        for expected in (
+            "Tastenkürzel",
+            "Bibliothek",
+            "Detail-Dialog",
+            "Reader",
+            "Strg+F",
+            "Strg+S",
+            "Alt+Links",
+            "F11",
+            "F1",
+        ):
+            self.assertIn(expected, texts)
+        _find_button(dialog, "Schließen").on_click(None)
+        self.assertEqual(self.page.dialogs, [])
+
+    def test_f1_opens_help_and_dialog_guard_blocks(self):
+        from types import SimpleNamespace
+
+        import flet as ft
+
+        from epuby.ui.app import build_library_keyboard_handler
+
+        def event(key, **mods):
+            return SimpleNamespace(
+                key=key,
+                ctrl=mods.get("ctrl", False),
+                shift=mods.get("shift", False),
+                alt=mods.get("alt", False),
+                meta=mods.get("meta", False),
+            )
+
+        opened = []
+        handled = []
+        handler = build_library_keyboard_handler(
+            self.page, lambda: opened.append(True), handled.append
+        )
+
+        handler(event("F1"))
+        self.assertEqual(opened, [True])
+        self.assertEqual(handled, [])
+
+        handler(event("a", ctrl=True))
+        self.assertEqual(len(handled), 1)
+
+        self.page.dialogs.append(ft.AlertDialog(title=ft.Text("Offen")))
+        handler(event("F1"))
+        handler(event("a", ctrl=True))
+        self.assertEqual(opened, [True])
+        self.assertEqual(len(handled), 1)
+
+        self.page.dialogs[:] = [ft.SnackBar(ft.Text("Hinweis"))]
+        handler(event("F1"))
+        self.assertEqual(opened, [True, True])
+
+
 class UiSmokeTest(unittest.TestCase):
     def test_ui_modules_importable(self):
         import epuby.ui.app as app
         import epuby.ui.components.books as books
         import epuby.ui.components.context_menu as context_menu
+        import epuby.ui.components.shortcuts as shortcut_dialog
         import epuby.ui.context as context
+        import epuby.ui.shortcuts as shortcuts
         import epuby.ui.theme as theme
         import epuby.ui.views.detail as detail
         import epuby.ui.views.library as library
@@ -34,6 +117,8 @@ class UiSmokeTest(unittest.TestCase):
         self.assertTrue(callable(context.AppContext))
         self.assertTrue(callable(books.book_card))
         self.assertTrue(callable(books.book_row))
+        self.assertTrue(callable(shortcut_dialog.build_shortcuts_dialog))
+        self.assertTrue(callable(shortcuts.matches))
         self.assertIsNotNone(theme.SEED)
         self.assertTrue(callable(context_menu.book_context_menu))
 

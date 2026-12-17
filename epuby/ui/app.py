@@ -11,6 +11,7 @@ import asyncio
 import logging
 import os
 import sys
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,8 +22,10 @@ from epuby.core.config import load_config, migrate_legacy_data
 from epuby.core.library import Book, Library
 from epuby.core.runtime import restore_system_library_path
 from epuby.ui.components.about import build_about_dialog, version_label
+from epuby.ui.components.shortcuts import build_shortcuts_dialog
 from epuby.ui.components.splash import set_app_icon, show_splash
 from epuby.ui.context import AppContext
+from epuby.ui.shortcuts import is_dialog_open, matches
 from epuby.ui.theme import SEED
 from epuby.ui.views.detail import open_detail
 from epuby.ui.views.library import LibraryView
@@ -45,6 +48,25 @@ def _format_backup_time(value: str) -> str:
     if ts.tzinfo is None:
         ts = ts.replace(tzinfo=timezone.utc)
     return ts.astimezone().strftime("%d.%m.%Y %H:%M")
+
+
+def build_library_keyboard_handler(
+    page: ft.Page,
+    show_shortcuts: Callable[[], None],
+    handle_view: Callable[[object], None] | None = None,
+) -> Callable[[object], None]:
+    """Bibliotheks-Handler: Dialog-Guard, F1-Hilfe und Delegation an die View."""
+
+    def on_keyboard(e: object) -> None:
+        if is_dialog_open(page):
+            return
+        if matches(e, "F1"):
+            show_shortcuts()
+            return
+        if handle_view is not None:
+            handle_view(e)
+
+    return on_keyboard
 
 
 def main(page: ft.Page) -> None:
@@ -219,6 +241,15 @@ def main(page: ft.Page) -> None:
     def show_about(e=None) -> None:
         page.show_dialog(build_about_dialog(cfg, page))
 
+    def show_shortcuts(e=None) -> None:
+        if not is_dialog_open(page):
+            page.show_dialog(build_shortcuts_dialog(page))
+
+    shortcuts_btn = ft.IconButton(
+        ft.Icons.KEYBOARD,
+        tooltip="Tastenkürzel (F1)",
+        on_click=show_shortcuts,
+    )
     info_btn = ft.IconButton(
         ft.Icons.INFO_OUTLINE,
         tooltip="Über epuby",
@@ -244,12 +275,14 @@ def main(page: ft.Page) -> None:
             view.view_btn,
             backup_btn,
             theme_btn,
+            shortcuts_btn,
             info_btn,
             ft.Container(width=8),
         ],
         bgcolor=ft.Colors.with_opacity(0.04, ft.Colors.ON_SURFACE),
     )
     page.appbar = library_appbar
+    page.on_keyboard_event = build_library_keyboard_handler(page, show_shortcuts)
 
     page.add(*library_controls)
     view.refresh()

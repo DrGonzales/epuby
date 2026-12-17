@@ -16,15 +16,15 @@
 
 ## 2. Hilfe-Dialog und AppBar-Einstieg
 
-- [ ] 2.1 `epuby/ui/components/shortcuts.py`: `build_shortcuts_dialog(page)` mit
+- [x] 2.1 `epuby/ui/components/shortcuts.py`: `build_shortcuts_dialog(page)` mit
   Abschnitten Bibliothek/Reader aus den Keymap-Konstanten, „Schließen“-Button.
   Verifikation: Import-Smoke.
-- [ ] 2.2 `epuby/ui/app.py`: Tastatur-`IconButton` (Tooltip „Tastenkürzel (F1)“)
+- [x] 2.2 `epuby/ui/app.py`: Tastatur-`IconButton` (Tooltip „Tastenkürzel (F1)“)
   in der AppBar, öffnet den Dialog; Bibliotheks-Handler setzt `F1`/Hilfe.
   Verifikation: bestehende UI-Smoke-Tests grün.
-- [ ] 2.3 UI-Smoke-Tests: Dialog-Aufbau über Stub-Page (Titel, Abschnitte,
+- [x] 2.3 UI-Smoke-Tests: Dialog-Aufbau über Stub-Page (Titel, Abschnitte,
   Schließen) und F1 öffnet den Dialog. Verifikation: Tests grün.
-- [ ] 2.4 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 2.4 Tests + ruff laufen lassen, dann Commit, z. B.
   `feat(ui): Hilfe-Dialog für Tastenkürzel`.
 
 ## 3. Bibliothek und Verwaltung
