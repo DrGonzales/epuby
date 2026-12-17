@@ -1031,6 +1031,10 @@ def _all_texts(control) -> list[str]:
     return texts
 
 
+def _noop_keyboard(e):
+    return None
+
+
 def _key_event(key, **mods):
     """Fake-KeyboardEvent für Handler-Tests."""
     from types import SimpleNamespace
@@ -1195,6 +1199,13 @@ class LibraryKeyboardShortcutTest(UiLibraryBase):
         self.assertIn("Entf", self.view.delete_sel_btn.tooltip)
         self.view.toggle_select_mode()
         self.assertIn("Esc", self.view.select_btn.tooltip)
+
+    def test_ctrl_s_in_library_is_noop(self):
+        book = self.lib.books()[0]
+        self.view.state["selected"] = {book.id}
+        self.view.on_keyboard(_key_event("s", ctrl=True))
+        self.assertEqual(self.page.dialogs, [])
+        self.assertEqual(self.view.state["selected"], {book.id})
 
 
 class GroupWorkflowTest(UiLibraryBase):
@@ -1384,6 +1395,106 @@ class DetailReadWiringTest(UiLibraryBase):
         _find_button(self.page.dialogs[-1], "Lesen").on_click(None)
         self.assertEqual([b.id for b in opened], [self.lib.books()[0].id])
         self.assertEqual(self.page.dialogs, [])
+
+
+class DetailKeyboardShortcutTest(UiLibraryBase):
+    """Strg+S speichert im Detail-Dialog (Todo 28)."""
+
+    def _open(self, on_changed=None, on_read=None):
+        from epuby.ui.views.detail import open_detail
+
+        book = self.lib.books()[0]
+        open_detail(
+            self.ctx,
+            book,
+            on_changed or (lambda: None),
+            on_read=on_read,
+        )
+        return book, self.page.dialogs[-1]
+
+    def _title_field(self, dialog):
+        import flet as ft
+
+        return next(
+            c for c in _all_controls(dialog) if isinstance(c, ft.TextField) and c.label == "Titel"
+        )
+
+    def test_ctrl_s_saves_closes_and_restores_handler(self):
+        import flet as ft
+
+        prev = _noop_keyboard
+        self.page.on_keyboard_event = prev
+        changed = []
+        book, dialog = self._open(on_changed=lambda: changed.append(True))
+        handler = self.page.on_keyboard_event
+        self.assertIsNotNone(handler)
+        self.assertIsNot(handler, prev)
+        save_btn = _find_button(dialog, "Speichern")
+        self.assertIn("Strg+S", save_btn.tooltip)
+
+        self._title_field(dialog).value = "Neuer Titel"
+        handler(_key_event("s", ctrl=True))
+
+        self.assertEqual(self.lib.get(book.id).title, "Neuer Titel")
+        self.assertEqual(changed, [True])
+        self.assertIs(self.page.on_keyboard_event, prev)
+        self.assertFalse(any(isinstance(d, ft.AlertDialog) for d in self.page.dialogs))
+        self.assertTrue(any(isinstance(d, ft.SnackBar) for d in self.page.dialogs))
+
+    def test_ctrl_s_blocked_by_delete_confirmation(self):
+        import flet as ft
+
+        prev = _noop_keyboard
+        self.page.on_keyboard_event = prev
+        book, dialog = self._open()
+        self._title_field(dialog).value = "Geändert"
+        _find_button(dialog, "Löschen").on_click(None)
+        confirm = self.page.dialogs[-1]
+        self.assertIsInstance(confirm, ft.AlertDialog)
+        self.assertIn("Buch löschen?", _all_texts(confirm))
+
+        handler = self.page.on_keyboard_event
+        handler(_key_event("s", ctrl=True))
+        self.assertEqual(self.lib.get(book.id).title, book.title)
+        self.assertEqual(len(self.page.dialogs), 2)
+        self.assertIs(self.page.on_keyboard_event, handler)
+
+        _find_button(confirm, "Abbrechen").on_click(None)
+        handler(_key_event("s", ctrl=True))
+        self.assertEqual(self.lib.get(book.id).title, "Geändert")
+        self.assertIs(self.page.on_keyboard_event, prev)
+
+    def test_back_and_read_restore_handler(self):
+        prev = _noop_keyboard
+        self.page.on_keyboard_event = prev
+        _, dialog = self._open()
+        self.assertIsNot(self.page.on_keyboard_event, prev)
+        _find_button(dialog, "Zurück").on_click(None)
+        self.assertEqual(self.page.dialogs, [])
+        self.assertIs(self.page.on_keyboard_event, prev)
+
+        seen = []
+        book, dialog = self._open(
+            on_read=lambda b: seen.append((b.id, self.page.on_keyboard_event)),
+        )
+        _find_button(dialog, "Lesen").on_click(None)
+        self.assertEqual(seen, [(book.id, prev)])
+        self.assertEqual(self.page.dialogs, [])
+
+    def test_delete_and_dismiss_restore_handler(self):
+        prev = _noop_keyboard
+        self.page.on_keyboard_event = prev
+        book, dialog = self._open()
+        _find_button(dialog, "Löschen").on_click(None)
+        _find_button(self.page.dialogs[-1], "Löschen").on_click(None)
+        self.assertIsNone(self.lib.get(book.id))
+        self.assertIs(self.page.on_keyboard_event, prev)
+
+        self.page.on_keyboard_event = prev
+        _, dialog = self._open()
+        self.assertIsNot(self.page.on_keyboard_event, prev)
+        dialog.on_dismiss(None)
+        self.assertIs(self.page.on_keyboard_event, prev)
 
 
 class AboutDialogTest(unittest.TestCase):

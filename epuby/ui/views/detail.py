@@ -10,6 +10,7 @@ import flet as ft
 
 from epuby.core.library import Book
 from epuby.ui.context import AppContext
+from epuby.ui.shortcuts import active_dialog, matches
 from epuby.ui.views.reader import open_reader
 
 AUTHOR_SEPARATOR = "; "
@@ -50,6 +51,17 @@ def open_detail(
 ) -> None:
     """Zeigt den Detail-Dialog; on_changed nach Speichern/Löschen, on_read beim Lesen."""
     page, lib = ctx.page, ctx.lib
+    prev_keyboard = getattr(page, "on_keyboard_event", None)
+    detail_keyboard = None
+    restored = False
+
+    def restore_keyboard() -> None:
+        nonlocal restored
+        if restored:
+            return
+        restored = True
+        if getattr(page, "on_keyboard_event", None) is detail_keyboard:
+            page.on_keyboard_event = prev_keyboard
 
     # Metadaten nutzen die Fensterhöhe: Scrollleiste erst, wenn wirklich nötig
     win_h = getattr(getattr(page, "window", None), "height", None) or 860
@@ -141,22 +153,28 @@ def open_detail(
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
-    def save(e) -> None:
+    def save(e=None) -> None:
         title = title_f.value.strip() or b.title
         authors = parse_authors(authors_f.value)
         series = series_f.value.strip()
         tags = [t.strip() for t in tags_f.value.split(",") if t.strip()]
         lib.save_edits(b.id, title, authors, series, tags)
+        restore_keyboard()
         page.pop_dialog()
         on_changed()
         ctx.snack(f"„{title}“ in der Datenbank gespeichert")
 
-    def read(e) -> None:
+    def read(e=None) -> None:
+        restore_keyboard()
         page.pop_dialog()
         if on_read is not None:
             on_read(b)
         else:
             open_reader(ctx, b)
+
+    def close(e=None) -> None:
+        restore_keyboard()
+        page.pop_dialog()
 
     async def do_export(e) -> None:
         target = await ctx.export_book(b)
@@ -168,8 +186,9 @@ def open_detail(
             exported_value.update()
 
     def confirm_delete(e) -> None:
-        def do_delete(e2) -> None:
+        def do_delete(e2=None) -> None:
             trash_path = lib.delete(b)
+            restore_keyboard()
             page.pop_dialog()  # Rückfrage schließen
             page.pop_dialog()  # Detail-Dialog schließen
             on_changed()
@@ -206,10 +225,15 @@ def open_detail(
                 style=ft.ButtonStyle(color=ft.Colors.ERROR),
             ),
             ft.Container(expand=True),
-            ft.TextButton("Zurück", icon=ft.Icons.ARROW_BACK, on_click=lambda e: page.pop_dialog()),
+            ft.TextButton("Zurück", icon=ft.Icons.ARROW_BACK, on_click=close),
             ft.OutlinedButton("Exportieren …", icon=ft.Icons.DOWNLOAD, on_click=do_export),
             ft.FilledTonalButton("Lesen", icon=ft.Icons.MENU_BOOK, on_click=read),
-            ft.FilledButton("Speichern", icon=ft.Icons.SAVE, on_click=save),
+            ft.FilledButton(
+                "Speichern",
+                icon=ft.Icons.SAVE,
+                tooltip="Speichern (Strg+S)",
+                on_click=save,
+            ),
         ],
         spacing=8,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -232,5 +256,13 @@ def open_detail(
                 spacing=14,
             ),
         ),
+        on_dismiss=lambda e: restore_keyboard(),
     )
+
+    def on_keyboard(e) -> None:
+        if active_dialog(page) is dlg and matches(e, "Strg+S"):
+            save(None)
+
+    detail_keyboard = on_keyboard
     page.show_dialog(dlg)
+    page.on_keyboard_event = detail_keyboard

@@ -45,15 +45,15 @@
 
 ## 4. Detail-Dialog: Strg+S
 
-- [ ] 4.1 `epuby/ui/views/detail.py`: eigener Keyboard-Handler nur für den
+- [x] 4.1 `epuby/ui/views/detail.py`: eigener Keyboard-Handler nur für den
   Detail-Dialog (`active_dialog(page) is dlg`), `Strg+S` ruft denselben
   Speichern-Pfad; vorherigen Handler merken und bei Speichern/Zurück/Lesen/
   Löschen/`on_dismiss` idempotent wiederherstellen; „Speichern“-Tooltip
   „(Strg+S)“. Verifikation: Handler-Tests.
-- [ ] 4.2 UI-Smoke-Tests: `Strg+S` speichert und schließt, Guard bei offener
+- [x] 4.2 UI-Smoke-Tests: `Strg+S` speichert und schließt, Guard bei offener
   Lösch-Rückfrage, `Strg+S` ohne Detail-Dialog folgenlos,
   Handler-Wiederherstellung nach Schließen. Verifikation: Tests grün.
-- [ ] 4.3 Tests + ruff laufen lassen, dann Commit, z. B.
+- [x] 4.3 Tests + ruff laufen lassen, dann Commit, z. B.
   `feat(ui): Strg+S speichert im Detail-Dialog`.
 
 ## 5. Reader
