@@ -99,6 +99,7 @@ class ShortcutsDialogTest(unittest.TestCase):
 class UiSmokeTest(unittest.TestCase):
     def test_ui_modules_importable(self):
         import epuby.ui.app as app
+        import epuby.ui.components.author_rename as author_rename
         import epuby.ui.components.books as books
         import epuby.ui.components.context_menu as context_menu
         import epuby.ui.components.shortcuts as shortcut_dialog
@@ -115,6 +116,7 @@ class UiSmokeTest(unittest.TestCase):
         self.assertTrue(callable(detail.open_detail))
         self.assertTrue(callable(reader.open_reader))
         self.assertTrue(callable(context.AppContext))
+        self.assertTrue(callable(author_rename.open_author_rename_dialog))
         self.assertTrue(callable(books.book_card))
         self.assertTrue(callable(books.book_row))
         self.assertTrue(callable(shortcut_dialog.build_shortcuts_dialog))
@@ -1397,6 +1399,182 @@ class LibraryKeyboardShortcutTest(UiLibraryBase):
         self.assertEqual(self.view.state["selected"], {book.id})
 
 
+class AuthorRenameUiTest(UiLibraryBase):
+    """Dialog „Autor:innen-Namen vereinheitlichen“ (Todo 29)."""
+
+    def _set_authors(self, mapping: dict[str, list[str]]) -> None:
+        by_title = {b.title: b for b in self.lib.books()}
+        for title, authors in mapping.items():
+            self.lib.repo.update_book(by_title[title].id, authors=authors)
+
+    def _open_and_select(self, source_name: str):
+        self.view._open_author_rename(None)
+        dialog = self.page.dialogs[-1]
+        source = _find_dropdown(dialog, "Bisheriger Name")
+        source.value = source_name
+        source.on_select(None)
+        target = _find_dropdown(dialog, "Zielname / Variante")
+        return dialog, source, target
+
+    def _choose_target(self, name: str) -> None:
+        target = _find_dropdown(self.page.dialogs[-1], "Zielname / Variante")
+        target.value = name
+        target.on_select(None)
+
+    def test_toolbar_entry_opens_dialog_with_source_choices(self):
+        btn = self.view.author_rename_btn
+        self.assertEqual(btn.tooltip, "Autor:innen-Namen vereinheitlichen …")
+        btn.on_click(None)
+        dialog = self.page.dialogs[-1]
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.assertIn("Autor:innen-Namen vereinheitlichen", _all_texts(dialog))
+        source = _find_dropdown(dialog, "Bisheriger Name")
+        self.assertEqual([o.key for o in source.options], ["Autor, Test"])
+        self.assertEqual(source.value, "")
+        target = _find_dropdown(dialog, "Zielname / Variante")
+        self.assertTrue(target.disabled)
+        self.assertEqual(target.options, [])
+        self.assertTrue(_find_button(dialog, "Umbenennen").disabled)
+
+    def test_empty_library_shows_snack_only(self):
+        import flet as ft
+
+        for book in self.lib.books():
+            self.lib.repo.delete_book(book.id)
+        self.view._open_author_rename(None)
+        self.assertEqual(self._snack_texts(), ["Keine Autor:innen in der Bibliothek"])
+        self.assertFalse(any(isinstance(d, ft.AlertDialog) for d in self.page.dialogs))
+
+    def test_variants_and_conversion_are_offered_sorted_and_unique(self):
+        self._set_authors(
+            {
+                "Drachenbuch": ["Han Kang"],
+                "Ritterbuch": ["Kang, Han"],
+                "Seefahrtbuch": ["HAN KANG"],
+            }
+        )
+        dialog, source, target = self._open_and_select("Han Kang")
+        self.assertEqual([o.key for o in source.options], ["HAN KANG", "Han Kang", "Kang, Han"])
+        self.assertFalse(target.disabled)
+        self.assertEqual([o.key for o in target.options], ["HAN KANG", "Kang, Han"])
+        self.assertEqual(target.value, "")
+        texts = _all_texts(dialog)
+        self.assertIn("Betroffene Bücher (1):", texts)
+        self.assertIn("Drachenbuch", texts)
+        self.assertNotIn("Ritterbuch", texts)
+        self.assertTrue(_find_button(dialog, "Umbenennen").disabled)
+        self._choose_target("Kang, Han")
+        self.assertFalse(_find_button(dialog, "Umbenennen").disabled)
+
+    def test_conversion_without_existing_variant(self):
+        for book in self.lib.books():
+            self.lib.repo.update_book(book.id, authors=["Han Kang"])
+        _dialog, source, target = self._open_and_select("Han Kang")
+        self.assertEqual([o.key for o in source.options], ["Han Kang"])
+        self.assertEqual([o.key for o in target.options], ["Kang, Han"])
+        self.assertFalse(target.disabled)
+
+    def test_single_word_has_no_options_and_hint(self):
+        for book in self.lib.books():
+            self.lib.repo.update_book(book.id, authors=["Platon"])
+        dialog, _source, target = self._open_and_select("Platon")
+        self.assertTrue(target.disabled)
+        self.assertEqual(target.options, [])
+        self.assertTrue(any("Keine Variante" in t for t in _all_texts(dialog)))
+        self.assertTrue(_find_button(dialog, "Umbenennen").disabled)
+
+    def test_preview_lists_exact_matching_titles(self):
+        self._set_authors(
+            {
+                "Drachenbuch": ["Han Kang"],
+                "Ritterbuch": ["Kang, Han"],
+                "Seefahrtbuch": ["Han Kang", "Müller, Anna"],
+            }
+        )
+        dialog, _source, _target = self._open_and_select("Han Kang")
+        texts = _all_texts(dialog)
+        self.assertIn("Betroffene Bücher (2):", texts)
+        self.assertIn("Drachenbuch", texts)
+        self.assertIn("Seefahrtbuch", texts)
+        self.assertNotIn("Ritterbuch", texts)
+        self.assertIn("Han Kang; Müller, Anna", texts)
+
+    def test_confirmation_cancel_keeps_data_and_dialog(self):
+        import flet as ft
+
+        self._set_authors({"Drachenbuch": ["Han Kang"]})
+        _dialog, _source, _target = self._open_and_select("Han Kang")
+        self._choose_target("Kang, Han")
+        _find_button(self.page.dialogs[-1], "Umbenennen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 2)
+        confirm = self.page.dialogs[-1]
+        self.assertIsInstance(confirm, ft.AlertDialog)
+        texts = _all_texts(confirm)
+        self.assertIn("1 Buch umbenennen?", texts)
+        self.assertIn("„Han Kang“ → „Kang, Han“", texts)
+        self.assertIn("nur die Datenbank", " ".join(texts))
+        _find_button(confirm, "Abbrechen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.assertTrue(any("Han Kang" == a for b in self.lib.books() for a in b.authors))
+        self.assertEqual(self._snack_texts(), [])
+
+    def test_confirmed_rename_updates_db_and_active_filter_follows(self):
+        self._set_authors(
+            {
+                "Drachenbuch": ["Han Kang"],
+                "Ritterbuch": ["Autor, Test"],
+                "Seefahrtbuch": ["Autor, Test"],
+            }
+        )
+        self.view.state["author"] = "Han Kang"
+        self.view.author_dd.value = "Han Kang"
+        self.view.refresh_filters()
+        self.view.refresh()
+        _dialog, _source, _target = self._open_and_select("Han Kang")
+        self._choose_target("Kang, Han")
+        _find_button(self.page.dialogs[-1], "Umbenennen").on_click(None)
+        confirm = self.page.dialogs[-1]
+        _find_button(confirm, "Umbenennen").on_click(None)
+
+        self.assertEqual(len(self.page.dialogs), 1)  # nur Erfolgs-Snack
+        self.assertIn("1 Buch umbenannt: „Han Kang“ → „Kang, Han“", self._snack_texts()[-1])
+        renamed = self.lib.books(query="Drachenbuch")[0]
+        self.assertEqual(renamed.authors, ["Kang, Han"])
+        self.assertEqual(renamed.author_sort, "Kang, Han")
+        self.assertEqual(self.view.state["author"], "Kang, Han")
+        self.assertEqual(self.view.author_dd.value, "Kang, Han")
+        option_keys = [o.key for o in self.view.author_dd.options]
+        self.assertIn("Kang, Han", option_keys)
+        self.assertNotIn("Han Kang", option_keys)
+        self.assertEqual([b.title for b in self.view._shown_books()], ["Drachenbuch"])
+
+    def test_error_keeps_rename_dialog_open_and_reports_failure(self):
+        from unittest.mock import patch
+
+        import flet as ft
+
+        self._set_authors({"Drachenbuch": ["Han Kang"]})
+        _dialog, _source, _target = self._open_and_select("Han Kang")
+        self._choose_target("Kang, Han")
+        _find_button(self.page.dialogs[-1], "Umbenennen").on_click(None)
+        with patch.object(self.lib, "rename_author", side_effect=RuntimeError("kaputt")):
+            _find_button(self.page.dialogs[-1], "Umbenennen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 2)  # Dialog + Fehler-Snack
+        self.assertIsInstance(self.page.dialogs[0], ft.AlertDialog)
+        self.assertIn("Umbenennen fehlgeschlagen: kaputt", self._snack_texts()[-1])
+        book = self.lib.books(query="Drachenbuch")[0]
+        self.assertEqual(book.authors, ["Han Kang"])
+
+    def test_cancel_in_rename_dialog_changes_nothing(self):
+        self._set_authors({"Drachenbuch": ["Han Kang"]})
+        dialog, _source, _target = self._open_and_select("Han Kang")
+        self._choose_target("Kang, Han")
+        _find_button(dialog, "Abbrechen").on_click(None)
+        self.assertEqual(self.page.dialogs, [])
+        self.assertEqual(self._snack_texts(), [])
+        self.assertEqual(self.lib.books(query="Drachenbuch")[0].authors, ["Han Kang"])
+
+
 class GroupWorkflowTest(UiLibraryBase):
     """Gruppen-Edit und Mehrfach-Löschen über die Auswahl-Leiste (Todo 10)."""
 
@@ -1481,6 +1659,15 @@ class GroupWorkflowTest(UiLibraryBase):
         self.assertEqual(len(self.view.state["selected"]), 3)
         self.assertEqual(self._snack_texts(), [])
         self.assertEqual(len([p for p in self.archive.iterdir() if p.suffix == ".epub"]), 3)
+
+
+def _find_dropdown(control, label: str):
+    import flet as ft
+
+    for item in _all_controls(control):
+        if isinstance(item, ft.Dropdown) and item.label == label:
+            return item
+    raise AssertionError(f"Dropdown {label!r} nicht gefunden")
 
 
 def _find_menu_item(menu, label: str):

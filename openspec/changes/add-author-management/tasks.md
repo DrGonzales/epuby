@@ -35,21 +35,21 @@
 
 ## 3. UI: Dialog zum Vereinheitlichen von Autor:innen-Namen
 
-- [ ] 3.1 `epuby/ui/components/author_rename.py` mit `open_author_rename_dialog(ctx,
+- [x] 3.1 `epuby/ui/components/author_rename.py` mit `open_author_rename_dialog(ctx,
   on_renamed=None)` bauen: leerer Bestand → Snack; Dialog mit Quell-Dropdown,
   Ziel-Dropdown aus `author_name_options`, Hinweistext bei fehlenden Zielen,
   Vorschau-Liste (`lib.books(author=old)`), deaktivierter Umbenennen-Aktion,
   Bestätigungsdialog mit Anzahl/Namen und DB-only-Hinweis, Fehlerpfad mit offen
   bleibendem Dialog; `_update` nur bei `parent is not None`. Verifikation:
   Import-Smoke und neue Headless-Tests.
-- [ ] 3.2 Toolbar-Einstieg in `LibraryView`: `IconButton(Icons.MANAGE_ACCOUNTS,
+- [x] 3.2 Toolbar-Einstieg in `LibraryView`: `IconButton(Icons.MANAGE_ACCOUNTS,
   tooltip="Autor:innen-Namen vereinheitlichen …")` neben der Sortierung; Callback
   aktualisiert bei aktivem altem Autorfilter auf den neuen Namen und refresht
   Filter/Liste; Erfolgs-Snack mit Anzahl. `tests/test_ui_smoke.py` um Fälle für
   Einstieg, leere Bibliothek, Quell-/Zielauswahl inkl. Umwandlung/fehlender Optionen,
   Vorschau, deaktivierte Aktion, Bestätigung/Abbruch, Erfolg mit Filterfolge und
   Fehlerpfad erweitern. Verifikation: `unittest tests.test_ui_smoke` grün.
-- [ ] 3.3 Gesamtlauf `unittest discover -s tests` + ruff; Commit, z. B.
+- [x] 3.3 Gesamtlauf `unittest discover -s tests` + ruff; Commit, z. B.
   `feat(ui): Dialog zum Vereinheitlichen von Autor:innen-Namen`.
 
 ## 4. UI: Autor:innen im Gruppen-Metadaten-Edit

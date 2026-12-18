@@ -15,6 +15,7 @@ from pathlib import Path
 import flet as ft
 
 from epuby.core.library import Book, import_csv
+from epuby.ui.components.author_rename import open_author_rename_dialog
 from epuby.ui.components.books import book_card, book_row
 from epuby.ui.components.context_menu import book_context_menu
 from epuby.ui.context import AppContext
@@ -110,9 +111,17 @@ class LibraryView:
             tooltip="Importieren … (Strg+I)",
             on_click=self._import_clicked,
         )
+        self.author_rename_btn = ft.IconButton(
+            ft.Icons.MANAGE_ACCOUNTS,
+            tooltip="Autor:innen-Namen vereinheitlichen …",
+            on_click=self._open_author_rename,
+        )
         self.toolbar = ft.Container(
             padding=ft.Padding(left=20, right=20, top=16, bottom=6),
-            content=ft.Row([self.search, self.author_dd, self.lang_dd, self.sort_dd], spacing=10),
+            content=ft.Row(
+                [self.search, self.author_dd, self.lang_dd, self.sort_dd, self.author_rename_btn],
+                spacing=10,
+            ),
         )
 
         # Auswahl-Leiste (ersetzt die Filter-Toolbar im Auswahl-Modus)
@@ -590,6 +599,18 @@ class LibraryView:
             msg = f"{exported} von {total} exportiert nach {target}"
         self._set_status(msg)
         self.ctx.snack(msg)
+
+    def _open_author_rename(self, e=None) -> None:
+        """Öffnet den Dialog zum Vereinheitlichen von Autor:innen-Namen."""
+
+        def on_renamed(old: str, new: str, count: int) -> None:
+            if self.state["author"] == old:
+                self.state["author"] = new
+                self.author_dd.value = new
+            self.refresh_filters()
+            self.refresh()
+
+        open_author_rename_dialog(self.ctx, on_renamed=on_renamed)
 
     def _edit_selected(self, e) -> None:
         self._edit_books(self._selected_books())
