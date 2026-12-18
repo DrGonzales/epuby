@@ -8,26 +8,11 @@ from datetime import datetime, timezone
 
 import flet as ft
 
+from epuby.core.authors import format_authors, parse_authors
 from epuby.core.library import Book
 from epuby.ui.context import AppContext
 from epuby.ui.shortcuts import active_dialog, matches
 from epuby.ui.views.reader import open_reader
-
-AUTHOR_SEPARATOR = "; "
-
-
-def format_authors(authors: list[str]) -> str:
-    """Mehrere Autor:innen als Text; Kommas bleiben Teil eines Namens."""
-    return AUTHOR_SEPARATOR.join(authors)
-
-
-def parse_authors(value: str) -> list[str]:
-    """Trennt Autor:innen an Semikolons; Kommas bleiben Teil des Namens.
-
-    So bleibt „Fanu, Sheridan le“ ein Name. Der Import liefert die Namen
-    bereits einzeln aus den ``dc:creator``-Einträgen.
-    """
-    return [a.strip() for a in value.split(";") if a.strip()]
 
 
 def format_exported(value: str) -> str:
