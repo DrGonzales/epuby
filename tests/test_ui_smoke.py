@@ -1592,6 +1592,7 @@ class GroupWorkflowTest(UiLibraryBase):
         fields = self._fields()
         self.assertEqual(fields[0].value, "Saga")
         self.assertEqual(fields[1].value, "abenteuer")
+        self.assertEqual(fields[2].value, "Autor, Test")
 
         # Drittes Buch weicht ab -> keine Vorbefüllung
         self.page.pop_dialog()
@@ -1600,6 +1601,151 @@ class GroupWorkflowTest(UiLibraryBase):
         fields = self._fields()
         self.assertEqual(fields[0].value, "")
         self.assertEqual(fields[1].value, "")
+        self.assertEqual(fields[2].value, "Autor, Test")
+
+        # Auch abweichende Autor:innen -> keine Vorbefüllung
+        self.page.pop_dialog()
+        self.lib.repo.update_book(books[2].id, authors=["Han Kang"])
+        self.view._edit_selected(None)
+        fields = self._fields()
+        self.assertEqual(fields[2].value, "")
+
+    def test_group_edit_adds_authors_by_default_without_duplicates(self):
+        books = self.lib.books()
+        self.lib.repo.update_book(books[0].id, authors=["Han Kang"], author_sort="Han Kang")
+        self.view.state["selected"] = {b.id for b in books}
+        self.view._edit_selected(None)
+        dialog = self.page.dialogs[-1]
+        self.assertIn("Metadaten bearbeiten (3 ausgewählt)", _all_texts(dialog))
+        fields = self._fields()
+        self.assertEqual(fields[2].value, "")
+        fields[2].value = "Han Kang; Anna Müller"
+        _find_button(dialog, "Übernehmen").on_click(None)
+
+        self.assertEqual(len(self.page.dialogs), 1)  # kein Bestätigungsdialog
+        self.assertIn("3 Bücher aktualisiert", self._snack_texts()[-1])
+        by_title = {b.title: b for b in self.lib.books()}
+        self.assertEqual(by_title["Drachenbuch"].authors, ["Han Kang", "Anna Müller"])
+        self.assertEqual(by_title["Drachenbuch"].author_sort, "Han Kang")
+        for title in ("Ritterbuch", "Seefahrtbuch"):
+            self.assertEqual(by_title[title].authors, ["Autor, Test", "Han Kang", "Anna Müller"])
+            self.assertEqual(by_title[title].author_sort, "Autor, Test")
+        self.assertEqual(len(self.lib.books(query="Anna")), 3)
+        option_keys = [o.key for o in self.view.author_dd.options]
+        self.assertIn("Anna Müller", option_keys)
+        self.assertIn("Han Kang", option_keys)
+
+        # Erneutes Hinzufügen ist idempotent und zählt nicht als Änderung
+        self.view.state["selected"] = {b.id for b in books}
+        self.view._edit_selected(None)
+        fields = self._fields()
+        self.assertEqual(fields[2].value, "")
+        fields[2].value = "Han Kang; Anna Müller"
+        _find_button(self.page.dialogs[-1], "Übernehmen").on_click(None)
+        self.assertIn("Keine Änderung", self._snack_texts()[-1])
+        self.assertEqual(
+            {b.title: b.authors for b in self.lib.books()},
+            {
+                "Drachenbuch": ["Han Kang", "Anna Müller"],
+                "Ritterbuch": ["Autor, Test", "Han Kang", "Anna Müller"],
+                "Seefahrtbuch": ["Autor, Test", "Han Kang", "Anna Müller"],
+            },
+        )
+
+    def test_group_edit_replace_requires_warning_confirmation_and_cancel(self):
+        books = self.lib.books()
+        ids = [b.id for b in books]
+        self.view.state["selected"] = set(ids)
+        self.view._edit_selected(None)
+        dialog = self.page.dialogs[-1]
+        fields = self._fields()
+        replace_cb = _find_checkbox(dialog, "Bestehende Autor:innen ersetzen")
+        warning = next(
+            c
+            for c in _all_controls(dialog)
+            if getattr(c, "value", None)
+            and isinstance(getattr(c, "value", None), str)
+            and "Achtung" in c.value
+        )
+        self.assertFalse(replace_cb.value)
+        self.assertFalse(warning.visible)
+        replace_cb.value = True
+        replace_cb.on_change(None)
+        self.assertTrue(warning.visible)
+        fields[0].value = ""
+        fields[1].value = ""
+        fields[2].value = "Anna Müller"
+        _find_button(dialog, "Übernehmen").on_click(None)
+
+        self.assertEqual(len(self.page.dialogs), 2)
+        confirm = self.page.dialogs[-1]
+        texts = _all_texts(confirm)
+        self.assertIn("Autor:innen ersetzen?", texts)
+        self.assertIn("Anna Müller", texts)
+        self.assertIn("3 Bücher", " ".join(texts))
+        _find_button(confirm, "Abbrechen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 1)  # Edit-Dialog bleibt offen
+        self.assertEqual(self._snack_texts(), [])
+        for book in self.lib.books():
+            self.assertEqual(book.authors, ["Autor, Test"])
+
+        # Erneut übernehmen und diesmal bestätigen
+        _find_button(self.page.dialogs[-1], "Übernehmen").on_click(None)
+        confirm = self.page.dialogs[-1]
+        _find_button(confirm, "Ersetzen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 1)  # nur Erfolgs-Snack
+        self.assertIn("3 Bücher aktualisiert", self._snack_texts()[-1])
+        for book in self.lib.books():
+            self.assertEqual(book.authors, ["Anna Müller"])
+            self.assertEqual(book.author_sort, "Anna Müller")
+        self.assertEqual(len(self.lib.books(query="Anna")), 3)
+        self.assertEqual(len(self.lib.books(author="Anna Müller")), 3)
+        self.assertEqual(self.lib.repo.authors(), ["Anna Müller"])
+
+    def test_group_edit_empty_authors_with_replace_option_does_nothing(self):
+        books = self.lib.books()
+        self.view.state["selected"] = {b.id for b in books}
+        self.view._edit_selected(None)
+        dialog = self.page.dialogs[-1]
+        fields = self._fields()
+        replace_cb = _find_checkbox(dialog, "Bestehende Autor:innen ersetzen")
+        replace_cb.value = True
+        replace_cb.on_change(None)
+        fields[0].value = "Saga"
+        fields[1].value = ""
+        fields[2].value = "   "
+        _find_button(dialog, "Übernehmen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 1)  # keine Rückfrage
+        for book in self.lib.books():
+            self.assertEqual(book.series, "Saga")
+            self.assertEqual(book.authors, ["Autor, Test"])
+        self.assertIn("3 Bücher aktualisiert", self._snack_texts()[-1])
+
+    def test_group_edit_add_authors_to_book_without_authors_sets_sort(self):
+        books = self.lib.books()
+        first = books[0]
+        self.lib.repo.update_book(first.id, authors=[], author_sort="")
+        self.view.state["selected"] = {first.id}
+        self.view._edit_selected(None)
+        fields = self._fields()
+        self.assertEqual(fields[2].value, "")
+        fields[2].value = "Anna Müller"
+        _find_button(self.page.dialogs[-1], "Übernehmen").on_click(None)
+        book = self.lib.get(first.id)
+        self.assertEqual(book.authors, ["Anna Müller"])
+        self.assertEqual(book.author_sort, "Anna Müller")
+        self.assertIn("1 Buch aktualisiert", self._snack_texts()[-1])
+        self.assertEqual(len(self.lib.books(query="Anna")), 1)
+        self.assertIn("Anna Müller", [o.key for o in self.view.author_dd.options])
+
+    def test_context_menu_group_edit_opens_metadata_dialog(self):
+        books = self.lib.books()
+        self.view.state["selected"] = {books[0].id, books[1].id}
+        self.view.refresh()
+        menu = self.view.grid.controls[1]
+        _find_menu_item(menu, "Metadaten bearbeiten …").on_click(None)
+        dialog = self.page.dialogs[-1]
+        self.assertIn("Metadaten bearbeiten (2 ausgewählt)", _all_texts(dialog))
 
     def test_group_edit_applies_only_filled_fields(self):
         books = self.lib.books()
@@ -1661,6 +1807,15 @@ class GroupWorkflowTest(UiLibraryBase):
         self.assertEqual(len([p for p in self.archive.iterdir() if p.suffix == ".epub"]), 3)
 
 
+def _find_checkbox(control, label: str):
+    import flet as ft
+
+    for item in _all_controls(control):
+        if isinstance(item, ft.Checkbox) and item.label == label:
+            return item
+    raise AssertionError(f"Checkbox {label!r} nicht gefunden")
+
+
 def _find_dropdown(control, label: str):
     import flet as ft
 
@@ -1699,7 +1854,7 @@ class ContextMenuTest(UiLibraryBase):
             [
                 "Exportieren …",
                 "Löschen …",
-                "Serie/Tags bearbeiten …",
+                "Metadaten bearbeiten …",
                 "Internet-Suche: Titel",
                 "Internet-Suche: Autor",
             ],
@@ -1746,7 +1901,7 @@ class ContextMenuTest(UiLibraryBase):
         self.view.state["selected"] = {books[0].id}
         self.view.refresh()
         menu = self.view.grid.controls[1]
-        _find_menu_item(menu, "Serie/Tags bearbeiten …").on_click(None)
+        _find_menu_item(menu, "Metadaten bearbeiten …").on_click(None)
         self.assertEqual([b.id for b in opened], [books[1].id])
 
     def test_export_from_menu_uses_single_flow(self):

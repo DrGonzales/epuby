@@ -54,7 +54,7 @@ def book_context_menu(
             on_click=lambda e: on_delete(book),
         ),
         ft.PopupMenuItem(
-            "Serie/Tags bearbeiten …",
+            "Metadaten bearbeiten …",
             icon=ft.Icons.EDIT,
             on_click=lambda e: on_edit(book),
         ),

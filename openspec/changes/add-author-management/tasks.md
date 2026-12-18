@@ -54,7 +54,7 @@
 
 ## 4. UI: Autor:innen im Gruppen-Metadaten-Edit
 
-- [ ] 4.1 `_edit_books` in `epuby/ui/views/library.py` erweitern: Dialogtitel
+- [x] 4.1 `_edit_books` in `epuby/ui/views/library.py` erweitern: Dialogtitel
   „Metadaten bearbeiten (N ausgewählt)“, Kontextmenü-Eintrag „Metadaten bearbeiten …“,
   Feld „Autor:innen, mit Semikolon getrennt (leer = unverändert)“ (Vorbefüllung nur
   bei identischer Liste über die Auswahl), Checkbox „Bestehende Autor:innen ersetzen“
@@ -62,11 +62,11 @@
   nichtleere Autor:innen via `save_edits_many` anwenden, leere Felder unverändert
   lassen. Bestehende Smoke-Tests auf neue Labels/Feldindizes anpassen. Verifikation:
   `unittest tests.test_ui_smoke` grün.
-- [ ] 4.2 UI-Smoke-Tests ergänzen: Hinzufügen als Default, keine Dubletten, Zählung
+- [x] 4.2 UI-Smoke-Tests ergänzen: Hinzufügen als Default, keine Dubletten, Zählung
   geänderter Bücher/„Keine Änderung“, Ersetzen-Warnung und -Bestätigung, Abbruch der
   Rückfrage, leere Eingabe mit gesetzter Option, `author_sort`/FTS nach Gruppen-Edit,
   Kontextmenü-Label. Verifikation: `unittest tests.test_ui_smoke` grün.
-- [ ] 4.3 Gesamtlauf `unittest discover -s tests` + ruff; Commit, z. B.
+- [x] 4.3 Gesamtlauf `unittest discover -s tests` + ruff; Commit, z. B.
   `feat(ui): Autor:innen im Gruppen-Metadaten-Edit`.
 
 ## 5. Dokumentation und Abschluss
