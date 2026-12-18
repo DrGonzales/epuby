@@ -71,16 +71,16 @@
 
 ## 5. Dokumentation und Abschluss
 
-- [ ] 5.1 `README.md`: Funktionsbeschreibung um Autor:innen-Vereinheitlichung
+- [x] 5.1 `README.md`: Funktionsbeschreibung um Autor:innen-Vereinheitlichung
   (Variantenvorschläge, Vorschau, Bestätigung, nur DB) und Gruppen-Metadaten-Edit
   (Hinzufügen als Standard, Ersetzen mit Warnung/Rückfrage) ergänzen; manuellen
   GUI-Prüfpunkt kurz notieren. Verifikation: Text nennt die tatsächlichen Labels und
   keine veraltete „nur Serie/Tags“-Aussage.
-- [ ] 5.2 `todos.md` 29 und 30 auf `[x]` setzen mit Kurzsummary (Tests, Verhalten,
+- [x] 5.2 `todos.md` 29 und 30 auf `[x]` setzen mit Kurzsummary (Tests, Verhalten,
   Changename), Phasenkopf/Reihenfolge prüfen; `KONZEPT.md` §9 (Umsetzungsstand,
   Offene Datenqualität-Punkte) und §11 (M4-/Autoren-Zeile) aktualisieren. Verifikation:
   keine offenen „Autorenformate vereinheitlichen“-Aussage mehr; Verweise stimmen.
-- [ ] 5.3 Gesamtlauf `.venv/bin/python -m unittest discover -s tests` +
+- [x] 5.3 Gesamtlauf `.venv/bin/python -m unittest discover -s tests` +
   `.venv/bin/ruff check .` + `.venv/bin/ruff format --check .` +
   `openspec validate add-author-management --strict`; Commit, z. B.
   `docs: Todo 29 und 30 abgeschlossen - Autor:innen-Verwaltung`.

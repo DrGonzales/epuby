@@ -34,10 +34,21 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
   nach Autor oder Sprache und sortierst nach Titel, Autor oder Jahr. Die Filter
   zeigen jeweils, wie viele Bücher dazu passen.
 - **Ordnung machen:** Titel, Autor, Serie und Tags lassen sich direkt bearbeiten –
-  für ein einzelnes Buch oder für mehrere gleichzeitig. Mehrere Autor:innen
-  trennst du mit einem Semikolon (so bleibt ein Komma im Namen erhalten, z. B.
-  „Fanu, Sheridan le“). Deine Änderungen werden nur in der Bibliothek gespeichert;
-  die EPUB-Datei selbst bleibt unverändert.
+  für ein einzelnes Buch oder für mehrere gleichzeitig im Gruppen-Dialog
+  „Metadaten bearbeiten“. Mehrere Autor:innen trennst du mit einem Semikolon (so
+  bleibt ein Komma im Namen erhalten, z. B. „Fanu, Sheridan le“). Im Gruppen-Edit
+  werden Autor:innen standardmäßig ohne Dubletten hinzugefügt; bestehende
+  Autor:innen ersetzt nur die ausdrücklich aktivierte Option „Bestehende
+  Autor:innen ersetzen“ nach einer Warnung und zusätzlichen Bestätigung. Deine
+  Änderungen werden nur in der Bibliothek gespeichert; die EPUB-Datei selbst
+  bleibt unverändert.
+- **Autor:innen vereinheitlichen:** Über die Toolbar-Schaltfläche
+  „Autor:innen-Namen vereinheitlichen …“ wählst du einen vorhandenen Namen. Die
+  App schlägt erkannte Schreibweisen aus dem Bestand (z. B. „Kang, Han“ neben
+  „Han Kang“ oder abweichende Groß-/Kleinschreibung) sowie die Umwandlung
+  zwischen „Vorname Nachname“ und „Nachname, Vorname“ vor, zeigt eine Vorschau
+  der betroffenen Buchtitel und benennt erst nach ausdrücklicher Bestätigung in
+  der Datenbank um. Die EPUB-Dateien bleiben unverändert.
 - **Direkt lesen:** Ein eingebauter Lesemodus zeigt den Buchtext mit
   Kapitel-Navigation. Schriftgröße, Textbreite und Farbe (Hell, Sepia, Dunkel)
   stellst du nach Geschmack ein; die App merkt sich pro Buch, wo du zuletzt
@@ -204,7 +215,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (184)
+python -m unittest discover -s tests   # Tests (225)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
@@ -249,8 +260,13 @@ einmal mit `epuby` prüfen:
 2. **Massen-Export:** drei Bücher wählen → „Exportieren …“ → Zielordner; drei
    Kopien liegen dort, die Originale im Archiv sind unverändert, der Snack nennt
    die Anzahl. In der Detailansicht steht „Zuletzt exportiert“.
-3. **Gruppen-Edit:** Auswahl → „Bearbeiten“ → nur Tags ausfüllen → alle Bücher
-   tragen die Tags, die Serie bleibt unverändert; Suche nach einem Tag findet sie.
+3. **Gruppen-Edit:** Auswahl → „Bearbeiten“ → „Metadaten bearbeiten“: nur Tags
+   ausfüllen → alle Bücher tragen die Tags, Serie und Autor:innen bleiben
+   unverändert; Suche nach einem Tag findet sie. Autor:innen im Feld
+   „Autor:innen, mit Semikolon getrennt“ werden standardmäßig ohne Dubletten
+   hinzugefügt; die Checkbox „Bestehende Autor:innen ersetzen“ zeigt einen roten
+   Hinweis und „Übernehmen“ fragt vor dem Ersetzen nach („Abbrechen“ lässt alles
+   unverändert).
 4. **Kontextmenü:** Rechtsklick auf eine Kachel ohne Auswahl → Menü;
    „Internet-Suche: Titel“ öffnet den Browser; Rechtsklick auf ein ausgewähltes
    Buch → „Löschen …“ nennt die Anzahl der Auswahl.
@@ -281,6 +297,11 @@ einmal mit `epuby` prüfen:
    ändern die Schrift, `Strg+Links/Rechts` die Breite, `Strg+1/2/3` das Schema
    und `Alt+Hoch/Runter` die Temperatur. Tippen im Suchfeld löst keine Kürzel
    aus; offene Dialoge blockieren sie.
+11. **Autor:innen vereinheitlichen:** Toolbar-Schaltfläche „Autor:innen-Namen
+   vereinheitlichen …“ → „Bisheriger Name“ und „Zielname / Variante“ wählen; die
+   Vorschau listet die betroffenen Titel; „Umbenennen“ fragt mit Anzahl und
+   „Alt“ → „Neu“ nach. Danach ist der alte Name aus dem Autorfilter verschwunden
+   und der neue gewählt; die EPUB-Dateien sind unverändert.
 
 ### Build-&-Release-Checkliste
 
@@ -346,11 +367,11 @@ per `.gitignore` ausgeschlossen.
 epuby/
 ├── epuby/
 │   ├── core/        # epub.py (Metadaten/Cover), library.py (Sync/Export/Löschen),
-│   │                # naming.py, reader.py (Markdown-Lesemodus), config.py
+│   │                # authors.py (Autor:innen-Logik), naming.py, reader.py, config.py
 │   ├── db/          # schema.sql, repository.py (SQLite + FTS5)
 │   └── ui/          # app.py, context.py, shortcuts.py, theme.py
 │       ├── views/   # library (Raster/Liste), detail, reader
-│       └── components/  # about, books, context_menu, shortcuts, splash
+│       └── components/  # about, author_rename, books, context_menu, shortcuts, splash
 ├── epuby.py         # App-Starter (python epuby.py)
 ├── tests/           # unittest (core, db, config, ui-smoke)
 ├── resources/       # Jahreszeiten-Bilder (Splashscreen) + Anwendungs-Icon (icon.png/icon.ico)
