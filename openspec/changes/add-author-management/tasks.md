@@ -18,19 +18,19 @@
 
 ## 2. Datenbank und Bibliotheks-Service
 
-- [ ] 2.1 `Repository.rename_author(old, new)` implementieren: exakte Treffer über
+- [x] 2.1 `Repository.rename_author(old, new)` implementieren: exakte Treffer über
   `json_each(authors)`, Ersetzen mit Dublettenvermeidung, `author_sort`-Pflege in einer
   Transaktion (`with self.conn`), FTS per Trigger, Rückgabe der Anzahl; leere/identische
   Namen als No-op. Tests in `tests/test_epuby.py` für mehrere Bücher, Dubletten,
   unberührte andere Autoren, FTS neu/alt, `author_counts` und Rollback per
   fehlerauslösendem SQLite-Trigger. Verifikation: `unittest tests.test_epuby` grün.
-- [ ] 2.2 `Library.rename_author` ergänzen (inkl. EPUB-Hash unverändert) und
+- [x] 2.2 `Library.rename_author` ergänzen (inkl. EPUB-Hash unverändert) und
   `save_edits_many(..., authors=None, replace_authors=False)` um Autor:innen erweitern:
   Default Hinzufügen ohne Dubletten, explizites Ersetzen, leere Eingabe No-op,
   tatsächlich geänderte Bücher zählen, `author_sort` mitführen. Tests für
   Hinzufügen/Ersetzen/leer/Idempotenz/`author_sort`/FTS und unveränderte EPUB-Datei
   ergänzen. Verifikation: `unittest tests.test_epuby` grün.
-- [ ] 2.3 Gesamtlauf `unittest discover -s tests` + ruff; Commit, z. B.
+- [x] 2.3 Gesamtlauf `unittest discover -s tests` + ruff; Commit, z. B.
   `feat(core): atomare Autoren-Umbenennung und Gruppen-Edit für Autor:innen`.
 
 ## 3. UI: Dialog zum Vereinheitlichen von Autor:innen-Namen

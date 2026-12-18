@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from epuby.core.authors import append_authors, dedupe_authors, updated_author_sort
 from epuby.core.config import Config, load_config
 from epuby.core.epub import extract_cover, image_extension, read_metadata
 from epuby.core.naming import build_filename
@@ -311,26 +312,66 @@ class Library:
             tags=tags,
         )
 
-    def save_edits_many(
-        self, ids: list[int], series: str | None = None, tags: list[str] | None = None
-    ) -> int:
-        """Setzt Serie/Tags für mehrere Bücher; nur ausgefüllte Felder wirken.
+    def rename_author(self, old: str, new: str) -> int:
+        """Benennt einen exakten Autor:innennamen in allen Büchern der DB um."""
+        count = self.repo.rename_author(old, new)
+        if count:
+            log.info("Autor:in umbenannt: %s -> %s (%d Bücher)", old, new, count)
+        return count
 
-        Leere/None-Felder lassen bestehende Werte unverändert; Tags werden ersetzt
-        (nicht gemergt). Liefert die Anzahl geänderter Bücher.
+    def save_edits_many(
+        self,
+        ids: list[int],
+        series: str | None = None,
+        tags: list[str] | None = None,
+        authors: list[str] | None = None,
+        replace_authors: bool = False,
+    ) -> int:
+        """Setzt Serie/Tags und Autor:innen für mehrere Bücher.
+
+        Nur ausgefüllte Felder wirken; leere/None-Felder lassen bestehende Werte
+        unverändert. Tags werden ersetzt, Autor:innen standardmäßig ohne Dubletten
+        hinzugefügt oder mit ``replace_authors`` ersetzt. Liefert die Anzahl
+        tatsächlich geänderter Bücher.
         """
-        fields: dict = {}
-        if series is not None and series.strip():
-            fields["series"] = series.strip()
+        series_value = series.strip() if series is not None and series.strip() else None
+        tags_value = None
         if tags:
             cleaned = [t.strip() for t in tags if t.strip()]
             if cleaned:
-                fields["tags"] = cleaned
-        if not fields:
+                tags_value = cleaned
+        authors_value = None
+        if authors is not None:
+            cleaned_authors = dedupe_authors(authors)
+            if cleaned_authors:
+                authors_value = cleaned_authors
+        if series_value is None and tags_value is None and authors_value is None:
             return 0
+        changed = 0
         for book_id in ids:
-            self.repo.update_book(book_id, **fields)
-        return len(ids)
+            current = self.repo.get_book(book_id)
+            if not current:
+                continue
+            fields: dict = {}
+            if series_value is not None and current["series"] != series_value:
+                fields["series"] = series_value
+            if tags_value is not None and current["tags"] != tags_value:
+                fields["tags"] = tags_value
+            if authors_value is not None:
+                old_authors = current["authors"] or []
+                if replace_authors:
+                    new_authors = list(authors_value)
+                else:
+                    new_authors = append_authors(old_authors, authors_value)
+                if new_authors != old_authors:
+                    fields["authors"] = new_authors
+                    fields["author_sort"] = updated_author_sort(
+                        old_authors, current["author_sort"] or "", new_authors
+                    )
+            if fields:
+                self.repo.update_book(book_id, **fields)
+                changed += 1
+        return changed
 
     # ----------------------------------------------------------- Export
 

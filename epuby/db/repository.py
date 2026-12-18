@@ -9,6 +9,7 @@ import re
 import sqlite3
 from pathlib import Path
 
+from epuby.core.authors import replace_author, updated_author_sort
 from epuby.core.languages import canonical_language
 
 SCHEMA = Path(__file__).with_name("schema.sql")
@@ -118,6 +119,46 @@ class Repository:
     def get_book(self, book_id: int) -> dict | None:
         row = self.conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
         return _decode(row) if row else None
+
+    def rename_author(self, old: str, new: str) -> int:
+        """Benennt einen exakten Autor:innennamen atomar in allen Büchern um.
+
+        Dubletten in einer Autorenliste werden vermieden, ``author_sort`` wird
+        über den ersten Namen mitgeführt, FTS per Trigger aktualisiert. Liefert
+        die Anzahl geänderter Bücher.
+        """
+        if not old or not new or old == new:
+            return 0
+        rows = self.conn.execute(
+            "SELECT * FROM books WHERE EXISTS "
+            "(SELECT 1 FROM json_each(books.authors) WHERE value = ?)",
+            (old,),
+        ).fetchall()
+        if not rows:
+            return 0
+        changed = 0
+        with self.conn:
+            for row in rows:
+                old_authors = _decode(row)["authors"]
+                if not isinstance(old_authors, list):
+                    old_authors = []
+                new_authors = replace_author(old_authors, old, new)
+                if new_authors == old_authors:
+                    continue
+                author_sort = updated_author_sort(
+                    old_authors, row["author_sort"] or "", new_authors
+                )
+                self.conn.execute(
+                    "UPDATE books SET authors = ?, author_sort = ?, "
+                    "updated_at = datetime('now') WHERE id = ?",
+                    (
+                        json.dumps(new_authors, ensure_ascii=False),
+                        author_sort,
+                        row["id"],
+                    ),
+                )
+                changed += 1
+        return changed
 
     def delete_book(self, book_id: int) -> None:
         self.conn.execute("DELETE FROM books WHERE id = ?", (book_id,))

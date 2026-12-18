@@ -7,6 +7,7 @@ import base64
 import csv
 import io
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -125,6 +126,81 @@ class RepositoryTest(unittest.TestCase):
         self.repo.update_book(self.id, title="Der Ritter")
         self.assertEqual(len(self.repo.list_books(query="ritter")), 1)
         self.assertEqual(len(self.repo.list_books(query="drachenreiter")), 0)
+
+    def test_rename_author_updates_all_books_fts_and_sort(self):
+        self.repo.upsert_book(
+            {
+                "title": "Doppel",
+                "authors": ["Müller, Anna", "Kang, Han"],
+                "author_sort": "Müller, Anna",
+                "file_path": "doppel.epub",
+            }
+        )
+        changed = self.repo.rename_author("Kang, Han", "Han Kang")
+        self.assertEqual(changed, 2)
+        vegetarierin = self.repo.get_book(self.repo.list_books(query="vegetarierin")[0]["id"])
+        self.assertEqual(vegetarierin["authors"], ["Han Kang"])
+        self.assertEqual(vegetarierin["author_sort"], "Han Kang")
+        doppel = self.repo.list_books(query="doppel")[0]
+        self.assertEqual(doppel["authors"], ["Müller, Anna", "Han Kang"])
+        self.assertEqual(doppel["author_sort"], "Müller, Anna")
+        self.assertEqual(len(self.repo.list_books(author="Kang, Han")), 0)
+        self.assertEqual(len(self.repo.list_books(author="Han Kang")), 2)
+        self.assertEqual(len(self.repo.list_books(query="Kang")), 2)
+        self.assertEqual(self.repo.author_counts(), [("Han Kang", 2), ("Müller, Anna", 2)])
+
+    def test_rename_author_avoids_duplicate_in_same_book(self):
+        self.repo.upsert_book(
+            {
+                "title": "Zwei Namen",
+                "authors": ["Han Kang", "Müller, Anna", "Kang, Han"],
+                "author_sort": "Han Kang",
+                "file_path": "zwei.epub",
+            }
+        )
+        changed = self.repo.rename_author("Kang, Han", "Müller, Anna")
+        self.assertEqual(changed, 2)
+        book = self.repo.list_books(query="zwei")[0]
+        self.assertEqual(book["authors"], ["Han Kang", "Müller, Anna"])
+        self.assertEqual(book["author_sort"], "Han Kang")  # erster Name unverändert
+
+    def test_rename_author_exact_match_only_and_noop(self):
+        self.repo.upsert_book({"title": "Kurz", "authors": ["Han"], "file_path": "kurz.epub"})
+        self.repo.upsert_book({"title": "Lang", "authors": ["Han Kang"], "file_path": "lang.epub"})
+        self.assertEqual(self.repo.rename_author("Han", "Han"), 0)
+        self.assertEqual(self.repo.rename_author("", "X"), 0)
+        self.assertEqual(self.repo.rename_author("Niemand", "X"), 0)
+        self.assertEqual(self.repo.rename_author("Han", "Jin"), 1)
+        kurz = self.repo.list_books(query="kurz")[0]
+        lang = self.repo.list_books(query="lang")[0]
+        self.assertEqual(kurz["authors"], ["Jin"])
+        self.assertEqual(kurz["author_sort"], "Jin")
+        self.assertEqual(lang["authors"], ["Han Kang"])
+
+    def test_rename_author_fts_old_gone_new_found(self):
+        changed = self.repo.rename_author("Müller, Anna", "Anna Schmidt")
+        self.assertEqual(changed, 1)
+        self.assertEqual(len(self.repo.list_books(query="Schmidt")), 1)
+        self.assertEqual(len(self.repo.list_books(query="Müller")), 0)
+
+    def test_rename_author_rollback_is_atomic(self):
+        self.repo.upsert_book(
+            {
+                "title": "Zweite Müller",
+                "authors": ["Müller, Anna"],
+                "file_path": "zweite.epub",
+            }
+        )
+        self.repo.conn.execute(
+            "CREATE TRIGGER fail_rename BEFORE UPDATE ON books "
+            "WHEN NEW.title = 'Zweite Müller' "
+            "BEGIN SELECT RAISE(ABORT, 'boom'); END"
+        )
+        with self.assertRaises(sqlite3.DatabaseError):
+            self.repo.rename_author("Müller, Anna", "Anna Schmidt")
+        self.assertEqual(self.repo.get_book(self.id)["authors"], ["Müller, Anna"])
+        self.assertEqual(self.repo.list_books(query="zweite")[0]["authors"], ["Müller, Anna"])
+        self.assertEqual(len(self.repo.list_books(query="Schmidt")), 0)
 
     def test_delete_removes_from_fts(self):
         self.repo.delete_book(self.id)
@@ -527,6 +603,67 @@ class BulkOperationsTest(unittest.TestCase):
             self.assertEqual(b.series, "Saga X")  # unverändert
             self.assertEqual(b.tags, ["urlaub", "favorit"])  # ersetzt
         self.assertEqual(len(self.lib.books(query="urlaub")), 3)  # FTS sofort wirksam
+
+    def test_rename_author_in_library_keeps_epub_unchanged(self):
+        epub_paths = sorted(self.archive.glob("*.epub"))
+        before = {p.name: sha256_of(p) for p in epub_paths}
+        changed = self.lib.rename_author("Müller, Anna", "Anna Schmidt")
+        self.assertEqual(changed, 3)
+        for p in epub_paths:
+            self.assertEqual(sha256_of(p), before[p.name])
+        for book in self.lib.books():
+            self.assertEqual(book.authors, ["Anna Schmidt"])
+            self.assertEqual(book.author_sort, "Anna Schmidt")
+        self.assertEqual(self.lib.books(author="Müller, Anna"), [])
+        self.assertEqual(len(self.lib.books(author="Anna Schmidt")), 3)
+        self.assertEqual(len(self.lib.books(query="Schmidt")), 3)
+        self.assertEqual(len(self.lib.books(query="Müller")), 0)
+
+    def test_save_edits_many_authors_add_without_duplicates(self):
+        ids = [b.id for b in self.lib.books()]
+        changed = self.lib.save_edits_many(ids, authors=["Han Kang", "Müller, Anna", "Han Kang"])
+        self.assertEqual(changed, 3)
+        for book in self.lib.books():
+            self.assertEqual(book.authors, ["Müller, Anna", "Han Kang"])
+            self.assertEqual(book.author_sort, "Müller, Anna")
+        self.assertEqual(self.lib.save_edits_many(ids, authors=["Han Kang"]), 0)
+        for book in self.lib.books():
+            self.assertEqual(book.authors, ["Müller, Anna", "Han Kang"])
+
+    def test_save_edits_many_authors_replace_explicit_and_sort(self):
+        ids = [b.id for b in self.lib.books()]
+        first = ids[0]
+        self.lib.repo.update_book(first, authors=[], author_sort="")
+        changed = self.lib.save_edits_many(
+            ids, authors=["Anna Müller", "Han Kang", "Anna Müller"], replace_authors=True
+        )
+        self.assertEqual(changed, 3)
+        for book in self.lib.books():
+            self.assertEqual(book.authors, ["Anna Müller", "Han Kang"])
+            self.assertEqual(book.author_sort, "Anna Müller")
+        self.assertEqual(
+            self.lib.save_edits_many(
+                ids, authors=["Anna Müller", "Han Kang"], replace_authors=True
+            ),
+            0,
+        )
+        self.assertEqual(len(self.lib.books(query="Anna")), 3)
+
+    def test_save_edits_many_empty_authors_never_changes_even_with_replace(self):
+        ids = [b.id for b in self.lib.books()]
+        self.assertEqual(self.lib.save_edits_many(ids, authors=[], replace_authors=True), 0)
+        self.assertEqual(self.lib.save_edits_many(ids, authors=["  "], replace_authors=True), 0)
+        for book in self.lib.books():
+            self.assertEqual(book.authors, ["Müller, Anna"])
+
+    def test_save_edits_many_authors_only_unchanged_first_keeps_author_sort(self):
+        ids = [b.id for b in self.lib.books()]
+        self.lib.repo.update_book(ids[0], author_sort="Müller, Anna Sort")
+        changed = self.lib.save_edits_many(ids[:1], authors=["Han Kang"])
+        self.assertEqual(changed, 1)
+        book = self.lib.get(ids[0])
+        self.assertEqual(book.authors, ["Müller, Anna", "Han Kang"])
+        self.assertEqual(book.author_sort, "Müller, Anna Sort")
 
     def test_save_edits_many_empty_is_noop(self):
         ids = [b.id for b in self.lib.books()]
