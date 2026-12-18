@@ -334,7 +334,7 @@ Tests, größere als eigenes Todo/Change.
 Spec-getriebene Entwicklung mit [OpenSpec](https://openspec.dev) (CLI ≥ 2.4,
 `npm install -g @fission-ai/openspec`):
 
-- `openspec/specs/` – Baseline-Specs des Ist-Zustands (12 Fähigkeiten, z. B.
+- `openspec/specs/` – Baseline-Specs des Ist-Zustands (13 Fähigkeiten, z. B.
   `library-sync`, `export`, `reader`, `release`, `ci`, `keyboard-shortcuts`); Anforderungen mit WHEN/THEN-Szenarien.
 - `openspec/changes/` – geplante Änderungen als Proposal + Spec-Deltas + Design +
   Tasks; fertig implementierte Changes werden archiviert und mergen ihre Deltas
@@ -344,7 +344,7 @@ Spec-getriebene Entwicklung mit [OpenSpec](https://openspec.dev) (CLI ≥ 2.4,
   `/openspec-apply-change`, `/openspec-archive-change` u. a.
 - Nützlich: `openspec view` (Dashboard), `openspec list`, `openspec validate --all`.
 
-Alle bisherigen Changes sind implementiert und archiviert (u. a. Mehrfachauswahl/Massen-Export, Facetten-Zähler, Ordnerimport, Reader-Komfort/Zen, Sprachgruppierung, Tag-Releases, Tastenkürzel); die Deltas sind in den Baseline-Specs (12 Fähigkeiten).
+Alle bisherigen Changes sind implementiert und archiviert (u. a. Mehrfachauswahl/Massen-Export, Facetten-Zähler, Ordnerimport, Reader-Komfort/Zen, Sprachgruppierung, Autor:innen-Verwaltung, Tag-Releases, Tastenkürzel); die Deltas sind in den Baseline-Specs (13 Fähigkeiten).
 
 ### Commit-Konvention (Git)
 
