@@ -98,7 +98,7 @@
 
 ## 5. Integration und manuelle Prüfung
 
-- [ ] 5.1 Gesamtprüfung: `.venv/bin/python -m unittest discover -s tests`,
+- [x] 5.1 Gesamtprüfung: `.venv/bin/python -m unittest discover -s tests`,
   `.venv/bin/ruff check .`, `.venv/bin/ruff format --check .` und
   `openspec validate fix-ui-feedback --strict` müssen erfolgreich sein; alle
   Aufgaben 1–4 sind abgehakt und die Änderungen sind in Gruppen-Commits

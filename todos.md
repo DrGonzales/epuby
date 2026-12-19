@@ -84,7 +84,7 @@ Nach Phase H folgen **31 → 32**; danach ggf. der zurückgestellte Punkt 25 mit
 
 ## Quer laufend (kein eigener Rang)
 
-- [ ] **Unit-Tests für zentrale Komponenten** – 225 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, Backup/Restore, Runtime/LD_LIBRARY_PATH, Sprach-Mapping, About-Dialog, Tastenkürzel, Autor:innen-Logik/-Umbenennung, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature Tests mitliefern. *(orig #6)*
+- [ ] **Unit-Tests für zentrale Komponenten** – 262 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter, Konfig, Backup/Restore, Runtime/LD_LIBRARY_PATH, Sprach-Mapping, About-Dialog, Tastenkürzel, Fenstergröße, Autor:innen-Logik/-Umbenennung, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature Tests mitliefern. *(orig #6)*
 - [x] **prototype.py-Shim entfernen** (S) – ✅ 12.12.2026: `prototype.py` gelöscht; Smoke-Test prüft nur noch `epuby.py` und den Entry-Point; Verweise in README/KONZEPT/pyproject bereinigt.
 
 ## Entscheidung / optional
