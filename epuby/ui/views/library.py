@@ -17,7 +17,7 @@ import flet as ft
 from epuby.core.authors import format_authors, parse_authors
 from epuby.core.library import Book, import_csv
 from epuby.ui.components.author_rename import open_author_rename_dialog
-from epuby.ui.components.books import book_card, book_row
+from epuby.ui.components.books import BookItem, book_card, book_row
 from epuby.ui.components.context_menu import book_context_menu
 from epuby.ui.context import AppContext
 from epuby.ui.shortcuts import is_dialog_open, matches
@@ -56,6 +56,7 @@ class LibraryView:
         }
         self.total_covers = self.lib.repo.covers_count()
         self._search_focused = False
+        self._items: dict[int, BookItem] = {}
         self._build()
 
     # ------------------------------------------------------------- Aufbau
@@ -334,41 +335,61 @@ class LibraryView:
         _update(self.select_btn)
         self.refresh()
 
-    def _toggle_selection(self, b: Book) -> None:
+    def _toggle_selection(self, b: Book) -> bool:
         selected = self.state["selected"]
         if b.id in selected:
             selected.discard(b.id)
+            is_selected = False
         else:
             selected.add(b.id)
-        self.refresh()
+            is_selected = True
+        item = self._items.get(b.id)
+        if item is not None:
+            item.set_selected(is_selected)
+        self._refresh_selection_bar()
+        return is_selected
 
     def select_all_visible(self) -> None:
         self.state["selected"].update(b.id for b in self._shown_books())
-        self.refresh()
+        for item in self._items.values():
+            item.set_selected(True)
+        self._refresh_selection_bar()
 
     def clear_selection(self) -> None:
         self.state["selected"].clear()
-        self.refresh()
+        for item in self._items.values():
+            item.set_selected(False)
+        self._refresh_selection_bar()
 
     def _selected_books(self) -> list[Book]:
         """Frische Book-Objekte der Auswahl (DB ist Quelle der Wahrheit)."""
         ids = self.state["selected"]
         return [b for b in self.lib.books() if b.id in ids]
 
-    def _menu_for(self, control: ft.Control, b: Book) -> ft.Control:
-        """Rechtsklick-Menü; Scope = Auswahl, wenn das angeklickte Buch dazugehört."""
-        in_selection = b.id in self.state["selected"]
-        books = self._selected_books() if in_selection else []
-        if not books:
-            books = [b]
+    def _context_books(self, b: Book) -> list[Book]:
+        """Scope beim Klick: Auswahl, wenn das angeklickte Buch dazugehört."""
+        if b.id in self.state["selected"]:
+            books = self._selected_books()
+            if books:
+                return books
+        return [b]
+
+    def _edit_context(self, b: Book) -> None:
+        books = self._context_books(b)
+        if len(books) > 1:
+            self._edit_books(books)
+        else:
+            self.on_open_detail(books[0] if books else b)
+
+    def _menu_for(self, item: BookItem, b: Book) -> ft.Control:
+        """Rechtsklick-Menü; Scope wird erst beim Klick aus der Auswahl gelöst."""
         return book_context_menu(
-            control,
+            item,
             b,
-            on_export=lambda book: self._export_books(books),
-            on_delete=lambda book: self._delete_books(books),
-            on_edit=lambda book: (
-                self._edit_books(books) if len(books) > 1 else self.on_open_detail(book)
-            ),
+            page=self.ctx.page,
+            on_export=lambda book: self._export_books(self._context_books(b)),
+            on_delete=lambda book: self._delete_books(self._context_books(b)),
+            on_edit=lambda book: self._edit_context(b),
         )
 
     def _refresh_selection_bar(self) -> None:
@@ -828,37 +849,37 @@ class LibraryView:
         selected = self.state["selected"]
         self.grid.visible = self.state["grid"]
         self.list_view.visible = not self.state["grid"]
-        # Nur die aktive Ansicht neu bauen; gezielte Updates statt page.update()
+        # Nur die aktive Ansicht neu bauen; Auswahl-Updates laufen über Handles.
+        items: dict[int, BookItem] = {}
         if self.state["grid"]:
-            self.grid.controls = [
-                self._menu_for(
-                    book_card(
-                        b,
-                        self.on_open_detail,
-                        on_toggle=self._toggle_selection,
-                        select_mode=mode,
-                        selected=b.id in selected,
-                    ),
+            grid_controls: list[ft.Control] = []
+            for b in shown:
+                item = book_card(
                     b,
+                    self.on_open_detail,
+                    on_toggle=self._toggle_selection,
+                    select_mode=mode,
+                    selected=b.id in selected,
                 )
-                for b in shown
-            ]
+                items[b.id] = item
+                grid_controls.append(self._menu_for(item, b))
+            self.grid.controls = grid_controls
         else:
-            self.list_view.controls = [
-                self._menu_for(
-                    book_row(
-                        b,
-                        self.on_open_detail,
-                        self.on_open_reader,
-                        self.ctx.export_book,
-                        on_toggle=self._toggle_selection,
-                        select_mode=mode,
-                        selected=b.id in selected,
-                    ),
+            list_controls: list[ft.Control] = []
+            for b in shown:
+                item = book_row(
                     b,
+                    self.on_open_detail,
+                    self.on_open_reader,
+                    self.ctx.export_book,
+                    on_toggle=self._toggle_selection,
+                    select_mode=mode,
+                    selected=b.id in selected,
                 )
-                for b in shown
-            ]
+                items[b.id] = item
+                list_controls.append(self._menu_for(item, b))
+            self.list_view.controls = list_controls
+        self._items = items
         _update(self.grid)
         _update(self.list_view)
         self._refresh_selection_bar()

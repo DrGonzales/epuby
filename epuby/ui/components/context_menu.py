@@ -13,6 +13,7 @@ from urllib.parse import quote_plus
 import flet as ft
 
 from epuby.core.library import Book
+from epuby.ui.components.books import BookItem
 
 SEARCH_URL = "https://www.google.com/search?q={query}"
 
@@ -30,17 +31,20 @@ def open_internet_search(term: str) -> str:
 
 
 def book_context_menu(
-    content: ft.Control,
+    item: BookItem | ft.Control,
     book: Book,
     *,
-    on_export: Callable[[Book], None],
+    page: ft.Page | None = None,
+    on_export: Callable[[Book], object],
     on_delete: Callable[[Book], None],
     on_edit: Callable[[Book], None],
 ) -> ft.Control:
-    """Wrappt eine Kachel/Zeile in ein Rechtsklick-Menü.
+    """Wrappt eine Kachel/Zeile in ein Rechtsklick-Menü mit getrennten Taps.
 
     ``on_export``/``on_delete``/``on_edit`` bekommen das angeklickte Buch und
     werden vom Aufrufer auf die Auswahl erweitert, wenn das Buch dazugehört.
+    Der Primärtap kommt aus dem ``BookItem``; der Sekundärtap öffnet nur das
+    Menü an der Zeigerposition und ändert nie die Auswahl.
     """
     items = [
         ft.PopupMenuItem(
@@ -69,8 +73,31 @@ def book_context_menu(
             on_click=lambda e: open_internet_search(book.authors_text),
         ),
     ]
-    return ft.ContextMenu(
-        content=content,
-        secondary_items=items,
-        secondary_trigger=ft.ContextMenuTrigger.DOWN,
+
+    if isinstance(item, BookItem):
+        control, primary = item.control, item.on_primary
+    else:
+        control, primary = item, None
+
+    menu: ft.ContextMenu | None = None
+
+    def open_secondary(e) -> None:
+        if menu is None:
+            return
+        target_page = page or getattr(getattr(e, "control", None), "page", None)
+        target_page = target_page or getattr(control, "page", None)
+        if target_page is None:
+            return
+        target_page.run_task(menu.open, global_position=getattr(e, "global_position", None))
+
+    detector = ft.GestureDetector(
+        content=control,
+        on_tap=(lambda e: primary()) if primary is not None else None,
+        on_secondary_tap_up=open_secondary,
     )
+    menu = ft.ContextMenu(
+        content=detector,
+        items=items,
+        secondary_trigger=None,
+    )
+    return menu

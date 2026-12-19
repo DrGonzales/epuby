@@ -2,14 +2,14 @@
 
 ## 1. Todo 33 – Rechtsklick und gezielte Auswahlupdates
 
-- [ ] 1.1 `epuby/ui/components/books.py` und `context_menu.py` auf getrennte
+- [x] 1.1 `epuby/ui/components/books.py` und `context_menu.py` auf getrennte
   Primär-/Sekundärtaps umstellen: Karten/Zeilen liefern Inhalt plus Handle
   (`Control` + `set_selected`), der Kontextmenü-Wrapper öffnet das Menü nur über
   den Sekundärtap an der Zeigerposition (`secondary_trigger=None`, `open` per
   `page.run_task`), Checkbox und Zeilen-Buttons behalten eigene Handler.
   Verifiziert mit Smoke-Tests, die Primärtap, Sekundärtap und Button-Klick
   getrennt prüfen.
-- [ ] 1.2 `epuby/ui/views/library.py` auf dynamische Menü-Scopes und gezielte
+- [x] 1.2 `epuby/ui/views/library.py` auf dynamische Menü-Scopes und gezielte
   Updates umstellen: Menüaktionen lösen `state["selected"]` erst beim Klick auf,
   `_toggle_selection`/`select_all_visible`/`clear_selection` aktualisieren nur
   betroffene Handles und die Auswahl-Leiste, `refresh()` pflegt die Handle-Map.
@@ -17,11 +17,11 @@
   (ausgewählt/nicht ausgewählt/Einzelbuch), Metadaten-Dialog in der
   Mehrfachauswahl, unveränderte Control-Identität der übrigen Kacheln und
   Bereinigung gelöschter IDs.
-- [ ] 1.3 Dokumentation: `KONZEPT.md` um den Stand zu Rechtsklick/gezielten
+- [x] 1.3 Dokumentation: `KONZEPT.md` um den Stand zu Rechtsklick/gezielten
   Auswahlupdates ergänzen, `todos.md` Todo 33 abhaken und den manuellen
   GUI-Prüfpunkt in `README.md` ergänzen. Verifiziert durch Diff-Prüfung der
   genannten Dateien.
-- [ ] 1.4 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s tests`
+- [x] 1.4 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s tests`
   sowie `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .` müssen mit
   Exit-Code 0 durchlaufen; danach Conventional Commit
   `fix(ui): Rechtsklick bei Mehrfachauswahl stabilisieren`.

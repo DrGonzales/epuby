@@ -3,11 +3,33 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import flet as ft
 
 from epuby.core.library import Book
 from epuby.ui.theme import SEED
+
+
+def _update(control: ft.Control) -> None:
+    """Update nur, wenn der Control am Page-Baum hängt (headless-tolerant)."""
+    if getattr(control, "parent", None) is not None:
+        control.update()
+
+
+@dataclass
+class BookItem:
+    """Gerenderte Kachel/Zeile samt Handle für gezielte Auswahl-Updates."""
+
+    control: ft.Control
+    checkbox: ft.Checkbox | None
+    on_primary: Callable[[], None]
+
+    def set_selected(self, selected: bool) -> None:
+        if self.checkbox is None:
+            return
+        self.checkbox.value = selected
+        _update(self.checkbox)
 
 
 def cover_widget(b: Book, height: float | None = None) -> ft.Control:
@@ -35,86 +57,89 @@ def cover_widget(b: Book, height: float | None = None) -> ft.Control:
 def book_card(
     b: Book,
     on_open: Callable[[Book], None],
-    on_toggle: Callable[[Book], None] | None = None,
+    on_toggle: Callable[[Book], object] | None = None,
     select_mode: bool = False,
     selected: bool = False,
-) -> ft.Control:
+) -> BookItem:
     # Cover expand=True + fester Textblock: Text läuft nie über die Kachelränder,
     # auch wenn die Spalten schmaler werden (Todo 6/7).
     # STRETCH: Cover füllt die Kachelbreite, Bild sitzt zentriert (nicht linksbündig).
     cover: ft.Control = cover_widget(b)
+    checkbox: ft.Checkbox | None = None
     if select_mode:
+        checkbox = ft.Checkbox(
+            value=selected,
+            on_change=lambda e: on_toggle(b) if on_toggle else None,
+        )
         # Checkbox als Overlay oben rechts; Tap auf die Kachel toggelt ebenfalls
         cover = ft.Stack(
             [
                 cover_widget(b),
-                ft.Container(
-                    top=8,
-                    right=8,
-                    content=ft.Checkbox(
-                        value=selected,
-                        on_change=lambda e: on_toggle(b) if on_toggle else None,
-                    ),
-                ),
+                ft.Container(top=8, right=8, content=checkbox),
             ],
             expand=True,
         )
-    return ft.GestureDetector(
-        on_tap=lambda e: on_toggle(b) if select_mode and on_toggle else on_open(b),
-        content=ft.Card(
-            elevation=2,
-            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            content=ft.Column(
-                [
-                    cover,
-                    ft.Container(
-                        padding=14,
-                        content=ft.Column(
-                            [
-                                ft.Text(
-                                    b.title,
-                                    size=14,
-                                    weight=ft.FontWeight.W_600,
-                                    max_lines=2,
-                                    overflow=ft.TextOverflow.ELLIPSIS,
-                                ),
-                                ft.Text(
-                                    b.authors_text,
-                                    size=12,
-                                    color=ft.Colors.ON_SURFACE_VARIANT,
-                                    max_lines=1,
-                                    overflow=ft.TextOverflow.ELLIPSIS,
-                                ),
-                                ft.Row(
-                                    [
-                                        ft.Container(
-                                            content=ft.Text(b.language.upper(), size=10),
-                                            bgcolor=ft.Colors.with_opacity(0.15, SEED),
-                                            padding=ft.Padding.symmetric(horizontal=6, vertical=1),
-                                            border_radius=6,
-                                        ),
-                                        ft.Text(
-                                            b.year,
-                                            size=11,
-                                            color=ft.Colors.ON_SURFACE_VARIANT,
-                                            expand=True,
-                                            max_lines=1,
-                                            overflow=ft.TextOverflow.ELLIPSIS,
-                                            text_align=ft.TextAlign.RIGHT,
-                                        ),
-                                    ],
-                                    spacing=6,
-                                ),
-                            ],
-                            spacing=6,
-                        ),
+
+    def on_primary() -> None:
+        if select_mode and on_toggle:
+            on_toggle(b)
+        else:
+            on_open(b)
+
+    control = ft.Card(
+        elevation=2,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        content=ft.Column(
+            [
+                cover,
+                ft.Container(
+                    padding=14,
+                    content=ft.Column(
+                        [
+                            ft.Text(
+                                b.title,
+                                size=14,
+                                weight=ft.FontWeight.W_600,
+                                max_lines=2,
+                                overflow=ft.TextOverflow.ELLIPSIS,
+                            ),
+                            ft.Text(
+                                b.authors_text,
+                                size=12,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                                max_lines=1,
+                                overflow=ft.TextOverflow.ELLIPSIS,
+                            ),
+                            ft.Row(
+                                [
+                                    ft.Container(
+                                        content=ft.Text(b.language.upper(), size=10),
+                                        bgcolor=ft.Colors.with_opacity(0.15, SEED),
+                                        padding=ft.Padding.symmetric(horizontal=6, vertical=1),
+                                        border_radius=6,
+                                    ),
+                                    ft.Text(
+                                        b.year,
+                                        size=11,
+                                        color=ft.Colors.ON_SURFACE_VARIANT,
+                                        expand=True,
+                                        max_lines=1,
+                                        overflow=ft.TextOverflow.ELLIPSIS,
+                                        text_align=ft.TextAlign.RIGHT,
+                                    ),
+                                ],
+                                spacing=6,
+                            ),
+                        ],
+                        spacing=6,
                     ),
-                ],
-                spacing=0,
-                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-            ),
+                ),
+            ],
+            spacing=0,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         ),
     )
+    return BookItem(control=control, checkbox=checkbox, on_primary=on_primary)
 
 
 def book_row(
@@ -122,10 +147,10 @@ def book_row(
     on_open: Callable[[Book], None],
     on_read: Callable[[Book], None],
     on_export: Callable[[Book], None],
-    on_toggle: Callable[[Book], None] | None = None,
+    on_toggle: Callable[[Book], object] | None = None,
     select_mode: bool = False,
     selected: bool = False,
-) -> ft.Control:
+) -> BookItem:
     cover = (
         ft.Image(
             src=b.cover_src,
@@ -139,19 +164,21 @@ def book_row(
         else ft.Icon(ft.Icons.BOOK, size=44)
     )
     leading: ft.Control = cover
+    checkbox: ft.Checkbox | None = None
     if select_mode:
-        leading = ft.Row(
-            [
-                ft.Checkbox(
-                    value=selected,
-                    on_change=lambda e: on_toggle(b) if on_toggle else None,
-                ),
-                cover,
-            ],
-            spacing=8,
-            tight=True,
+        checkbox = ft.Checkbox(
+            value=selected,
+            on_change=lambda e: on_toggle(b) if on_toggle else None,
         )
-    return ft.ListTile(
+        leading = ft.Row([checkbox, cover], spacing=8, tight=True)
+
+    def on_primary() -> None:
+        if select_mode and on_toggle:
+            on_toggle(b)
+        else:
+            on_open(b)
+
+    control = ft.ListTile(
         leading=leading,
         content_padding=ft.Padding.symmetric(horizontal=12, vertical=6),
         title=ft.Text(b.title, size=14, weight=ft.FontWeight.W_600),
@@ -167,5 +194,5 @@ def book_row(
             spacing=4,
             tight=True,
         ),
-        on_click=lambda e: on_toggle(b) if select_mode and on_toggle else on_open(b),
     )
+    return BookItem(control=control, checkbox=checkbox, on_primary=on_primary)

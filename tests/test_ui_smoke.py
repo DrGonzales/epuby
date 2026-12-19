@@ -721,6 +721,17 @@ class SelectionTest(unittest.TestCase):
         class StubPage:
             def __init__(self):
                 self.services = []
+                self.dialogs = []
+
+            def show_dialog(self, dialog):
+                self.dialogs.append(dialog)
+
+            def pop_dialog(self):
+                if self.dialogs:
+                    self.dialogs.pop()
+
+            def update(self):
+                pass
 
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
@@ -799,6 +810,91 @@ class SelectionTest(unittest.TestCase):
         self.assertFalse(self.view.delete_sel_btn.disabled)
         self.view.clear_selection()
         self.assertTrue(self.view.delete_sel_btn.disabled)
+
+    def test_toggle_updates_only_affected_item_without_rebuild(self):
+        books = self._books()
+        self.view.toggle_select_mode()
+        first, second = self.view.grid.controls[0], self.view.grid.controls[1]
+        alpha = books["Alpha"]
+        self.view._toggle_selection(alpha)
+        self.assertIs(self.view.grid.controls[0], first)
+        self.assertIs(self.view.grid.controls[1], second)
+        self.assertEqual(self.view.selection_count.value, "1 ausgewählt")
+        self.assertTrue(self.view._items[alpha.id].checkbox.value)
+        self.assertFalse(self.view._items[books["Beta"].id].checkbox.value)
+
+        self.view.clear_selection()
+        self.assertIs(self.view.grid.controls[0], first)
+        self.assertFalse(self.view._items[alpha.id].checkbox.value)
+        self.view.select_all_visible()
+        self.assertIs(self.view.grid.controls[0], first)
+        self.assertTrue(all(item.checkbox.value for item in self.view._items.values()))
+
+    def test_secondary_tap_opens_menu_without_toggling_selection(self):
+        from types import SimpleNamespace
+
+        import flet as ft
+
+        self.view.toggle_select_mode()
+        menu = self.view.grid.controls[0]
+        gesture = menu.content
+        self.assertIsInstance(gesture, ft.GestureDetector)
+        calls = []
+        self.ctx.page.run_task = lambda handler, *args, **kwargs: calls.append(
+            (handler, args, kwargs)
+        )
+        gesture.on_secondary_tap_up(SimpleNamespace(global_position=None))
+        self.assertEqual(self.view.state["selected"], set())
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1:], ((), {"global_position": None}))
+
+        gesture.on_tap(None)
+        alpha = self._books()["Alpha"]
+        self.assertEqual(self.view.state["selected"], {alpha.id})
+        self.assertTrue(self.view._items[alpha.id].checkbox.value)
+
+    def test_menu_scope_follows_selection_without_rebuild(self):
+        books = self._books()
+        self.view.toggle_select_mode()
+        alpha, beta = books["Alpha"], books["Beta"]
+        self.view._toggle_selection(alpha)
+        menu = self.view.grid.controls[0]
+        _find_menu_item(menu, "Löschen …").on_click(None)
+        self.assertIn("1 Buch löschen?", _all_texts(self.ctx.page.dialogs[-1]))
+        self.ctx.page.pop_dialog()
+
+        self.view._toggle_selection(beta)
+        self.assertIs(self.view.grid.controls[0], menu)
+        _find_menu_item(menu, "Löschen …").on_click(None)
+        self.assertIn("2 Bücher löschen?", _all_texts(self.ctx.page.dialogs[-1]))
+        self.ctx.page.pop_dialog()
+
+    def test_row_buttons_keep_their_own_handlers(self):
+        import flet as ft
+
+        from epuby.ui.components.books import book_row
+
+        book = self.lib.books()[0]
+        calls = []
+        item = book_row(
+            book,
+            lambda b: calls.append(("open", b.id)),
+            lambda b: calls.append(("read", b.id)),
+            lambda b: calls.append(("export", b.id)),
+            on_toggle=lambda b: calls.append(("toggle", b.id)),
+            select_mode=True,
+        )
+        buttons = {
+            c.tooltip: c for c in item.control.trailing.controls if isinstance(c, ft.IconButton)
+        }
+        buttons["Lesen"].on_click(None)
+        buttons["Exportieren …"].on_click(None)
+        self.assertEqual(calls, [("read", book.id), ("export", book.id)])
+
+        item.set_selected(True)
+        self.assertTrue(item.checkbox.value)
+        item.on_primary()
+        self.assertEqual(calls[-1], ("toggle", book.id))
 
 
 class UiLibraryBase(unittest.TestCase):
@@ -1826,7 +1922,7 @@ def _find_dropdown(control, label: str):
 
 
 def _find_menu_item(menu, label: str):
-    for item in menu.secondary_items:
+    for item in menu.items:
         if item.content == label:
             return item
     raise AssertionError(f"Menüeintrag {label!r} nicht gefunden")
@@ -1850,7 +1946,7 @@ class ContextMenuTest(UiLibraryBase):
         )
         self.assertIsInstance(menu, ft.ContextMenu)
         self.assertEqual(
-            [item.content for item in menu.secondary_items],
+            [item.content for item in menu.items],
             [
                 "Exportieren …",
                 "Löschen …",
@@ -1859,6 +1955,7 @@ class ContextMenuTest(UiLibraryBase):
                 "Internet-Suche: Autor",
             ],
         )
+        self.assertIsNone(menu.secondary_trigger)
         self.assertEqual(
             search_url("Der Drachenreiter"),
             "https://www.google.com/search?q=Der+Drachenreiter",
@@ -1903,6 +2000,31 @@ class ContextMenuTest(UiLibraryBase):
         menu = self.view.grid.controls[1]
         _find_menu_item(menu, "Metadaten bearbeiten …").on_click(None)
         self.assertEqual([b.id for b in opened], [books[1].id])
+
+    def test_edit_scope_opens_group_dialog_for_selection(self):
+        books = self.lib.books()
+        self.view.state["selected"] = {books[0].id, books[1].id}
+        self.view.refresh()
+        menu = self.view.grid.controls[0]
+        _find_menu_item(menu, "Metadaten bearbeiten …").on_click(None)
+        self.assertIn("Metadaten bearbeiten (2 ausgewählt)", _all_texts(self.page.dialogs[-1]))
+        self.assertEqual(self.view.state["selected"], {books[0].id, books[1].id})
+        self.page.pop_dialog()
+
+    def test_delete_cleans_removed_id_and_handles(self):
+        import flet as ft
+
+        books = self.lib.books()
+        deleted_id = books[0].id
+        self.view.state["selected"] = {deleted_id, books[1].id}
+        self.view.refresh()
+        menu = self.view.grid.controls[0]
+        _find_menu_item(menu, "Löschen …").on_click(None)
+        _find_button(self.page.dialogs[-1], "Löschen").on_click(None)
+        self.assertNotIn(deleted_id, self.view.state["selected"])
+        self.assertNotIn(deleted_id, self.view._items)
+        self.assertEqual(len(self.view.grid.controls), 1)
+        self.assertTrue(all(isinstance(c, ft.ContextMenu) for c in self.view.grid.controls))
 
     def test_export_from_menu_uses_single_flow(self):
         books = self.lib.books()

@@ -269,7 +269,11 @@ einmal mit `epuby` prüfen:
    unverändert).
 4. **Kontextmenü:** Rechtsklick auf eine Kachel ohne Auswahl → Menü;
    „Internet-Suche: Titel“ öffnet den Browser; Rechtsklick auf ein ausgewähltes
-   Buch → „Löschen …“ nennt die Anzahl der Auswahl.
+   Buch → Menü öffnet sich an der Zeigerposition, die Auswahl bleibt unverändert;
+   „Löschen …“ nennt die Anzahl der Auswahl, „Metadaten bearbeiten …“ öffnet bei
+   mehreren ausgewählten Büchern den Gruppen-Dialog (bei genau einem die
+   Detailansicht). Anklicken der Checkbox oder einer Kachel toggelt nur diese
+   Auswahl sichtbar, ohne die übrigen Kacheln neu aufzubauen.
 5. **Mehrfach-Löschen:** bestätigen → Bücher verschwinden, Dateien liegen in
    `~/epuby/archive/.trash/`; „Abbrechen“ lässt alles unverändert.
 6. **Detailansicht:** „Zuletzt exportiert“ zeigt Datum/Uhrzeit bzw. „–“;
