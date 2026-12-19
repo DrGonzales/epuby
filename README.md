@@ -152,9 +152,12 @@ Schaltflächen nennen ihr Kürzel ebenfalls.
 | Reader | `Strg+1` / `Strg+2` / `Strg+3` | Farbschema Hell / Sepia / Dunkel |
 | Reader | `Alt+Hoch` / `Alt+Runter` | Temperatur wärmer / kälter |
 | Bibliothek, Reader | `F1` | Tastenkürzel-Überblick öffnen |
+| Dialoge | `Esc` | Obersten modalen Dialog schließen (Import-Fortschritt ausgenommen) |
 
 Solange ein modaler Dialog offen ist, lösen die Kürzel nicht aus (dialogeigene
-Kürzel wie `Strg+S` im Detail-Dialog ausgenommen). Bei fokussiertem Suchfeld
+Kürzel wie `Strg+S` im Detail-Dialog ausgenommen); `Esc` schließt den obersten
+Dialog wie „Abbrechen“/„Schließen“ – verschachtelte Rückfragen zuerst, der
+Import-Fortschritt bleibt geöffnet. Bei fokussiertem Suchfeld
 bleibt die Texteingabe unangetastet – nur `Strg+F` und `F1` wirken. Natives
 Scrollen im Reader (`Bild auf/ab`, `Leertaste`, Pfeiltasten) bleibt unverändert.
 
@@ -300,7 +303,10 @@ einmal mit `epuby` prüfen:
    `Alt+Links/Rechts` das Kapitel, `F11`/`Esc` schalten Zen, `Strg+Plus/Minus`
    ändern die Schrift, `Strg+Links/Rechts` die Breite, `Strg+1/2/3` das Schema
    und `Alt+Hoch/Runter` die Temperatur. Tippen im Suchfeld löst keine Kürzel
-   aus; offene Dialoge blockieren sie.
+   aus; offene Dialoge blockieren sie. `Esc` schließt den obersten offenen
+   Dialog (z. B. erst die Lösch-Rückfrage, dann das Detail) und stellt danach
+   die Bibliothekskürzel wieder her; der Import-Fortschritt bleibt bei `Esc`
+   geöffnet, eine Snackbar allein blockiert `Esc` im Auswahlmodus nicht.
 11. **Autor:innen vereinheitlichen:** Toolbar-Schaltfläche „Autor:innen-Namen
    vereinheitlichen …“ → „Bisheriger Name“ und „Zielname / Variante“ wählen; die
    Vorschau listet die betroffenen Titel; „Umbenennen“ fragt mit Anzahl und

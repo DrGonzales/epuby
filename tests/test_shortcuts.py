@@ -95,6 +95,7 @@ class ShortcutMatchingTest(unittest.TestCase):
             ("library", shortcuts.LIBRARY_SHORTCUTS),
             ("detail", shortcuts.DETAIL_SHORTCUTS),
             ("reader", shortcuts.READER_SHORTCUTS),
+            ("dialogs", shortcuts.DIALOG_SHORTCUTS),
         ):
             with self.subTest(keymap=name):
                 self.assertTrue(keymap)
@@ -118,6 +119,10 @@ class ShortcutMatchingTest(unittest.TestCase):
         self.assertIn("Strg+Shift+A", library_combos)
         self.assertIn("Strg+Shift+L", library_combos)
         self.assertIn("F1", library_combos)
+        self.assertEqual(
+            [key for entry in shortcuts.DIALOG_SHORTCUTS for key in entry.keys],
+            ["Esc"],
+        )
 
 
 class DialogGuardTest(unittest.TestCase):
@@ -158,6 +163,56 @@ class DialogGuardTest(unittest.TestCase):
         self.assertIsNone(shortcuts.active_dialog(page))
         page.dialogs.append(alert)
         self.assertIs(shortcuts.active_dialog(page), alert)
+
+    def _stub_page(self, *dialogs):
+        class StubPage:
+            def __init__(self):
+                self.dialogs = list(dialogs)
+                self.pops = 0
+
+            def pop_dialog(self):
+                self.pops += 1
+                if self.dialogs:
+                    self.dialogs.pop()
+
+        return StubPage()
+
+    def test_handle_dialog_escape_closes_topmost_only(self):
+        detail = ft.AlertDialog(title=ft.Text("Detail"))
+        confirm = ft.AlertDialog(title=ft.Text("Löschen?"))
+        page = self._stub_page(detail, confirm)
+        self.assertTrue(shortcuts.handle_dialog_escape(page, event("Escape")))
+        self.assertEqual(page.dialogs, [detail])
+        self.assertEqual(page.pops, 1)
+        self.assertTrue(shortcuts.handle_dialog_escape(page, event("Escape")))
+        self.assertEqual(page.dialogs, [])
+        self.assertEqual(page.pops, 2)
+
+    def test_handle_dialog_escape_uses_custom_callback(self):
+        calls = []
+        dialog = ft.AlertDialog(title=ft.Text("Detail"), data={"esc": lambda: calls.append(True)})
+        page = self._stub_page(dialog)
+        self.assertTrue(shortcuts.handle_dialog_escape(page, event("Escape")))
+        self.assertEqual(calls, [True])
+        self.assertEqual(page.pops, 0)
+        self.assertEqual(page.dialogs, [dialog])
+
+    def test_handle_dialog_escape_respects_disabled_marker(self):
+        dialog = ft.AlertDialog(title=ft.Text("Import"), data={"esc": False})
+        page = self._stub_page(dialog)
+        self.assertTrue(shortcuts.handle_dialog_escape(page, event("Escape")))
+        self.assertEqual(page.pops, 0)
+        self.assertEqual(page.dialogs, [dialog])
+
+    def test_handle_dialog_escape_ignores_snackbar_and_other_keys(self):
+        page = self._stub_page(ft.SnackBar(ft.Text("Hinweis")))
+        self.assertFalse(shortcuts.handle_dialog_escape(page, event("Escape")))
+        self.assertEqual(page.pops, 0)
+
+        dialog = ft.AlertDialog(title=ft.Text("Dialog"))
+        page = self._stub_page(dialog)
+        self.assertFalse(shortcuts.handle_dialog_escape(page, event("a", ctrl=True)))
+        self.assertEqual(page.dialogs, [dialog])
 
 
 if __name__ == "__main__":

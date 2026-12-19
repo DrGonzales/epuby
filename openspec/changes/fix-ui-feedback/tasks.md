@@ -47,13 +47,13 @@
 
 ## 3. Todo 35 – Dialoge mit Esc schließen
 
-- [ ] 3.1 `epuby/ui/shortcuts.py` um den zentralen Esc-Helfer erweitern:
+- [x] 3.1 `epuby/ui/shortcuts.py` um den zentralen Esc-Helfer erweitern:
   obersten offenen `AlertDialog` über `active_dialog` ermitteln, optionalen
   Schließen-Callback bzw. „Esc deaktiviert“-Marker in `dialog.data` auswerten,
   sonst `page.pop_dialog()`; `DIALOG_SHORTCUTS` mit `Esc` anlegen. Verifiziert in
   `tests/test_shortcuts.py` für obersten Dialog, Snackbar ignoriert, Standard-
   Pop, eigenen Callback und deaktivierten Import-Fortschritt.
-- [ ] 3.2 Dialog- und Handler-Integration: Detail-Dialog registriert sein
+- [x] 3.2 Dialog- und Handler-Integration: Detail-Dialog registriert sein
   vorhandenes `close` (Keyboard-Handler-Wiederherstellung + Pop), der
   Import-Fortschrittsdialog wird als nicht per `Esc` schließbar markiert;
   App-Bibliotheks-, `LibraryView`-, Detail- und Reader-Handler rufen den Helfer
@@ -63,10 +63,10 @@
   Reader mit Dialog (Zen bleibt), About/Shortcuts, Autor:innen-Dialog,
   Import-Ergebnis, Import-Fortschritt bleibt offen und Snackbar blockiert `Esc`
   im Auswahlmodus nicht.
-- [ ] 3.3 Dokumentation: Tastenkürzel-Abschnitt in `KONZEPT.md` und `README.md`
+- [x] 3.3 Dokumentation: Tastenkürzel-Abschnitt in `KONZEPT.md` und `README.md`
   um `Esc` für Dialoge ergänzen, `todos.md` Todo 35 abhaken und die
   GUI-Prüfpunkte notieren. Verifiziert durch Diff-Prüfung der genannten Dateien.
-- [ ] 3.4 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s tests`
+- [x] 3.4 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s tests`
   sowie `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .` müssen mit
   Exit-Code 0 durchlaufen; danach Conventional Commit
   `feat(ui): Dialoge per Esc schließen`.

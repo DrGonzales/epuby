@@ -25,7 +25,7 @@ from epuby.ui.components.about import build_about_dialog, version_label
 from epuby.ui.components.shortcuts import build_shortcuts_dialog
 from epuby.ui.components.splash import set_app_icon, show_splash
 from epuby.ui.context import AppContext
-from epuby.ui.shortcuts import is_dialog_open, matches
+from epuby.ui.shortcuts import handle_dialog_escape, is_dialog_open, matches
 from epuby.ui.theme import SEED
 from epuby.ui.views.detail import open_detail
 from epuby.ui.views.library import LibraryView
@@ -58,6 +58,8 @@ def build_library_keyboard_handler(
     """Bibliotheks-Handler: Dialog-Guard, F1-Hilfe und Delegation an die View."""
 
     def on_keyboard(e: object) -> None:
+        if handle_dialog_escape(page, e):
+            return
         if is_dialog_open(page):
             return
         if matches(e, "F1"):

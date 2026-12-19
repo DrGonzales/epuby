@@ -6,6 +6,7 @@ import flet as ft
 
 from epuby.ui.shortcuts import (
     DETAIL_SHORTCUTS,
+    DIALOG_SHORTCUTS,
     LIBRARY_SHORTCUTS,
     READER_SHORTCUTS,
     Shortcut,
@@ -15,6 +16,7 @@ SECTIONS: tuple[tuple[str, tuple[Shortcut, ...]], ...] = (
     ("Bibliothek", LIBRARY_SHORTCUTS),
     ("Detail-Dialog", DETAIL_SHORTCUTS),
     ("Reader", READER_SHORTCUTS),
+    ("Dialoge", DIALOG_SHORTCUTS),
 )
 
 

@@ -16,7 +16,7 @@ from epuby.core.library import Book
 from epuby.core.reader import EpubReader
 from epuby.ui.components.shortcuts import build_shortcuts_dialog
 from epuby.ui.context import AppContext
-from epuby.ui.shortcuts import is_dialog_open, matches
+from epuby.ui.shortcuts import handle_dialog_escape, is_dialog_open, matches
 from epuby.ui.theme import reader_palette
 
 log = logging.getLogger(__name__)
@@ -453,6 +453,8 @@ class ReaderView:
             self._enter_zen()
 
     def _on_keyboard(self, e) -> None:
+        if handle_dialog_escape(self.page, e):
+            return
         if is_dialog_open(self.page):
             return
         if matches(e, "F1"):

@@ -164,6 +164,29 @@ def is_dialog_open(page: object) -> bool:
     return active_dialog(page) is not None
 
 
+def handle_dialog_escape(page: object, event: object) -> bool:
+    """Schließt bei ``Esc`` den obersten Dialog; True, wenn ``Esc`` verbraucht wurde.
+
+    Dialoge können in ``dialog.data["esc"]`` einen eigenen Schließen-Callback
+    tragen oder mit ``False`` von ``Esc`` ausgenommen werden. Ohne Eintrag wird
+    wie bei „Abbrechen“/„Schließen“ ``page.pop_dialog()`` aufgerufen.
+    """
+    if not matches(event, "Esc"):
+        return False
+    dialog = active_dialog(page)
+    if dialog is None:
+        return False
+    data = getattr(dialog, "data", None)
+    action = data.get("esc", None) if isinstance(data, dict) and "esc" in data else None
+    if action is False:
+        return True
+    if callable(action):
+        action()
+    else:
+        page.pop_dialog()
+    return True
+
+
 @dataclass(frozen=True)
 class Shortcut:
     """Ein Keymap-Eintrag mit einer oder mehreren Tasten und Beschreibung."""
@@ -187,6 +210,10 @@ LIBRARY_SHORTCUTS: tuple[Shortcut, ...] = (
     Shortcut(("Enter",), "Detail öffnen (genau 1 ausgewählt)"),
     Shortcut(("Strg+Shift+L",), "Raster/Liste umschalten"),
     Shortcut(("F1",), "Tastenkürzel anzeigen"),
+)
+
+DIALOG_SHORTCUTS: tuple[Shortcut, ...] = (
+    Shortcut(("Esc",), "Dialog schließen (übernimmt keine Änderungen)"),
 )
 
 DETAIL_SHORTCUTS: tuple[Shortcut, ...] = (Shortcut(("Strg+S",), "Metadaten speichern"),)

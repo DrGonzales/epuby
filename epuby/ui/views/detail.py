@@ -11,7 +11,7 @@ import flet as ft
 from epuby.core.authors import format_authors, parse_authors
 from epuby.core.library import Book
 from epuby.ui.context import AppContext
-from epuby.ui.shortcuts import active_dialog, matches
+from epuby.ui.shortcuts import active_dialog, handle_dialog_escape, matches
 from epuby.ui.views.reader import open_reader
 
 
@@ -242,9 +242,12 @@ def open_detail(
             ),
         ),
         on_dismiss=lambda e: restore_keyboard(),
+        data={"esc": close},
     )
 
     def on_keyboard(e) -> None:
+        if handle_dialog_escape(page, e):
+            return
         if active_dialog(page) is dlg and matches(e, "Strg+S"):
             save(None)
 

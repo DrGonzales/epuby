@@ -20,7 +20,7 @@ from epuby.ui.components.author_rename import open_author_rename_dialog
 from epuby.ui.components.books import BookItem, book_card, book_row
 from epuby.ui.components.context_menu import book_context_menu
 from epuby.ui.context import AppContext
-from epuby.ui.shortcuts import is_dialog_open, matches
+from epuby.ui.shortcuts import handle_dialog_escape, is_dialog_open, matches
 
 log = logging.getLogger(__name__)
 
@@ -264,6 +264,8 @@ class LibraryView:
 
     def on_keyboard(self, e) -> None:
         """Verarbeitet Tastenkürzel der Bibliothek samt Kontextschutz."""
+        if handle_dialog_escape(self.ctx.page, e):
+            return
         if is_dialog_open(self.ctx.page):
             return
         if self._search_focused:
@@ -443,6 +445,7 @@ class LibraryView:
                 modal=True,
                 title=ft.Text("Importiere EPUBs …"),
                 content=ft.Column([progress_text, progress], spacing=12, tight=True),
+                data={"esc": False},
             )
         )
         active = True

@@ -46,11 +46,14 @@ class ShortcutsDialogTest(unittest.TestCase):
             "Bibliothek",
             "Detail-Dialog",
             "Reader",
+            "Dialoge",
             "Strg+F",
             "Strg+S",
             "Alt+Links",
             "F11",
             "F1",
+            "Esc",
+            "Dialog schließen (übernimmt keine Änderungen)",
         ):
             self.assertIn(expected, texts)
         _find_button(dialog, "Schließen").on_click(None)
@@ -90,10 +93,32 @@ class ShortcutsDialogTest(unittest.TestCase):
         handler(event("a", ctrl=True))
         self.assertEqual(opened, [True])
         self.assertEqual(len(handled), 1)
+        self.assertEqual(len(self.page.dialogs), 1)
+
+        handler(event("Escape"))
+        self.assertEqual(self.page.dialogs, [])
 
         self.page.dialogs[:] = [ft.SnackBar(ft.Text("Hinweis"))]
         handler(event("F1"))
         self.assertEqual(opened, [True, True])
+
+    def test_f1_opens_help_and_esc_closes_it(self):
+        from types import SimpleNamespace
+
+        from epuby.ui.app import build_library_keyboard_handler
+        from epuby.ui.components.shortcuts import build_shortcuts_dialog
+
+        def event(key):
+            return SimpleNamespace(key=key, ctrl=False, shift=False, alt=False, meta=False)
+
+        page = self.page
+        handler = build_library_keyboard_handler(
+            page, lambda: page.show_dialog(build_shortcuts_dialog(page))
+        )
+        handler(event("F1"))
+        self.assertEqual(len(page.dialogs), 1)
+        handler(event("Escape"))
+        self.assertEqual(page.dialogs, [])
 
 
 class UiSmokeTest(unittest.TestCase):
@@ -486,6 +511,29 @@ class ReaderViewTest(unittest.TestCase):
         self.assertEqual(self.page.on_keyboard_event, view._on_keyboard)
         view.close()
         self.assertIsNone(self.page.on_keyboard_event)
+
+    def test_escape_closes_dialog_and_keeps_zen(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        view._enter_zen()
+        view._on_keyboard(_key_event("F1"))
+        alerts = [d for d in self.page.dialogs if isinstance(d, ft.AlertDialog)]
+        self.assertEqual(len(alerts), 1)
+
+        view._on_keyboard(_key_event("Escape"))
+        self.assertFalse(any(isinstance(d, ft.AlertDialog) for d in self.page.dialogs))
+        self.assertTrue(view.state["zen"])
+        self.assertIsNone(self.page.appbar)
+        self.assertTrue(self.page.window.full_screen)
+
+        view._on_keyboard(_key_event("Escape"))
+        self.assertFalse(view.state["zen"])
+        self.assertIs(self.page.appbar, view.appbar)
+        self.assertFalse(self.page.window.full_screen)
+        view.close()
 
     def _two_chapter_book(self):
         import zipfile
@@ -1311,6 +1359,34 @@ class ImportUiTest(UiLibraryBase):
         self.assertIn("a.epub", texts)
         self.assertIn("kaputt.epub", texts)
 
+        self.view.on_keyboard(_key_event("Escape"))
+        import flet as ft
+
+        self.assertFalse(any(isinstance(d, ft.AlertDialog) for d in self.page.dialogs))
+
+    def test_import_progress_ignores_escape(self):
+        import flet as ft
+
+        source = self._source()
+        (source / "a.epub").write_bytes(b"epub")
+        self.ctx.file_picker = self.StubPicker(source)
+        seen = []
+
+        def fake_import(source_path, hashes, on_progress):
+            progress = self.page.dialogs[-1]
+            self.assertEqual(progress.title.value, "Importiere EPUBs …")
+            self.view.on_keyboard(_key_event("Escape"))
+            seen.append((progress in self.page.dialogs, len(self.page.dialogs)))
+            return {"imported": [], "duplicates": [], "failed": [], "entries": []}
+
+        self.lib.import_books = fake_import
+        asyncio.run(self.view._import_clicked(None))
+
+        self.assertEqual(seen, [(True, 1)])
+        alerts = [d for d in self.page.dialogs if isinstance(d, ft.AlertDialog)]
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("Import abgeschlossen", _all_texts(alerts[0]))
+
     def test_save_log_writes_csv_via_picker(self):
         from test_epuby import make_epub
 
@@ -1537,6 +1613,30 @@ class LibraryKeyboardShortcutTest(UiLibraryBase):
         self.view.on_keyboard(_key_event("a", ctrl=True))
         self.assertTrue(self.view.state["select_mode"])
         self.assertTrue(self.view.state["selected"])
+        self.view.on_keyboard(_key_event("Escape"))
+        self.assertFalse(self.view.state["select_mode"])
+
+    def test_escape_closes_dialog_before_selection(self):
+        import flet as ft
+
+        self.view.on_keyboard(_key_event("a", ctrl=True))
+        self.assertTrue(self.view.state["select_mode"])
+        selected = set(self.view.state["selected"])
+        self.page.dialogs.append(ft.AlertDialog(title=ft.Text("Offen")))
+        self.page.dialogs.append(ft.AlertDialog(title=ft.Text("Rückfrage")))
+
+        self.view.on_keyboard(_key_event("Escape"))
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.assertTrue(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], selected)
+
+        self.view.on_keyboard(_key_event("Escape"))
+        self.assertEqual(self.page.dialogs, [])
+        self.assertTrue(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], selected)
+
+        self.view.on_keyboard(_key_event("Escape"))
+        self.assertFalse(self.view.state["select_mode"])
 
     def test_tooltips_mention_shortcuts(self):
         self.assertIn("Strg+I", self.view.import_btn.tooltip)
@@ -1729,6 +1829,25 @@ class AuthorRenameUiTest(UiLibraryBase):
         self.assertEqual(self.page.dialogs, [])
         self.assertEqual(self._snack_texts(), [])
         self.assertEqual(self.lib.books(query="Drachenbuch")[0].authors, ["Han Kang"])
+
+    def test_esc_closes_confirmation_then_rename_dialog(self):
+        import flet as ft
+
+        self._set_authors({"Drachenbuch": ["Han Kang"]})
+        dialog, _source, _target = self._open_and_select("Han Kang")
+        self._choose_target("Kang, Han")
+        _find_button(dialog, "Umbenennen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 2)
+
+        self.view.on_keyboard(_key_event("Escape"))
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.assertIs(self.page.dialogs[0], dialog)
+        self.assertTrue(any("Han Kang" == a for b in self.lib.books() for a in b.authors))
+
+        self.view.on_keyboard(_key_event("Escape"))
+        self.assertFalse(any(isinstance(d, ft.AlertDialog) for d in self.page.dialogs))
+        self.assertTrue(any("Han Kang" == a for b in self.lib.books() for a in b.authors))
+        self.assertEqual(self._snack_texts(), [])
 
 
 class GroupWorkflowTest(UiLibraryBase):
@@ -2194,6 +2313,38 @@ class DetailKeyboardShortcutTest(UiLibraryBase):
         self.assertEqual(seen, [(book.id, prev)])
         self.assertEqual(self.page.dialogs, [])
 
+    def test_escape_closes_topmost_then_detail_and_restores_library_handler(self):
+        import flet as ft
+
+        from epuby.ui.app import build_library_keyboard_handler
+
+        delegated = []
+        prev = build_library_keyboard_handler(self.page, lambda: None, delegated.append)
+        self.page.on_keyboard_event = prev
+        changed = []
+        book, dialog = self._open(on_changed=lambda: changed.append(True))
+        self._title_field(dialog).value = "Nicht speichern"
+        _find_button(dialog, "Löschen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 2)
+        self.assertIsNot(self.page.on_keyboard_event, prev)
+
+        handler = self.page.on_keyboard_event
+        handler(_key_event("Escape"))
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.assertIs(self.page.dialogs[0], dialog)
+        self.assertIs(self.page.on_keyboard_event, handler)
+        self.assertEqual(self.lib.get(book.id).title, book.title)
+
+        handler(_key_event("Escape"))
+        self.assertEqual(self.page.dialogs, [])
+        self.assertIs(self.page.on_keyboard_event, prev)
+        self.assertEqual(self.lib.get(book.id).title, book.title)
+        self.assertEqual(changed, [])
+
+        self.page.on_keyboard_event(_key_event("a", ctrl=True))
+        self.assertEqual(len(delegated), 1)
+        self.assertTrue(any(isinstance(d, ft.SnackBar) for d in self.page.dialogs) is False)
+
     def test_delete_and_dismiss_restore_handler(self):
         prev = _noop_keyboard
         self.page.on_keyboard_event = prev
@@ -2274,6 +2425,14 @@ class AboutDialogTest(unittest.TestCase):
         with mock.patch("epuby.ui.components.about.webbrowser.open") as opened:
             _find_button(dialog, REPO_URL).on_click(None)
         opened.assert_called_once_with(REPO_URL)
+
+    def test_esc_closes_about_dialog_via_library_handler(self):
+        from epuby.ui.app import build_library_keyboard_handler
+
+        self._dialog()
+        handler = build_library_keyboard_handler(self.page, lambda: None)
+        handler(_key_event("Escape"))
+        self.assertEqual(self.page.dialogs, [])
 
 
 if __name__ == "__main__":
