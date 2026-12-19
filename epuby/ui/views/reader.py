@@ -92,9 +92,10 @@ class ReaderView:
 
     def _load_settings(self) -> dict:
         repo = self.ctx.lib.repo
-        scheme = repo.get_setting("reader.scheme", "hell")
+        scheme = repo.get_setting("reader.scheme")
         if scheme not in SCHEMES:
-            scheme = "hell"
+            dark = getattr(self.page, "theme_mode", None) == ft.ThemeMode.DARK
+            scheme = "dunkel" if dark else "hell"
         try:
             temperature = max(-1.0, min(1.0, float(repo.get_setting("reader.temperature", "0"))))
         except ValueError:

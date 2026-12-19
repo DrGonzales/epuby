@@ -28,7 +28,7 @@
 
 ## 2. Todo 34 – Reader-Start im Theme der Verwaltung
 
-- [ ] 2.1 `epuby/ui/views/reader.py` anpassen: `_load_settings` nutzt ein
+- [x] 2.1 `epuby/ui/views/reader.py` anpassen: `_load_settings` nutzt ein
   gültiges gespeichertes `reader.scheme` mit Vorrang; fehlt es, ist es leer oder
   unbekannt, wird `page.theme_mode == ft.ThemeMode.DARK` auf `dunkel` und sonst
   auf `hell` abgebildet. Laden schreibt `reader.scheme` nicht; `_set_scheme`
@@ -36,11 +36,11 @@
   `ReaderView`-Tests für dunkles/helles App-Theme, gespeichertes Schema
   (Sepia/Dunkel), fehlenden Schlüssel nach dem Öffnen und unverändertes
   App-Theme beim Schemawechsel.
-- [ ] 2.2 Dokumentation: Reader-Abschnitt in `KONZEPT.md` um das Start-Schema
+- [x] 2.2 Dokumentation: Reader-Abschnitt in `KONZEPT.md` um das Start-Schema
   ergänzen, `todos.md` Todo 34 abhaken und `README.md` um den GUI-Prüfpunkt
   (Dunkel/Hell beim ersten Öffnen) erweitern. Verifiziert durch Diff-Prüfung der
   genannten Dateien.
-- [ ] 2.3 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s tests`
+- [x] 2.3 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s tests`
   sowie `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .` müssen mit
   Exit-Code 0 durchlaufen; danach Conventional Commit
   `fix(reader): Startfarbschema aus App-Theme ableiten`.

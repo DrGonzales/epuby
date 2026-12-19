@@ -355,6 +355,66 @@ class ReaderViewTest(unittest.TestCase):
         self.assertEqual(view.state["scroll"], 140.0)
         view.close()
 
+    def test_first_open_inherits_dark_app_theme_without_saving(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        self.page.theme_mode = ft.ThemeMode.DARK
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertEqual(view.state["scheme"], "dunkel")
+        self.assertEqual(view.palette.background, "#191A1C")
+        self.assertEqual(self.lib.repo.get_setting("reader.scheme"), "")
+        view.close()
+
+    def test_first_open_inherits_light_app_theme(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        self.page.theme_mode = ft.ThemeMode.LIGHT
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertEqual(view.state["scheme"], "hell")
+        self.assertEqual(self.lib.repo.get_setting("reader.scheme"), "")
+        view.close()
+
+    def test_unknown_stored_scheme_falls_back_to_app_theme(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        self.page.theme_mode = ft.ThemeMode.DARK
+        self.lib.repo.set_setting("reader.scheme", "unbekannt")
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertEqual(view.state["scheme"], "dunkel")
+        view.close()
+
+    def test_saved_scheme_has_priority_over_app_theme(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        self.page.theme_mode = ft.ThemeMode.DARK
+        self.lib.repo.set_setting("reader.scheme", "sepia")
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertEqual(view.state["scheme"], "sepia")
+        view.close()
+
+    def test_scheme_change_leaves_app_theme_unchanged(self):
+        from types import SimpleNamespace
+
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        self.page.theme_mode = ft.ThemeMode.DARK
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        view._change_scheme(SimpleNamespace(control=SimpleNamespace(value="hell")))
+        self.assertEqual(view.state["scheme"], "hell")
+        self.assertEqual(self.lib.repo.get_setting("reader.scheme"), "hell")
+        self.assertEqual(self.page.theme_mode, ft.ThemeMode.DARK)
+        view.close()
+
     def test_width_clamped(self):
         from epuby.ui.views.reader import _clamp_width
 

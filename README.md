@@ -306,6 +306,11 @@ einmal mit `epuby` prüfen:
    Vorschau listet die betroffenen Titel; „Umbenennen“ fragt mit Anzahl und
    „Alt“ → „Neu“ nach. Danach ist der alte Name aus dem Autorfilter verschwunden
    und der neue gewählt; die EPUB-Dateien sind unverändert.
+12. **Reader-Startfarbschema:** Ohne gespeichertes `reader.scheme` (z. B. nach
+   frischer DB) öffnet sich der Reader im Theme der Verwaltung: bei dunklem
+   App-Theme im Leseschema „Dunkel“, nach Umschalten auf Hell im Schema „Hell“;
+   ein einmal gewähltes Leseschema bleibt beim nächsten Öffnen erhalten und ein
+   Wechsel des Leseschemas ändert das App-Theme nicht.
 
 ### Build-&-Release-Checkliste
 
