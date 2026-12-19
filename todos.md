@@ -1,4 +1,4 @@
-# epuby – Todos (priorisiert am 14.12.2026)
+# epuby – Todos (priorisiert am 19.12.2026)
 
 Reihenfolge-Logik: Fundament → Quick Wins & UX → Workflows → Reader → Alltag & Release → Ausbau nach v0.2.0 → Zurückgestellt.
 Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer aus der ursprünglichen Liste.
@@ -53,10 +53,28 @@ Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer 
 
 ## Phase G – Ausbau nach v0.2.0 (aufgenommen 17.12.2026, aus `todo_2`)
 
-Umgesetzt: **29 → 30** (18.12.2026, Change `add-author-management`). Als Nächstes folgen **31 → 32**; der zurückgestellte Punkt 25 folgt danach und beginnt mit einem Spike.
+Umgesetzt: **29 → 30** (18.12.2026, Change `add-author-management`).
+Vorgeschaltet vor **31 → 32**: Phase H (Feedback aus `todo_2`, 19.12.2026).
+Danach folgt der zurückgestellte Punkt 25 mit vorherigem Spike.
 
 - [x] **29 · Autor:innen-Namen umbenennen/vereinheitlichen** (M) – ✅ 18.12.2026 (Change `add-author-management`): Toolbar-Schaltfläche „Autor:innen-Namen vereinheitlichen …“ öffnet den Dialog mit Quell-/Ziel-Dropdown; framework-freie Logik in `epuby/core/authors.py` erkennt Bestandsvarianten (Komma-Form, Groß-/Kleinschreibung, Satzzeichen/Akzente) und schlägt zusätzlich die Umwandlung zwischen „Vorname Nachname“ und „Nachname, Vorname“ vor (ohne Fuzzy-Matching); Vorschau der exakten Treffer, Bestätigung mit Anzahl/„Alt“ → „Neu“, atomare DB-Umbenennung mit Dublettenvermeidung und `author_sort`-Pflege (FTS per Trigger, aktiver Autorfilter folgt), EPUBs unverändert. Dialog in `epuby/ui/components/author_rename.py`; Tests in `tests/test_authors.py`, `tests/test_epuby.py`, `tests/test_ui_smoke.py`. *(todo_2)*
 - [x] **30 · Autor:innen im Gruppen-Metadaten-Edit** (S–M) – ✅ 18.12.2026 (Change `add-author-management`): Dialog und Kontextmenü heißen „Metadaten bearbeiten“; Feld „Autor:innen, mit Semikolon getrennt“ (Vorbefüllung nur bei identischer Liste), Standard fügt ohne Dubletten hinzu, Ersetzen nur per Checkbox mit roter Warnung und zusätzlicher Bestätigung; leere Eingabe ändert nichts (auch mit Ersetzen-Option), `author_sort` wird bei geändertem ersten Namen mitgeführt; Snack meldet tatsächlich geänderte Bücher. Tests in `tests/test_epuby.py`, `tests/test_ui_smoke.py`. *(todo_2)*
+
+## Phase H – Feedback & Stabilität (ab 19.12.2026, aus `todo_2`)
+
+Vorgeschaltet vor **31 → 32**; verbindliche Reihenfolge **33 → 34 → 35 → 36**.
+Umsetzung per OpenSpec (Change `fix-ui-feedback`, Spec-Deltas für Auswahl/Kontextmenü,
+Reader, Tastenkürzel und Fensterzustand). `todo_2.md` bleibt unverändert.
+
+- [ ] **33 · Rechtsklick bei Mehrfachauswahl stabilisieren** (M) – Rechtsklick auf eine Kachel/Zeile in der Auswahl toggelt bisher die Auswahl, wirkt hakelig und „Metadaten bearbeiten“ öffnet nicht zuverlässig. Primär-/Sekundärtap trennen (Rechtsklick verändert die Auswahl nicht), Scope-Regel beibehalten (Buch ∈ Auswahl → Aktion für gesamte Auswahl), beim Toggeln gezielte UI-Updates statt Komplett-Rebuild, Smoke-/GUI-Prüfpunkt für Kontextmenü und Metadaten-Dialog. *(todo_2)*
+- [ ] **34 · Reader startet im hellen Modus** (S) – Standard-Leseschema `hell` darf nicht vom dunklen App-Theme überlagert werden (Dropdowns, Dialoge, Scrollbar etc.); beim Öffnen und Schemawechsel Seitentheme an das Leseschema koppeln (`hell`/`sepia` → hell, `dunkel` → dunkel), beim Verlassen vorheriges App-Theme wiederherstellen, `reader.scheme` bleibt persistiert. Spec-Delta zu `reader` („App-Theme unverändert“) und Tests/GUI-Prüfpunkt. *(todo_2)*
+- [ ] **35 · Dialoge mit `Esc` schließen** (S–M) – Zentraler Esc-Handler: schließt den obersten modalen Dialog (auch verschachtelte Bestätigungen), darunterliegende Kürzel bleiben blockiert, `SnackBar` zählt nicht; Import-Fortschritt ausnehmen; Detail-Dialog stellt den Keyboard-Handler beim Schließen sauber wieder her. Tastenkürzel-Hilfe und `keyboard-shortcuts`-Spec ergänzen; Tests für Bibliothek, Detail + Rückfrage, Reader, About/Shortcuts, Autor:innen-Dialog und Import-Ergebnis. *(todo_2)*
+- [ ] **36 · Fenstergröße beim Beenden merken** (S–M) – `width`/`height` in DB-Settings (`window.width`, `window.height`) speichern (beim Resize/Close), beim Start vor dem ersten Anzeigen anwenden und auf Mindestgröße (960×620) begrenzen; minimiert/Vollbild/Zen nicht als Zielgröße übernehmen. Headless-Tests für Laden/Speichern/Begrenzung + manueller GUI-Prüfpunkt. *(todo_2)*
+
+## Phase G (Fortsetzung) – Ausbau nach v0.2.0
+
+Nach Phase H folgen **31 → 32**; danach ggf. der zurückgestellte Punkt 25 mit vorgelagertem Spike.
+
 - [ ] **31 · Sammlungen anlegen und zuordnen** (L) – Benannte Sammlungen (Many-to-Many zu Büchern) per OpenSpec: Tabellen/Migration, Repository (anlegen/umbenennen/löschen/hinzufügen/entfernen), Kontextmenü „Zu Sammlung hinzufügen …“ auch für Mehrfachauswahl, UI zum Verwalten/Anzeigen/Filter samt Zählern; Löschen eines Buchs entfernt nur die Zuordnung (Cascade). Abgrenzung zu Tags/Serie beachten. *(todo_2)*
 - [ ] **32 · Seitenblättern im Reader (gesamtes Buch)** (L) – Echtes E-Book-Reader-Verhalten: seitenweises Blättern über alle Kapitel hinweg (nicht nur kapitelweise), Umbruch an die sichtbare Reader-Fläche, Navigation per Tastatur (Bild auf/ab, Leertaste/Pfeile) und Klick-Zonen, Leseposition pro Buch als Seite statt Scroll-Offset; Umgang mit Bildern/Überschriften/Fenstergrößen-Änderungen. Revidiert die frühere Entscheidung „Paginierung verworfen“ (KONZEPT 17b/Reader); zuerst Flet-Machbarkeit prüfen, dann OpenSpec. *(todo_2)*
 
