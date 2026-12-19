@@ -73,25 +73,25 @@
 
 ## 4. Todo 36 – Fenstergröße merken
 
-- [ ] 4.1 Neues framework-freies Modul `epuby/core/window.py`: Konstanten
+- [x] 4.1 Neues framework-freies Modul `epuby/core/window.py`: Konstanten
   (`DEFAULT_WIDTH=1280`, `DEFAULT_HEIGHT=860`, `MIN_WIDTH=960`, `MIN_HEIGHT=620`),
   Laden/Speichern über `Repository.get_setting`/`set_setting` sowie Validierung
   (endliche positive Zahlen) und Begrenzung auf das Mindestmaß. Verifiziert in
   neuen Tests `tests/test_window_state.py`: fehlende, leere, nicht-numerische,
   nicht-positive und nicht-endliche Werte fallen auf 1280×860; 500×300 wird auf
   960×620 begrenzt; gültige Werte bleiben erhalten; Speichern/Laden-Roundtrip.
-- [ ] 4.2 `epuby/ui/app.py` anbinden: gespeicherte Größe vor dem ersten
+- [x] 4.2 `epuby/ui/app.py` anbinden: gespeicherte Größe vor dem ersten
   `page.add`/Update/Splash anwenden, `page.window.on_event` auf `RESIZED` und
   `CLOSE` registrieren, nur bei positiv-endlichen Maßen und ohne
   `full_screen`/`minimized`/`maximized` speichern (Zen über `full_screen`),
   Fehler loggen ohne Absturz, `prevent_close` nicht setzen. Verifiziert mit
   Headless-Tests für Startwerte und Event-Callbacks (gültige Größe speichert,
   Vollbild/minimiert/maximiert/Zen speichert nicht).
-- [ ] 4.3 Dokumentation: `KONZEPT.md` um Fenstergrößen-Persistenz ergänzen,
+- [x] 4.3 Dokumentation: `KONZEPT.md` um Fenstergrößen-Persistenz ergänzen,
   `todos.md` Todo 36 abhaken und den manuellen GUI-Prüfpunkt (Größe ändern →
   beenden → neu starten; Mindestmaß) in `README.md` ergänzen. Verifiziert durch
   Diff-Prüfung der genannten Dateien.
-- [ ] 4.4 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s tests`
+- [x] 4.4 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s tests`
   sowie `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .` müssen mit
   Exit-Code 0 durchlaufen; danach Conventional Commit
   `feat(ui): Fenstergröße persistieren`.

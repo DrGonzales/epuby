@@ -21,6 +21,14 @@ from epuby.core.backup import BackupError, create_backup, inspect_backup, restor
 from epuby.core.config import load_config, migrate_legacy_data
 from epuby.core.library import Book, Library
 from epuby.core.runtime import restore_system_library_path
+from epuby.core.window import (
+    DEFAULT_HEIGHT,
+    DEFAULT_WIDTH,
+    MIN_HEIGHT,
+    MIN_WIDTH,
+    load_window_size,
+    save_window_size,
+)
 from epuby.ui.components.about import build_about_dialog, version_label
 from epuby.ui.components.shortcuts import build_shortcuts_dialog
 from epuby.ui.components.splash import set_app_icon, show_splash
@@ -71,6 +79,48 @@ def build_library_keyboard_handler(
     return on_keyboard
 
 
+def apply_window_size(window: object, repo: object) -> None:
+    """Wendet die gespeicherte Größe (oder den Standard) samt Mindestmaß an."""
+    try:
+        width, height = load_window_size(repo)
+    except Exception:
+        log.exception("Fenstergröße konnte nicht geladen werden")
+        width, height = DEFAULT_WIDTH, DEFAULT_HEIGHT
+    window.width = width
+    window.height = height
+    window.min_width = MIN_WIDTH
+    window.min_height = MIN_HEIGHT
+
+
+def build_window_event_handler(
+    window: object, get_repo: Callable[[], object]
+) -> Callable[[object], None]:
+    """Speichert Größenänderungen/Schließen, außer im Vollbild-/Minimiert-/Maximiertzustand."""
+
+    def on_event(e: object) -> None:
+        if getattr(e, "type", None) not in (
+            ft.WindowEventType.RESIZED,
+            ft.WindowEventType.CLOSE,
+        ):
+            return
+        try:
+            if (
+                bool(getattr(window, "full_screen", False))
+                or bool(getattr(window, "minimized", False))
+                or bool(getattr(window, "maximized", False))
+            ):
+                return
+            save_window_size(
+                get_repo(),
+                getattr(window, "width", None),
+                getattr(window, "height", None),
+            )
+        except Exception:
+            log.exception("Fenstergröße konnte nicht gespeichert werden")
+
+    return on_event
+
+
 def main(page: ft.Page) -> None:
     cfg = load_config()
     migration = migrate_legacy_data(cfg)
@@ -79,16 +129,14 @@ def main(page: ft.Page) -> None:
     page.theme_mode = ft.ThemeMode.DARK
     page.theme = ft.Theme(color_scheme_seed=SEED)
     page.dark_theme = ft.Theme(color_scheme_seed=SEED)
-    page.window.width = 1280
-    page.window.height = 860
-    page.window.min_width = 960
-    page.window.min_height = 620
     page.padding = 0
 
     lib = Library(config=cfg)
     log.info("Archiv-Sync: %s", lib.sync())
     cfg.export_dir.mkdir(parents=True, exist_ok=True)
     ctx = AppContext(page=page, lib=lib, cfg=cfg)
+    apply_window_size(page.window, ctx.lib.repo)
+    page.window.on_event = build_window_event_handler(page.window, lambda: ctx.lib.repo)
 
     def on_changed() -> None:
         view.refresh_filters()

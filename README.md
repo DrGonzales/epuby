@@ -317,6 +317,10 @@ einmal mit `epuby` prüfen:
    App-Theme im Leseschema „Dunkel“, nach Umschalten auf Hell im Schema „Hell“;
    ein einmal gewähltes Leseschema bleibt beim nächsten Öffnen erhalten und ein
    Wechsel des Leseschemas ändert das App-Theme nicht.
+13. **Fenstergröße:** Fenster auf z. B. 1400×900 ziehen, App beenden und neu
+   starten → die App öffnet sich wieder in dieser Größe; kleiner als 960×620
+   lässt sich das Fenster nicht ziehen. Wird die App im Zen-/Vollbildmodus
+   beendet, bleibt die zuletzt gesetzte normale Größe erhalten.
 
 ### Build-&-Release-Checkliste
 
