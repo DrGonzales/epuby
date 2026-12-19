@@ -938,6 +938,104 @@ class SelectionTest(unittest.TestCase):
         self.assertIs(self.view.grid.controls[0], first)
         self.assertTrue(all(item.checkbox.value for item in self.view._items.values()))
 
+    def test_mode_toggle_reuses_items_and_checkboxes(self):
+        books = self._books()
+        first = self.view.grid.controls[0]
+        alpha = self.view._items[books["Alpha"].id]
+        self.assertIsNotNone(alpha.checkbox)
+        self.assertFalse(alpha.checkbox_host.visible)
+        self.assertFalse(alpha.select_mode)
+
+        self.view.toggle_select_mode()
+        self.assertIs(self.view.grid.controls[0], first)
+        self.assertTrue(alpha.checkbox_host.visible)
+        self.assertTrue(alpha.select_mode)
+        self.assertTrue(self.view.toolbar.visible is False)
+        self.assertTrue(self.view.selection_bar.visible)
+
+        self.view._toggle_selection(books["Alpha"])
+        self.view.toggle_select_mode()
+        self.assertIs(self.view.grid.controls[0], first)
+        self.assertFalse(alpha.checkbox_host.visible)
+        self.assertFalse(alpha.select_mode)
+        self.assertFalse(alpha.checkbox.value)
+        self.assertTrue(self.view.toolbar.visible)
+        self.assertFalse(self.view.selection_bar.visible)
+
+    def test_selection_bulk_updates_are_batched(self):
+        from unittest import mock
+
+        self.view.toggle_select_mode()
+        with (
+            mock.patch("epuby.ui.views.library._update") as view_update,
+            mock.patch("epuby.ui.components.books._update") as item_update,
+        ):
+            self.view.select_all_visible()
+            targets = [call.args[0] for call in view_update.call_args_list]
+            self.assertEqual(targets, [self.view.grid, self.view.selection_bar])
+            item_update.assert_not_called()
+        with (
+            mock.patch("epuby.ui.views.library._update") as view_update,
+            mock.patch("epuby.ui.components.books._update") as item_update,
+        ):
+            self.view.clear_selection()
+            targets = [call.args[0] for call in view_update.call_args_list]
+            self.assertEqual(targets, [self.view.grid, self.view.selection_bar])
+            item_update.assert_not_called()
+
+    def test_mode_toggle_updates_without_refresh_or_item_loops(self):
+        from unittest import mock
+
+        with (
+            mock.patch.object(self.view, "refresh") as refresh,
+            mock.patch("epuby.ui.views.library._update") as view_update,
+            mock.patch("epuby.ui.components.books._update") as item_update,
+        ):
+            self.view.toggle_select_mode()
+            refresh.assert_not_called()
+            item_update.assert_not_called()
+            targets = [call.args[0] for call in view_update.call_args_list]
+            self.assertEqual(
+                targets,
+                [self.view.grid, self.view.toolbar_area, self.view.select_btn],
+            )
+
+    def test_checkbox_event_skips_redundant_control_patch(self):
+        from unittest import mock
+
+        books = self._books()
+        self.view.toggle_select_mode()
+        alpha = self.view._items[books["Alpha"].id]
+        # Flet hat den Checkbox-Wert vor dem Handler bereits auf True gesetzt.
+        alpha.checkbox.value = True
+        with (
+            mock.patch("epuby.ui.views.library._update") as view_update,
+            mock.patch("epuby.ui.components.books._update") as item_update,
+        ):
+            self.view._toggle_selection(books["Alpha"])
+            item_update.assert_not_called()
+            self.assertEqual(
+                [call.args[0] for call in view_update.call_args_list],
+                [self.view.selection_bar],
+            )
+
+        # Kachelklick (ohne direkten Checkbox-Tap) patcht Checkbox + Leiste.
+        alpha.checkbox.value = False
+        self.view._toggle_selection(books["Alpha"])
+        with (
+            mock.patch("epuby.ui.views.library._update") as view_update,
+            mock.patch("epuby.ui.components.books._update") as item_update,
+        ):
+            alpha.on_primary()
+            self.assertEqual(
+                [call.args[0] for call in item_update.call_args_list],
+                [alpha.checkbox],
+            )
+            self.assertEqual(
+                [call.args[0] for call in view_update.call_args_list],
+                [self.view.selection_bar],
+            )
+
     def test_secondary_tap_opens_menu_without_toggling_selection(self):
         from types import SimpleNamespace
 

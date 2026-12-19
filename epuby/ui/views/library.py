@@ -334,8 +334,17 @@ class LibraryView:
         self.select_btn.tooltip = (
             "Auswahl-Modus beenden (Esc)" if mode else "Auswahl-Modus (Strg+Shift+A)"
         )
+        changed = False
+        for item in self._items.values():
+            if not mode and item.set_selected(False, update=False):
+                changed = True
+            if item.set_select_mode(mode, update=False):
+                changed = True
+        if changed:
+            self._update_items()
+        self._refresh_selection_bar(update=False)
+        _update(self.toolbar_area)
         _update(self.select_btn)
-        self.refresh()
 
     def _toggle_selection(self, b: Book) -> bool:
         selected = self.state["selected"]
@@ -352,16 +361,31 @@ class LibraryView:
         return is_selected
 
     def select_all_visible(self) -> None:
-        self.state["selected"].update(b.id for b in self._shown_books())
+        visible_ids = list(self._items)
+        if not visible_ids:
+            visible_ids = [b.id for b in self._shown_books()]
+        self.state["selected"].update(visible_ids)
+        changed = False
         for item in self._items.values():
-            item.set_selected(True)
+            if item.set_selected(True, update=False):
+                changed = True
+        if changed:
+            self._update_items()
         self._refresh_selection_bar()
 
     def clear_selection(self) -> None:
         self.state["selected"].clear()
+        changed = False
         for item in self._items.values():
-            item.set_selected(False)
+            if item.set_selected(False, update=False):
+                changed = True
+        if changed:
+            self._update_items()
         self._refresh_selection_bar()
+
+    def _update_items(self) -> None:
+        """Aktualisiert nur die sichtbare Kachel-/Zeilenansicht gebündelt."""
+        _update(self.grid if self.state["grid"] else self.list_view)
 
     def _selected_books(self) -> list[Book]:
         """Frische Book-Objekte der Auswahl (DB ist Quelle der Wahrheit)."""
@@ -394,13 +418,14 @@ class LibraryView:
             on_edit=lambda book: self._edit_context(b),
         )
 
-    def _refresh_selection_bar(self) -> None:
+    def _refresh_selection_bar(self, *, update: bool = True) -> None:
         n = len(self.state["selected"])
         self.selection_count.value = f"{n} ausgewählt"
         for btn in (self.export_sel_btn, self.edit_sel_btn, self.delete_sel_btn):
             btn.disabled = n == 0
-            _update(btn)
-        _update(self.selection_count)
+        if update:
+            # Ein Patch für Anzahl + Schaltflächen statt vier Einzel-Updates.
+            _update(self.selection_bar)
 
     # ---------------------------------------------------------- Import
 
@@ -883,9 +908,9 @@ class LibraryView:
                 list_controls.append(self._menu_for(item, b))
             self.list_view.controls = list_controls
         self._items = items
-        _update(self.grid)
-        _update(self.list_view)
-        self._refresh_selection_bar()
+        self._refresh_selection_bar(update=False)
+        _update(self.content)
+        _update(self.selection_bar)
         self.status.value = (
             f"{len(shown)} von {self.lib.repo.count()} Büchern · "
             f"{self.total_covers} Cover · FTS5-Suche aktiv"

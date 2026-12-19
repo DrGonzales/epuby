@@ -19,17 +19,37 @@ def _update(control: ft.Control) -> None:
 
 @dataclass
 class BookItem:
-    """Gerenderte Kachel/Zeile samt Handle für gezielte Auswahl-Updates."""
+    """Gerenderte Kachel/Zeile samt Handle für gezielte Auswahl-Updates.
+
+    Die Checkbox existiert dauerhaft (im Raster/der Zeile nur sichtbar im
+    Auswahl-Modus), damit das Umschalten des Modus ohne Neuaufbau der Ansicht
+    funktioniert.
+    """
 
     control: ft.Control
     checkbox: ft.Checkbox | None
     on_primary: Callable[[], None]
+    checkbox_host: ft.Container | None = None
+    select_mode: bool = False
 
-    def set_selected(self, selected: bool) -> None:
-        if self.checkbox is None:
-            return
+    def set_selected(self, selected: bool, *, update: bool = True) -> bool:
+        """Setzt den Checkbox-Zustand; liefert True, wenn sich etwas änderte."""
+        if self.checkbox is None or self.checkbox.value == selected:
+            return False
         self.checkbox.value = selected
-        _update(self.checkbox)
+        if update:
+            _update(self.checkbox)
+        return True
+
+    def set_select_mode(self, select_mode: bool, *, update: bool = True) -> bool:
+        """Blendet die Checkbox ein/aus; liefert True bei sichtbarer Änderung."""
+        self.select_mode = select_mode
+        if self.checkbox_host is None or self.checkbox_host.visible == select_mode:
+            return False
+        self.checkbox_host.visible = select_mode
+        if update:
+            _update(self.checkbox_host)
+        return True
 
 
 def cover_widget(b: Book, height: float | None = None) -> ft.Control:
@@ -66,22 +86,21 @@ def book_card(
     # STRETCH: Cover füllt die Kachelbreite, Bild sitzt zentriert (nicht linksbündig).
     cover: ft.Control = cover_widget(b)
     checkbox: ft.Checkbox | None = None
-    if select_mode:
+    checkbox_host: ft.Container | None = None
+    if on_toggle is not None:
         checkbox = ft.Checkbox(
             value=selected,
-            on_change=lambda e: on_toggle(b) if on_toggle else None,
+            on_change=lambda e: on_toggle(b),
         )
-        # Checkbox als Overlay oben rechts; Tap auf die Kachel toggelt ebenfalls
-        cover = ft.Stack(
-            [
-                cover_widget(b),
-                ft.Container(top=8, right=8, content=checkbox),
-            ],
-            expand=True,
-        )
+        # Checkbox als Overlay oben rechts; Tap auf die Kachel toggelt ebenfalls.
+        # Im Normalmodus ausgeblendet, damit der Moduswechsel ohne Neuaufbau geht.
+        checkbox_host = ft.Container(top=8, right=8, content=checkbox, visible=select_mode)
+        cover = ft.Stack([cover_widget(b), checkbox_host], expand=True)
+
+    item_ref: BookItem | None = None
 
     def on_primary() -> None:
-        if select_mode and on_toggle:
+        if item_ref is not None and item_ref.select_mode and on_toggle is not None:
             on_toggle(b)
         else:
             on_open(b)
@@ -139,7 +158,14 @@ def book_card(
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         ),
     )
-    return BookItem(control=control, checkbox=checkbox, on_primary=on_primary)
+    item_ref = BookItem(
+        control=control,
+        checkbox=checkbox,
+        on_primary=on_primary,
+        checkbox_host=checkbox_host,
+        select_mode=select_mode,
+    )
+    return item_ref
 
 
 def book_row(
@@ -165,15 +191,25 @@ def book_row(
     )
     leading: ft.Control = cover
     checkbox: ft.Checkbox | None = None
-    if select_mode:
+    checkbox_host: ft.Container | None = None
+    if on_toggle is not None:
         checkbox = ft.Checkbox(
             value=selected,
-            on_change=lambda e: on_toggle(b) if on_toggle else None,
+            on_change=lambda e: on_toggle(b),
         )
-        leading = ft.Row([checkbox, cover], spacing=8, tight=True)
+        # Im Normalmodus ausgeblendet (kein Platzverbrauch), damit der
+        # Moduswechsel ohne Neuaufbau der Zeilen auskommt.
+        checkbox_host = ft.Container(
+            content=checkbox,
+            visible=select_mode,
+            padding=ft.Padding.only(right=8),
+        )
+        leading = ft.Row([checkbox_host, cover], spacing=0, tight=True)
+
+    item_ref: BookItem | None = None
 
     def on_primary() -> None:
-        if select_mode and on_toggle:
+        if item_ref is not None and item_ref.select_mode and on_toggle is not None:
             on_toggle(b)
         else:
             on_open(b)
@@ -195,4 +231,11 @@ def book_row(
             tight=True,
         ),
     )
-    return BookItem(control=control, checkbox=checkbox, on_primary=on_primary)
+    item_ref = BookItem(
+        control=control,
+        checkbox=checkbox,
+        on_primary=on_primary,
+        checkbox_host=checkbox_host,
+        select_mode=select_mode,
+    )
+    return item_ref
