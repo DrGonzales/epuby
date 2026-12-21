@@ -1,7 +1,8 @@
 """Bibliotheks-Ansicht: Toolbar (Suche/Filter/Sortierung), Cover-Raster, Liste, Statuszeile.
 
-Auswahl-Modus (Todo 10): Checkboxen an Kacheln/Zeilen, Auswahl-Leiste mit
-Massen-Aktionen; Auswahl als ID-Menge bleibt über Filter/Ansichtswechsel erhalten.
+Mehrfachauswahl ohne Modus: Umrandung an Kacheln/Zeilen, Auswahl-Leiste unter
+der stets sichtbaren Toolbar; Auswahl und Anker bleiben über Filter- und
+Ansichtswechsel erhalten.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from epuby.ui.components.author_rename import open_author_rename_dialog
 from epuby.ui.components.books import BookItem, book_card, book_row
 from epuby.ui.components.context_menu import book_context_menu
 from epuby.ui.context import AppContext
+from epuby.ui.selection import SelectionState
 from epuby.ui.shortcuts import handle_dialog_escape, is_dialog_open, matches
 
 log = logging.getLogger(__name__)
@@ -51,8 +53,8 @@ class LibraryView:
             "sort": "title",
             "grid": True,
             "seq": 0,
-            "select_mode": False,
             "selected": set(),
+            "anchor_id": None,
         }
         self.total_covers = self.lib.repo.covers_count()
         self._search_focused = False
@@ -103,11 +105,6 @@ class LibraryView:
             tooltip="Listenansicht (Strg+Shift+L)",
             on_click=lambda e: self.toggle_view(),
         )
-        self.select_btn = ft.IconButton(
-            ft.Icons.CHECKLIST,
-            tooltip="Auswahl-Modus (Strg+Shift+A)",
-            on_click=lambda e: self.toggle_select_mode(),
-        )
         self.import_btn = ft.IconButton(
             ft.Icons.UPLOAD_FILE,
             tooltip="Importieren … (Strg+I)",
@@ -126,7 +123,7 @@ class LibraryView:
             ),
         )
 
-        # Auswahl-Leiste (ersetzt die Filter-Toolbar im Auswahl-Modus)
+        # Auswahl-Leiste (erscheint zusätzlich unter der sichtbaren Toolbar)
         self.selection_count = ft.Text("0 ausgewählt", size=13, weight=ft.FontWeight.W_600)
         self.export_sel_btn = ft.FilledTonalButton(
             "Exportieren …",
@@ -251,17 +248,6 @@ class LibraryView:
         if callable(run_task):
             run_task(handler, *args)
 
-    def _select_all_in_mode(self) -> None:
-        if not self.state["select_mode"]:
-            self.toggle_select_mode()
-        self.select_all_visible()
-
-    def _escape_selection(self) -> None:
-        if self.state["select_mode"]:
-            self.toggle_select_mode()
-        elif self.state["selected"]:
-            self.clear_selection()
-
     def on_keyboard(self, e) -> None:
         """Verarbeitet Tastenkürzel der Bibliothek samt Kontextschutz."""
         if handle_dialog_escape(self.ctx.page, e):
@@ -276,12 +262,11 @@ class LibraryView:
             self._focus_search()
         elif matches(e, "Strg+I"):
             self._run_async(self._import_clicked, None)
-        elif matches(e, "Strg+Shift+A"):
-            self.toggle_select_mode()
         elif matches(e, "Strg+A"):
-            self._select_all_in_mode()
+            self.select_all_visible()
         elif matches(e, "Esc"):
-            self._escape_selection()
+            if self.state["selected"]:
+                self.clear_selection()
         elif matches(e, "Strg+E"):
             if self.state["selected"]:
                 self._run_async(self._export_selected, None)
@@ -323,65 +308,53 @@ class LibraryView:
 
     # ---------------------------------------------------------- Auswahl
 
-    def toggle_select_mode(self) -> None:
-        mode = not self.state["select_mode"]
-        self.state["select_mode"] = mode
-        if not mode:
-            self.state["selected"].clear()  # Modus verlassen = Auswahl aufheben (Spec)
-        self.toolbar.visible = not mode
-        self.selection_bar.visible = mode
-        self.select_btn.icon = ft.Icons.CLOSE if mode else ft.Icons.CHECKLIST
-        self.select_btn.tooltip = (
-            "Auswahl-Modus beenden (Esc)" if mode else "Auswahl-Modus (Strg+Shift+A)"
-        )
-        changed = False
-        for item in self._items.values():
-            if not mode and item.set_selected(False, update=False):
-                changed = True
-            if item.set_select_mode(mode, update=False):
-                changed = True
-        if changed:
-            self._update_items()
-        self._refresh_selection_bar(update=False)
-        _update(self.toolbar_area)
-        _update(self.select_btn)
+    def _selection_state(self) -> SelectionState:
+        """Sicht auf den Auswahlzustand; teilt die ID-Menge mit ``state``."""
+        return SelectionState(selected=self.state["selected"], anchor_id=self.state["anchor_id"])
+
+    def _handle_primary(self, b: Book) -> None:
+        """Primärklick auf Kachel/Zeile (Gestenerkennung folgt in Task 3)."""
+        selection = self._selection_state()
+        before = set(selection.selected)
+        selection.select_only(b.id)
+        self.state["anchor_id"] = selection.anchor_id
+        self._sync_selection_ui(before)
 
     def _toggle_selection(self, b: Book) -> bool:
-        selected = self.state["selected"]
-        if b.id in selected:
-            selected.discard(b.id)
-            is_selected = False
-        else:
-            selected.add(b.id)
-            is_selected = True
-        item = self._items.get(b.id)
-        if item is not None:
-            item.set_selected(is_selected)
-        self._refresh_selection_bar()
+        """Schaltet ein Buch um und setzt den Anker (Strg-Klick-Helfer)."""
+        selection = self._selection_state()
+        before = set(selection.selected)
+        is_selected = selection.toggle(b.id)
+        self.state["anchor_id"] = selection.anchor_id
+        self._sync_selection_ui(before)
         return is_selected
+
+    def _sync_selection_ui(self, before_ids: set[int]) -> None:
+        """Aktualisiert nur betroffene Kacheln/Zeilen sowie die Auswahl-Leiste."""
+        selected = self.state["selected"]
+        for book_id in before_ids ^ selected:
+            item = self._items.get(book_id)
+            if item is None:
+                continue
+            item.set_selected(book_id in selected, update=False)
+            _update(item.control)
+        self._refresh_selection_bar()
 
     def select_all_visible(self) -> None:
         visible_ids = list(self._items)
         if not visible_ids:
             visible_ids = [b.id for b in self._shown_books()]
-        self.state["selected"].update(visible_ids)
-        changed = False
-        for item in self._items.values():
-            if item.set_selected(True, update=False):
-                changed = True
-        if changed:
-            self._update_items()
-        self._refresh_selection_bar()
+        selection = self._selection_state()
+        before = set(selection.selected)
+        selection.select_many(visible_ids)
+        self._sync_selection_ui(before)
 
     def clear_selection(self) -> None:
-        self.state["selected"].clear()
-        changed = False
-        for item in self._items.values():
-            if item.set_selected(False, update=False):
-                changed = True
-        if changed:
-            self._update_items()
-        self._refresh_selection_bar()
+        selection = self._selection_state()
+        before = set(selection.selected)
+        selection.clear()
+        self.state["anchor_id"] = selection.anchor_id
+        self._sync_selection_ui(before)
 
     def _update_items(self) -> None:
         """Aktualisiert nur die sichtbare Kachel-/Zeilenansicht gebündelt."""
@@ -421,10 +394,12 @@ class LibraryView:
     def _refresh_selection_bar(self, *, update: bool = True) -> None:
         n = len(self.state["selected"])
         self.selection_count.value = f"{n} ausgewählt"
+        self.selection_bar.visible = n > 0
+        self.toolbar.visible = True
         for btn in (self.export_sel_btn, self.edit_sel_btn, self.delete_sel_btn):
             btn.disabled = n == 0
         if update:
-            # Ein Patch für Anzahl + Schaltflächen statt vier Einzel-Updates.
+            # Ein Patch für Sichtbarkeit + Anzahl + Schaltflächen.
             _update(self.selection_bar)
 
     # ---------------------------------------------------------- Import
@@ -871,9 +846,11 @@ class LibraryView:
 
     def refresh(self) -> None:
         shown = self._shown_books()
-        # Auswahl prunen: entfernte Bücher fliegen aus der ID-Menge
-        self.state["selected"] &= {b.id for b in self.lib.books()}
-        mode = self.state["select_mode"]
+        # Auswahl und Anker prunen: entfernte Bücher fliegen aus der ID-Menge
+        existing_ids = {b.id for b in self.lib.books()}
+        selection = self._selection_state()
+        selection.prune(existing_ids)
+        self.state["anchor_id"] = selection.anchor_id
         selected = self.state["selected"]
         self.grid.visible = self.state["grid"]
         self.list_view.visible = not self.state["grid"]
@@ -885,8 +862,7 @@ class LibraryView:
                 item = book_card(
                     b,
                     self.on_open_detail,
-                    on_toggle=self._toggle_selection,
-                    select_mode=mode,
+                    on_primary=self._handle_primary,
                     selected=b.id in selected,
                 )
                 items[b.id] = item
@@ -900,8 +876,7 @@ class LibraryView:
                     self.on_open_detail,
                     self.on_open_reader,
                     self.ctx.export_book,
-                    on_toggle=self._toggle_selection,
-                    select_mode=mode,
+                    on_primary=self._handle_primary,
                     selected=b.id in selected,
                 )
                 items[b.id] = item

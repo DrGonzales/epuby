@@ -21,7 +21,7 @@
 
 ## 2. Oberfläche ohne Auswahl-Modus und mit Umrandung
 
-- [ ] 2.1 `epuby/ui/components/books.py` und
+- [x] 2.1 `epuby/ui/components/books.py` und
   `epuby/ui/components/context_menu.py` umstellen: `Checkbox`, `checkbox_host`,
   `select_mode`, `set_select_mode` entfernen; `BookItem.set_selected` setzt nur
   die `Card.shape`/`ListTile.shape` (gleicher Radius, ausgewählte Umrandung in
@@ -29,7 +29,7 @@
   Primärgeste delegiert an die View, Sekundärtap öffnet weiterhin nur das Menü.
   Verifiziert mit Smoke-Tests für fehlende Checkboxen, Umrandung bei
   Auswahl/Abwahl, Control-Identität und auswahlneutralen Rechtsklick.
-- [ ] 2.2 `epuby/ui/views/library.py` und `epuby/ui/app.py` umstellen:
+- [x] 2.2 `epuby/ui/views/library.py` und `epuby/ui/app.py` umstellen:
   `select_mode`, `toggle_select_mode`, `select_btn`, `_select_all_in_mode`,
   `_escape_selection` und AppBar-`select_btn` entfernen; `state` um
   `anchor_id` erweitern; Toolbar bleibt immer sichtbar,
@@ -39,7 +39,7 @@
   pruned Auswahl und Anker. Verifiziert mit angepassten Smoke-Tests für
   Leiste unter Toolbar, verschwindende Leiste bei leerer Auswahl, Erhalt über
   Filter/Ansicht und unveränderte übrige Controls/keine Neusortierung.
-- [ ] 2.3 Tastenkürzel auf die neue Auswahl umstellen:
+- [x] 2.3 Tastenkürzel auf die neue Auswahl umstellen:
   `epuby/ui/shortcuts.py` `LIBRARY_SHORTCUTS` ohne `Strg+Shift+A` mit direktem
   `Strg+A`/`Esc`; `LibraryView.on_keyboard` entfernt den
   `Strg+Shift+A`-Zweig, `Strg+A` ruft `select_all_visible()` direkt auf, `Esc`
@@ -48,7 +48,7 @@
   prüfen: `Strg+Shift+A` wirkungslos, `Strg+A` wählt sichtbare Bücher ohne
   Modus, `Esc` leert Auswahl, Hilfe nennt `Strg+A`/`Esc` und kein
   `Strg+Shift+A`. Verifiziert mit Unit-Tests.
-- [ ] 2.4 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s
+- [x] 2.4 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s
   tests` sowie `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .`
   müssen mit Exit-Code 0 laufen; danach Conventional Commit
   `feat(ui): Auswahl-Modus durch Umrandung und Leiste ersetzen`.

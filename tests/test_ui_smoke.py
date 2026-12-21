@@ -815,7 +815,7 @@ class SplashTest(unittest.TestCase):
 
 
 class SelectionTest(unittest.TestCase):
-    """Auswahl-Modus headless: Toggle, Persistenz über Filter, Prune, Leiste."""
+    """Auswahl ohne Modus: Umrandung, Toolbar/Leiste, Filtererhalt, Prune."""
 
     def setUp(self):
         import tempfile
@@ -840,6 +840,10 @@ class SelectionTest(unittest.TestCase):
 
             def update(self):
                 pass
+
+            def run_task(self, handler, *args, **kwargs):
+                coro = handler(*args, **kwargs)
+                coro.close()
 
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
@@ -869,48 +873,86 @@ class SelectionTest(unittest.TestCase):
     def _books(self):
         return {b.title: b for b in self.lib.books()}
 
-    def test_mode_toggle_and_exit_clears(self):
-        self.view.toggle_select_mode()
-        self.assertTrue(self.view.state["select_mode"])
-        self.assertTrue(self.view.selection_bar.visible)
-        self.assertFalse(self.view.toolbar.visible)
-        self.view._toggle_selection(self._books()["Alpha"])
-        self.assertEqual(len(self.view.state["selected"]), 1)
-        self.view.toggle_select_mode()  # Modus verlassen hebt Auswahl auf (Spec)
-        self.assertFalse(self.view.state["select_mode"])
-        self.assertEqual(self.view.state["selected"], set())
+    def test_no_selection_mode_or_checkbox(self):
+        import flet as ft
+
+        self.assertNotIn("select_mode", self.view.state)
+        self.assertFalse(hasattr(self.view, "select_btn"))
+        self.assertFalse(hasattr(self.view, "toggle_select_mode"))
+        for item in self.view._items.values():
+            self.assertIsInstance(item.control, ft.Card)
+            self.assertFalse(any(isinstance(c, ft.Checkbox) for c in _all_controls(item.control)))
+        self.view.state["grid"] = False
+        self.view.refresh()
+        for item in self.view._items.values():
+            self.assertIsInstance(item.control, ft.ListTile)
+            self.assertFalse(any(isinstance(c, ft.Checkbox) for c in _all_controls(item.control)))
+
+    def test_selection_bar_only_under_always_visible_toolbar(self):
+        books = self._books()
+        self.assertTrue(self.view.toolbar.visible is not False)
         self.assertFalse(self.view.selection_bar.visible)
+        self.view._handle_primary(books["Alpha"])
+        self.assertTrue(self.view.toolbar.visible)
+        self.assertTrue(self.view.selection_bar.visible)
+        self.assertEqual(self.view.selection_count.value, "1 ausgewählt")
+        self.view.clear_selection()
+        self.assertTrue(self.view.toolbar.visible)
+        self.assertFalse(self.view.selection_bar.visible)
+        self.assertEqual(self.view.selection_count.value, "0 ausgewählt")
 
     def test_selection_survives_filter_and_view_change(self):
         books = self._books()
-        self.view.toggle_select_mode()
-        self.view._toggle_selection(books["Alpha"])
+        self.view._handle_primary(books["Alpha"])
         self.view._set_filter("language", "en")  # Alpha (de) wird ausgeblendet
         self.assertIn(books["Alpha"].id, self.view.state["selected"])
+        self.assertEqual(self.view.state["anchor_id"], books["Alpha"].id)
         self.view.toggle_view()  # Raster -> Liste
         self.assertIn(books["Alpha"].id, self.view.state["selected"])
+        self.assertEqual(self.view.state["anchor_id"], books["Alpha"].id)
 
     def test_select_all_visible_and_clear(self):
-        self.view.toggle_select_mode()
         self.view._set_filter("language", "en")
         self.view.select_all_visible()
         self.assertEqual(self.view.state["selected"], {self._books()["Beta"].id})
+        self.assertIsNone(self.view.state["anchor_id"])
         self.view.clear_selection()
         self.assertEqual(self.view.state["selected"], set())
 
-    def test_prune_removes_deleted_ids(self):
+    def test_prune_removes_deleted_ids_and_anchor(self):
         books = self._books()
-        self.view.toggle_select_mode()
-        self.view._toggle_selection(books["Alpha"])
+        self.view._handle_primary(books["Alpha"])
+        self.assertEqual(self.view.state["anchor_id"], books["Alpha"].id)
         self.lib.repo.delete_book(books["Alpha"].id)
         self.view.refresh()
         self.assertNotIn(books["Alpha"].id, self.view.state["selected"])
+        self.assertIsNone(self.view.state["anchor_id"])
+
+    def test_single_click_selects_only_book_and_borders_it(self):
+        import flet as ft
+
+        from epuby.ui.theme import SEED
+
+        books = self._books()
+        alpha, beta = books["Alpha"], books["Beta"]
+        self.view._handle_primary(alpha)
+        self.view._handle_primary(beta)
+        self.assertEqual(self.view.state["selected"], {beta.id})
+        self.assertEqual(self.view.state["anchor_id"], beta.id)
+        alpha_item = self.view._items[alpha.id]
+        beta_item = self.view._items[beta.id]
+        alpha_shape = alpha_item.control.shape
+        beta_shape = beta_item.control.shape
+        self.assertIsInstance(beta_shape, ft.RoundedRectangleBorder)
+        self.assertEqual(alpha_shape.radius, beta_shape.radius)
+        self.assertEqual(beta_shape.side.width, 2)
+        self.assertEqual(beta_shape.side.color, SEED)
+        self.assertEqual(alpha_shape.side.width, 0)
 
     def test_selection_bar_count_and_buttons(self):
         books = self._books()
-        self.view.toggle_select_mode()
         self.assertTrue(self.view.export_sel_btn.disabled)
-        self.view._toggle_selection(books["Alpha"])
+        self.view._handle_primary(books["Alpha"])
         self.view._toggle_selection(books["Beta"])
         self.assertEqual(self.view.selection_count.value, "2 ausgewählt")
         self.assertFalse(self.view.export_sel_btn.disabled)
@@ -921,58 +963,36 @@ class SelectionTest(unittest.TestCase):
 
     def test_toggle_updates_only_affected_item_without_rebuild(self):
         books = self._books()
-        self.view.toggle_select_mode()
         first, second = self.view.grid.controls[0], self.view.grid.controls[1]
         alpha = books["Alpha"]
-        self.view._toggle_selection(alpha)
+        self.view._handle_primary(alpha)
         self.assertIs(self.view.grid.controls[0], first)
         self.assertIs(self.view.grid.controls[1], second)
         self.assertEqual(self.view.selection_count.value, "1 ausgewählt")
-        self.assertTrue(self.view._items[alpha.id].checkbox.value)
-        self.assertFalse(self.view._items[books["Beta"].id].checkbox.value)
+        self.assertTrue(self.view._items[alpha.id].selected)
+        self.assertFalse(self.view._items[books["Beta"].id].selected)
 
         self.view.clear_selection()
         self.assertIs(self.view.grid.controls[0], first)
-        self.assertFalse(self.view._items[alpha.id].checkbox.value)
+        self.assertFalse(self.view._items[alpha.id].selected)
         self.view.select_all_visible()
         self.assertIs(self.view.grid.controls[0], first)
-        self.assertTrue(all(item.checkbox.value for item in self.view._items.values()))
+        self.assertTrue(all(item.selected for item in self.view._items.values()))
 
-    def test_mode_toggle_reuses_items_and_checkboxes(self):
-        books = self._books()
-        first = self.view.grid.controls[0]
-        alpha = self.view._items[books["Alpha"].id]
-        self.assertIsNotNone(alpha.checkbox)
-        self.assertFalse(alpha.checkbox_host.visible)
-        self.assertFalse(alpha.select_mode)
-
-        self.view.toggle_select_mode()
-        self.assertIs(self.view.grid.controls[0], first)
-        self.assertTrue(alpha.checkbox_host.visible)
-        self.assertTrue(alpha.select_mode)
-        self.assertTrue(self.view.toolbar.visible is False)
-        self.assertTrue(self.view.selection_bar.visible)
-
-        self.view._toggle_selection(books["Alpha"])
-        self.view.toggle_select_mode()
-        self.assertIs(self.view.grid.controls[0], first)
-        self.assertFalse(alpha.checkbox_host.visible)
-        self.assertFalse(alpha.select_mode)
-        self.assertFalse(alpha.checkbox.value)
-        self.assertTrue(self.view.toolbar.visible)
-        self.assertFalse(self.view.selection_bar.visible)
-
-    def test_selection_bulk_updates_are_batched(self):
+    def test_selection_bulk_updates_are_targeted(self):
         from unittest import mock
 
-        self.view.toggle_select_mode()
+        books = self._books()
+        beta_control = self.view._items[books["Beta"].id].control
         with (
             mock.patch("epuby.ui.views.library._update") as view_update,
             mock.patch("epuby.ui.components.books._update") as item_update,
         ):
             self.view.select_all_visible()
             targets = [call.args[0] for call in view_update.call_args_list]
-            self.assertEqual(targets, [self.view.grid, self.view.selection_bar])
+            self.assertEqual(len(targets), 4)
+            self.assertIn(beta_control, targets)
+            self.assertIn(self.view.selection_bar, targets)
             item_update.assert_not_called()
         with (
             mock.patch("epuby.ui.views.library._update") as view_update,
@@ -980,57 +1000,46 @@ class SelectionTest(unittest.TestCase):
         ):
             self.view.clear_selection()
             targets = [call.args[0] for call in view_update.call_args_list]
-            self.assertEqual(targets, [self.view.grid, self.view.selection_bar])
+            self.assertEqual(len(targets), 4)
+            self.assertIn(self.view.selection_bar, targets)
             item_update.assert_not_called()
 
-    def test_mode_toggle_updates_without_refresh_or_item_loops(self):
+    def test_bulk_selection_does_not_rebuild_or_resort(self):
         from unittest import mock
 
-        with (
-            mock.patch.object(self.view, "refresh") as refresh,
-            mock.patch("epuby.ui.views.library._update") as view_update,
-            mock.patch("epuby.ui.components.books._update") as item_update,
-        ):
-            self.view.toggle_select_mode()
+        ordered = list(self.view.grid.controls)
+        with mock.patch.object(self.view, "refresh") as refresh:
+            self.view.select_all_visible()
             refresh.assert_not_called()
-            item_update.assert_not_called()
-            targets = [call.args[0] for call in view_update.call_args_list]
-            self.assertEqual(
-                targets,
-                [self.view.grid, self.view.toolbar_area, self.view.select_btn],
-            )
+            self.assertEqual(list(self.view.grid.controls), ordered)
+            self.view.clear_selection()
+            refresh.assert_not_called()
+            self.assertEqual(list(self.view.grid.controls), ordered)
 
-    def test_checkbox_event_skips_redundant_control_patch(self):
+    def test_single_click_skips_redundant_control_patch(self):
         from unittest import mock
 
         books = self._books()
-        self.view.toggle_select_mode()
         alpha = self.view._items[books["Alpha"].id]
-        # Flet hat den Checkbox-Wert vor dem Handler bereits auf True gesetzt.
-        alpha.checkbox.value = True
         with (
             mock.patch("epuby.ui.views.library._update") as view_update,
             mock.patch("epuby.ui.components.books._update") as item_update,
         ):
-            self.view._toggle_selection(books["Alpha"])
+            self.view._handle_primary(books["Alpha"])
             item_update.assert_not_called()
+            targets = [call.args[0] for call in view_update.call_args_list]
+            self.assertEqual(targets, [alpha.control, self.view.selection_bar])
             self.assertEqual(
-                [call.args[0] for call in view_update.call_args_list],
+                [call.args[0] for call in view_update.call_args_list[1:]],
                 [self.view.selection_bar],
             )
-
-        # Kachelklick (ohne direkten Checkbox-Tap) patcht Checkbox + Leiste.
-        alpha.checkbox.value = False
-        self.view._toggle_selection(books["Alpha"])
+        # Erneuter Klick auf dasselbe Buch ändert die Auswahl nicht.
         with (
             mock.patch("epuby.ui.views.library._update") as view_update,
             mock.patch("epuby.ui.components.books._update") as item_update,
         ):
-            alpha.on_primary()
-            self.assertEqual(
-                [call.args[0] for call in item_update.call_args_list],
-                [alpha.checkbox],
-            )
+            self.view._handle_primary(books["Alpha"])
+            item_update.assert_not_called()
             self.assertEqual(
                 [call.args[0] for call in view_update.call_args_list],
                 [self.view.selection_bar],
@@ -1041,7 +1050,6 @@ class SelectionTest(unittest.TestCase):
 
         import flet as ft
 
-        self.view.toggle_select_mode()
         menu = self.view.grid.controls[0]
         gesture = menu.content
         self.assertIsInstance(gesture, ft.GestureDetector)
@@ -1057,13 +1065,12 @@ class SelectionTest(unittest.TestCase):
         gesture.on_tap(None)
         alpha = self._books()["Alpha"]
         self.assertEqual(self.view.state["selected"], {alpha.id})
-        self.assertTrue(self.view._items[alpha.id].checkbox.value)
+        self.assertTrue(self.view._items[alpha.id].selected)
 
     def test_menu_scope_follows_selection_without_rebuild(self):
         books = self._books()
-        self.view.toggle_select_mode()
         alpha, beta = books["Alpha"], books["Beta"]
-        self.view._toggle_selection(alpha)
+        self.view._handle_primary(alpha)
         menu = self.view.grid.controls[0]
         _find_menu_item(menu, "Löschen …").on_click(None)
         self.assertIn("1 Buch löschen?", _all_texts(self.ctx.page.dialogs[-1]))
@@ -1087,8 +1094,8 @@ class SelectionTest(unittest.TestCase):
             lambda b: calls.append(("open", b.id)),
             lambda b: calls.append(("read", b.id)),
             lambda b: calls.append(("export", b.id)),
-            on_toggle=lambda b: calls.append(("toggle", b.id)),
-            select_mode=True,
+            on_primary=lambda b: calls.append(("primary", b.id)),
+            selected=True,
         )
         buttons = {
             c.tooltip: c for c in item.control.trailing.controls if isinstance(c, ft.IconButton)
@@ -1097,10 +1104,10 @@ class SelectionTest(unittest.TestCase):
         buttons["Exportieren …"].on_click(None)
         self.assertEqual(calls, [("read", book.id), ("export", book.id)])
 
-        item.set_selected(True)
-        self.assertTrue(item.checkbox.value)
+        self.assertTrue(item.selected)
+        self.assertEqual(item.control.shape.side.width, 2)
         item.on_primary()
-        self.assertEqual(calls[-1], ("toggle", book.id))
+        self.assertEqual(calls[-1], ("primary", book.id))
 
 
 class UiLibraryBase(unittest.TestCase):
@@ -1606,7 +1613,6 @@ class LibraryKeyboardShortcutTest(UiLibraryBase):
         self.view._on_search_focus()
 
         self.view.on_keyboard(_key_event("a", ctrl=True))
-        self.assertFalse(self.view.state["select_mode"])
         self.assertEqual(self.view.state["selected"], set())
 
         self.view.on_keyboard(_key_event("Delete"))
@@ -1618,19 +1624,21 @@ class LibraryKeyboardShortcutTest(UiLibraryBase):
     def test_select_all_and_escape_shortcuts(self):
         books = self.lib.books()
         self.view.on_keyboard(_key_event("a", ctrl=True))
-        self.assertTrue(self.view.state["select_mode"])
         self.assertEqual(self.view.state["selected"], {b.id for b in books})
+        self.assertTrue(self.view.toolbar.visible)
         self.assertTrue(self.view.selection_bar.visible)
 
         self.view.on_keyboard(_key_event("Escape"))
-        self.assertFalse(self.view.state["select_mode"])
         self.assertEqual(self.view.state["selected"], set())
+        self.assertFalse(self.view.selection_bar.visible)
+        self.assertTrue(self.view.toolbar.visible)
 
+        # Strg+Shift+A ist wirkungslos und ändert die Auswahl nicht.
+        self.view.on_keyboard(_key_event("a", ctrl=True))
+        selected = set(self.view.state["selected"])
         self.view.on_keyboard(_key_event("a", ctrl=True, shift=True))
-        self.assertTrue(self.view.state["select_mode"])
-        self.assertEqual(self.view.state["selected"], set())
-        self.view.on_keyboard(_key_event("a", ctrl=True, shift=True))
-        self.assertFalse(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], selected)
+        self.assertTrue(self.view.selection_bar.visible)
 
     def test_view_toggle_shortcut(self):
         self.assertTrue(self.view.state["grid"])
@@ -1703,47 +1711,55 @@ class LibraryKeyboardShortcutTest(UiLibraryBase):
         self.view.on_keyboard(_key_event("a", ctrl=True))
         self.view.on_keyboard(_key_event("i", ctrl=True))
         self.view.on_keyboard(_key_event("l", ctrl=True, shift=True))
-        self.assertFalse(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], set())
         self.assertTrue(self.view.state["grid"])
         self.assertEqual(picker.calls, [])
 
         self.page.dialogs[:] = [ft.SnackBar(ft.Text("Hinweis"))]
         self.view.on_keyboard(_key_event("a", ctrl=True))
-        self.assertTrue(self.view.state["select_mode"])
         self.assertTrue(self.view.state["selected"])
+        self.assertTrue(self.view.selection_bar.visible)
         self.view.on_keyboard(_key_event("Escape"))
-        self.assertFalse(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], set())
+        self.assertFalse(self.view.selection_bar.visible)
 
     def test_escape_closes_dialog_before_selection(self):
         import flet as ft
 
         self.view.on_keyboard(_key_event("a", ctrl=True))
-        self.assertTrue(self.view.state["select_mode"])
         selected = set(self.view.state["selected"])
+        self.assertTrue(selected)
         self.page.dialogs.append(ft.AlertDialog(title=ft.Text("Offen")))
         self.page.dialogs.append(ft.AlertDialog(title=ft.Text("Rückfrage")))
 
         self.view.on_keyboard(_key_event("Escape"))
         self.assertEqual(len(self.page.dialogs), 1)
-        self.assertTrue(self.view.state["select_mode"])
         self.assertEqual(self.view.state["selected"], selected)
 
         self.view.on_keyboard(_key_event("Escape"))
         self.assertEqual(self.page.dialogs, [])
-        self.assertTrue(self.view.state["select_mode"])
         self.assertEqual(self.view.state["selected"], selected)
 
         self.view.on_keyboard(_key_event("Escape"))
-        self.assertFalse(self.view.state["select_mode"])
+        self.assertEqual(self.view.state["selected"], set())
 
-    def test_tooltips_mention_shortcuts(self):
+    def test_tooltips_and_help_mention_current_shortcuts(self):
+        import flet as ft
+
         self.assertIn("Strg+I", self.view.import_btn.tooltip)
-        self.assertIn("Strg+Shift+A", self.view.select_btn.tooltip)
+        self.assertFalse(hasattr(self.view, "select_btn"))
         self.assertIn("Strg+Shift+L", self.view.view_btn.tooltip)
         self.assertIn("Strg+E", self.view.export_sel_btn.tooltip)
         self.assertIn("Entf", self.view.delete_sel_btn.tooltip)
-        self.view.toggle_select_mode()
-        self.assertIn("Esc", self.view.select_btn.tooltip)
+        entry_buttons = [
+            c
+            for c in _all_controls(self.view.selection_bar)
+            if isinstance(c, ft.TextButton) and c in (getattr(c, "content", None), c)
+        ]
+        tooltips = [getattr(c, "tooltip", "") or "" for c in _all_controls(self.view.selection_bar)]
+        self.assertTrue(any("Strg+A" in t for t in tooltips))
+        self.assertTrue(any("Esc" in t for t in tooltips))
+        self.assertTrue(entry_buttons is not None)
 
     def test_ctrl_s_in_library_is_noop(self):
         book = self.lib.books()[0]

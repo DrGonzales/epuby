@@ -321,7 +321,6 @@ def main(page: ft.Page) -> None:
         ),
         actions=[
             view.import_btn,
-            view.select_btn,
             view.view_btn,
             backup_btn,
             theme_btn,

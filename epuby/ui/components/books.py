@@ -10,6 +10,8 @@ import flet as ft
 from epuby.core.library import Book
 from epuby.ui.theme import SEED
 
+_SELECTION_RADIUS = 12
+
 
 def _update(control: ft.Control) -> None:
     """Update nur, wenn der Control am Page-Baum hängt (headless-tolerant)."""
@@ -17,38 +19,36 @@ def _update(control: ft.Control) -> None:
         control.update()
 
 
+def selection_shape(selected: bool) -> ft.RoundedRectangleBorder:
+    """Umrandung für ausgewählte Kacheln/Zeilen (gleiche Geometrie)."""
+    side = (
+        ft.BorderSide(width=2, color=SEED)
+        if selected
+        else ft.BorderSide(width=0, color=ft.Colors.TRANSPARENT)
+    )
+    return ft.RoundedRectangleBorder(radius=_SELECTION_RADIUS, side=side)
+
+
 @dataclass
 class BookItem:
     """Gerenderte Kachel/Zeile samt Handle für gezielte Auswahl-Updates.
 
-    Die Checkbox existiert dauerhaft (im Raster/der Zeile nur sichtbar im
-    Auswahl-Modus), damit das Umschalten des Modus ohne Neuaufbau der Ansicht
-    funktioniert.
+    Die Auswahl wird ausschließlich über ``shape`` (Umrandung) sichtbar; es
+    gibt keine Checkboxen und keinen Auswahl-Modus.
     """
 
     control: ft.Control
-    checkbox: ft.Checkbox | None
     on_primary: Callable[[], None]
-    checkbox_host: ft.Container | None = None
-    select_mode: bool = False
+    selected: bool = False
 
     def set_selected(self, selected: bool, *, update: bool = True) -> bool:
-        """Setzt den Checkbox-Zustand; liefert True, wenn sich etwas änderte."""
-        if self.checkbox is None or self.checkbox.value == selected:
+        """Setzt die Umrandung; liefert True, wenn sich etwas änderte."""
+        if self.selected == selected:
             return False
-        self.checkbox.value = selected
+        self.selected = selected
+        self.control.shape = selection_shape(selected)
         if update:
-            _update(self.checkbox)
-        return True
-
-    def set_select_mode(self, select_mode: bool, *, update: bool = True) -> bool:
-        """Blendet die Checkbox ein/aus; liefert True bei sichtbarer Änderung."""
-        self.select_mode = select_mode
-        if self.checkbox_host is None or self.checkbox_host.visible == select_mode:
-            return False
-        self.checkbox_host.visible = select_mode
-        if update:
-            _update(self.checkbox_host)
+            _update(self.control)
         return True
 
 
@@ -77,40 +77,23 @@ def cover_widget(b: Book, height: float | None = None) -> ft.Control:
 def book_card(
     b: Book,
     on_open: Callable[[Book], None],
-    on_toggle: Callable[[Book], object] | None = None,
-    select_mode: bool = False,
+    *,
+    on_primary: Callable[[Book], None] | None = None,
     selected: bool = False,
 ) -> BookItem:
     # Cover expand=True + fester Textblock: Text läuft nie über die Kachelränder,
     # auch wenn die Spalten schmaler werden (Todo 6/7).
     # STRETCH: Cover füllt die Kachelbreite, Bild sitzt zentriert (nicht linksbündig).
-    cover: ft.Control = cover_widget(b)
-    checkbox: ft.Checkbox | None = None
-    checkbox_host: ft.Container | None = None
-    if on_toggle is not None:
-        checkbox = ft.Checkbox(
-            value=selected,
-            on_change=lambda e: on_toggle(b),
-        )
-        # Checkbox als Overlay oben rechts; Tap auf die Kachel toggelt ebenfalls.
-        # Im Normalmodus ausgeblendet, damit der Moduswechsel ohne Neuaufbau geht.
-        checkbox_host = ft.Container(top=8, right=8, content=checkbox, visible=select_mode)
-        cover = ft.Stack([cover_widget(b), checkbox_host], expand=True)
-
-    item_ref: BookItem | None = None
-
-    def on_primary() -> None:
-        if item_ref is not None and item_ref.select_mode and on_toggle is not None:
-            on_toggle(b)
-        else:
-            on_open(b)
+    primary_action = on_primary or on_open
 
     control = ft.Card(
         elevation=2,
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        shape=selection_shape(selected),
+        show_border_on_foreground=True,
         content=ft.Column(
             [
-                cover,
+                cover_widget(b),
                 ft.Container(
                     padding=14,
                     content=ft.Column(
@@ -158,14 +141,11 @@ def book_card(
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         ),
     )
-    item_ref = BookItem(
+    return BookItem(
         control=control,
-        checkbox=checkbox,
-        on_primary=on_primary,
-        checkbox_host=checkbox_host,
-        select_mode=select_mode,
+        on_primary=lambda: primary_action(b),
+        selected=selected,
     )
-    return item_ref
 
 
 def book_row(
@@ -173,10 +153,11 @@ def book_row(
     on_open: Callable[[Book], None],
     on_read: Callable[[Book], None],
     on_export: Callable[[Book], None],
-    on_toggle: Callable[[Book], object] | None = None,
-    select_mode: bool = False,
+    *,
+    on_primary: Callable[[Book], None] | None = None,
     selected: bool = False,
 ) -> BookItem:
+    primary_action = on_primary or on_open
     cover = (
         ft.Image(
             src=b.cover_src,
@@ -189,34 +170,10 @@ def book_row(
         if b.has_cover
         else ft.Icon(ft.Icons.BOOK, size=44)
     )
-    leading: ft.Control = cover
-    checkbox: ft.Checkbox | None = None
-    checkbox_host: ft.Container | None = None
-    if on_toggle is not None:
-        checkbox = ft.Checkbox(
-            value=selected,
-            on_change=lambda e: on_toggle(b),
-        )
-        # Im Normalmodus ausgeblendet (kein Platzverbrauch), damit der
-        # Moduswechsel ohne Neuaufbau der Zeilen auskommt.
-        checkbox_host = ft.Container(
-            content=checkbox,
-            visible=select_mode,
-            padding=ft.Padding.only(right=8),
-        )
-        leading = ft.Row([checkbox_host, cover], spacing=0, tight=True)
-
-    item_ref: BookItem | None = None
-
-    def on_primary() -> None:
-        if item_ref is not None and item_ref.select_mode and on_toggle is not None:
-            on_toggle(b)
-        else:
-            on_open(b)
-
     control = ft.ListTile(
-        leading=leading,
+        leading=cover,
         content_padding=ft.Padding.symmetric(horizontal=12, vertical=6),
+        shape=selection_shape(selected),
         title=ft.Text(b.title, size=14, weight=ft.FontWeight.W_600),
         subtitle=ft.Text(f"{b.authors_text} · {b.language.upper()} · {b.year}", size=12),
         trailing=ft.Row(
@@ -231,11 +188,8 @@ def book_row(
             tight=True,
         ),
     )
-    item_ref = BookItem(
+    return BookItem(
         control=control,
-        checkbox=checkbox,
-        on_primary=on_primary,
-        checkbox_host=checkbox_host,
-        select_mode=select_mode,
+        on_primary=lambda: primary_action(b),
+        selected=selected,
     )
-    return item_ref

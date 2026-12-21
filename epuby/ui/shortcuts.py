@@ -202,9 +202,8 @@ class Shortcut:
 LIBRARY_SHORTCUTS: tuple[Shortcut, ...] = (
     Shortcut(("Strg+F",), "Suche fokussieren"),
     Shortcut(("Strg+I",), "Importieren …"),
-    Shortcut(("Strg+Shift+A",), "Auswahl-Modus umschalten"),
     Shortcut(("Strg+A",), "Alle sichtbaren auswählen"),
-    Shortcut(("Esc",), "Auswahl aufheben / Auswahl-Modus verlassen"),
+    Shortcut(("Esc",), "Auswahl aufheben"),
     Shortcut(("Strg+E",), "Auswahl exportieren …"),
     Shortcut(("Entf", "Backspace"), "Auswahl löschen (mit Rückfrage)"),
     Shortcut(("Enter",), "Detail öffnen (genau 1 ausgewählt)"),

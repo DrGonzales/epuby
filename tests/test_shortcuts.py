@@ -116,7 +116,9 @@ class ShortcutMatchingTest(unittest.TestCase):
         self.assertIn("Alt+Hoch", reader_combos)
         library_combos = {key for entry in shortcuts.LIBRARY_SHORTCUTS for key in entry.keys}
         self.assertIn("Strg+F", library_combos)
-        self.assertIn("Strg+Shift+A", library_combos)
+        self.assertIn("Strg+A", library_combos)
+        self.assertIn("Esc", library_combos)
+        self.assertNotIn("Strg+Shift+A", library_combos)
         self.assertIn("Strg+Shift+L", library_combos)
         self.assertIn("F1", library_combos)
         self.assertEqual(
