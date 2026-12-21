@@ -128,6 +128,7 @@ class UiSmokeTest(unittest.TestCase):
         import epuby.ui.app as app
         import epuby.ui.components.author_rename as author_rename
         import epuby.ui.components.books as books
+        import epuby.ui.components.collections as collections
         import epuby.ui.components.context_menu as context_menu
         import epuby.ui.components.shortcuts as shortcut_dialog
         import epuby.ui.context as context
@@ -144,6 +145,7 @@ class UiSmokeTest(unittest.TestCase):
         self.assertTrue(callable(reader.open_reader))
         self.assertTrue(callable(context.AppContext))
         self.assertTrue(callable(author_rename.open_author_rename_dialog))
+        self.assertTrue(callable(collections.open_assign_collections_dialog))
         self.assertTrue(callable(books.book_card))
         self.assertTrue(callable(shortcut_dialog.build_shortcuts_dialog))
         self.assertTrue(callable(shortcuts.matches))
@@ -1415,8 +1417,9 @@ class ExportUiTest(UiLibraryBase):
         open_detail(self.ctx, self.lib.get(b.id), lambda: None)
         texts = _all_texts(self.page.dialogs[-1])
         self.assertIn("Zuletzt exportiert", texts)
-        self.assertNotIn("–", texts)
         self.assertTrue(any(re.fullmatch(r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}", t) for t in texts))
+        # Nur die leere Sammlungszeile zeigt noch „–“.
+        self.assertEqual(texts.count("–"), 1)
         self.assertIsInstance(self.page.dialogs[-1], ft.AlertDialog)
 
     def test_format_exported(self):
@@ -2426,6 +2429,7 @@ class ContextMenuTest(UiLibraryBase):
                 "Exportieren …",
                 "Löschen …",
                 "Metadaten bearbeiten …",
+                "Zu Sammlung hinzufügen …",
                 "Internet-Suche: Titel",
                 "Internet-Suche: Autor",
             ],
@@ -2655,6 +2659,141 @@ class DetailKeyboardShortcutTest(UiLibraryBase):
         self.assertIsNot(self.page.on_keyboard_event, prev)
         dialog.on_dismiss(None)
         self.assertIs(self.page.on_keyboard_event, prev)
+
+
+class CollectionsUiTest(UiLibraryBase):
+    """Sammlungen: Zuordnung, Verwaltung, Filter/Zähler und Detailanzeige (Todo 31)."""
+
+    def _books_by_title(self):
+        return {b.title: b for b in self.lib.books()}
+
+    def _collection_row(self, dialog, name: str):
+        import flet as ft
+
+        matches = [
+            control
+            for control in _all_controls(dialog)
+            if isinstance(control, ft.Row) and name in _all_texts(control)
+        ]
+        self.assertTrue(matches, f"Keine Zeile für {name!r} gefunden")
+        return min(matches, key=lambda control: len(_all_controls(control)))
+
+    def _row_button(self, dialog, name: str, label: str):
+        for control in _all_controls(self._collection_row(dialog, name)):
+            if (
+                getattr(control, "content", None) == label
+                and getattr(control, "on_click", None) is not None
+            ):
+                return control
+        raise AssertionError(f"Button {label!r} in Zeile {name!r} nicht gefunden")
+
+    def _open_assign_from_menu(self, index: int):
+        menu = self.view.grid.controls[index]
+        _find_menu_item(menu, "Zu Sammlung hinzufügen …").on_click(None)
+        return self.page.dialogs[-1]
+
+    def test_context_menu_assigns_whole_selection_and_keeps_selection(self):
+        books = self.lib.books()
+        cid = self.lib.repo.create_collection("Urlaub")
+        before_files = {book.path: book.path.read_bytes() for book in books}
+        self.view.state["selected"] = {books[0].id, books[1].id}
+        self.view.refresh()
+
+        dialog = self._open_assign_from_menu(0)
+        self.assertIn("Zuordnung für 2 Bücher.", _all_texts(dialog))
+        row_texts = _all_texts(self._collection_row(dialog, "Urlaub"))
+        self.assertIn("nicht zugeordnet", row_texts)
+        self.assertIn("0 Bücher", row_texts)
+        self.assertFalse(self._row_button(dialog, "Urlaub", "Hinzufügen").disabled)
+        self.assertTrue(self._row_button(dialog, "Urlaub", "Entfernen").disabled)
+
+        self._row_button(dialog, "Urlaub", "Hinzufügen").on_click(None)
+        self.assertEqual(self.lib.repo.collection_book_ids(cid), {books[0].id, books[1].id})
+        row_texts = _all_texts(self._collection_row(dialog, "Urlaub"))
+        self.assertIn("alle zugeordnet", row_texts)
+        self.assertIn("2 Bücher", row_texts)
+        self.assertTrue(self._row_button(dialog, "Urlaub", "Hinzufügen").disabled)
+        self.assertFalse(self._row_button(dialog, "Urlaub", "Entfernen").disabled)
+        self.assertEqual(self.view.state["selected"], {books[0].id, books[1].id})
+        self.assertEqual({path: path.read_bytes() for path in before_files}, before_files)
+
+        _find_button(dialog, "Schließen").on_click(None)
+        self.assertEqual(self.page.dialogs, [])
+        self.assertEqual(self.view.state["selected"], {books[0].id, books[1].id})
+
+    def test_context_menu_single_book_outside_selection(self):
+        books = self.lib.books()
+        cid = self.lib.repo.create_collection("Urlaub")
+        self.view.state["selected"] = {books[0].id}
+        self.view.refresh()
+        dialog = self._open_assign_from_menu(1)  # Ritterbuch ist nicht ausgewählt
+        self.assertIn("Zuordnung für 1 Buch.", _all_texts(dialog))
+        self._row_button(dialog, "Urlaub", "Hinzufügen").on_click(None)
+        self.assertEqual(self.lib.repo.collection_book_ids(cid), {books[1].id})
+        self.assertEqual(self.view.state["selected"], {books[0].id})
+        self.page.pop_dialog()
+
+    def test_mixed_status_add_and_remove_updates_row(self):
+        books = self.lib.books()
+        cid = self.lib.repo.create_collection("Urlaub")
+        self.lib.repo.add_books_to_collection(cid, [books[0].id, books[1].id])
+        self.view._assign_collections(books)
+        dialog = self.page.dialogs[-1]
+        row_texts = _all_texts(self._collection_row(dialog, "Urlaub"))
+        self.assertIn("teilweise zugeordnet", row_texts)
+        self.assertIn("2 Bücher", row_texts)
+        self.assertFalse(self._row_button(dialog, "Urlaub", "Hinzufügen").disabled)
+        self.assertFalse(self._row_button(dialog, "Urlaub", "Entfernen").disabled)
+
+        self._row_button(dialog, "Urlaub", "Entfernen").on_click(None)
+        self.assertEqual(self.lib.repo.collection_book_ids(cid), set())
+        row_texts = _all_texts(self._collection_row(dialog, "Urlaub"))
+        self.assertIn("nicht zugeordnet", row_texts)
+        self.assertIn("0 Bücher", row_texts)
+
+        self._row_button(dialog, "Urlaub", "Hinzufügen").on_click(None)
+        self.assertEqual(self.lib.repo.collection_book_ids(cid), {b.id for b in books})
+        row_texts = _all_texts(self._collection_row(dialog, "Urlaub"))
+        self.assertIn("alle zugeordnet", row_texts)
+        self.assertIn("3 Bücher", row_texts)
+
+    def test_assign_without_collections_shows_hint_and_changes_nothing(self):
+        self.view._assign_collections(self.lib.books())
+        dialog = self.page.dialogs[-1]
+        texts = _all_texts(dialog)
+        self.assertIn("Noch keine Sammlungen angelegt.", texts)
+        self.assertTrue(any("Sammlungen verwalten …" in text for text in texts))
+        self.assertFalse(
+            any(
+                getattr(control, "content", None) == "Hinzufügen"
+                for control in _all_controls(dialog)
+            )
+        )
+        _find_button(dialog, "Schließen").on_click(None)
+        self.assertEqual(self.page.dialogs, [])
+        self.assertEqual(self.lib.repo.list_collections(), [])
+
+    def test_detail_shows_collections_or_dash(self):
+        from epuby.ui.views.detail import open_detail
+
+        books = self.lib.books()
+        b = books[0]
+        open_detail(self.ctx, b, lambda: None)
+        dialog = self.page.dialogs[-1]
+        texts = _all_texts(dialog)
+        self.assertIn("Sammlungen", texts)
+        self.assertIn("–", texts)
+        _find_button(dialog, "Zurück").on_click(None)
+
+        c1 = self.lib.repo.create_collection("Urlaub")
+        c2 = self.lib.repo.create_collection("Lesekreis")
+        self.lib.repo.add_books_to_collection(c1, [b.id])
+        self.lib.repo.add_books_to_collection(c2, [b.id])
+        open_detail(self.ctx, self.lib.get(b.id), lambda: None)
+        texts = _all_texts(self.page.dialogs[-1])
+        self.assertIn("Sammlungen", texts)
+        self.assertIn("Lesekreis, Urlaub", texts)
+        _find_button(self.page.dialogs[-1], "Zurück").on_click(None)
 
 
 class AboutDialogTest(unittest.TestCase):

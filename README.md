@@ -43,6 +43,11 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
   Autor:innen ersetzen“ nach einer Warnung und zusätzlichen Bestätigung. Deine
   Änderungen werden nur in der Bibliothek gespeichert; die EPUB-Datei selbst
   bleibt unverändert.
+- **Sammlungen zuordnen:** Über das Kontextmenü „Zu Sammlung hinzufügen …“
+  ordnest du ein einzelnes Buch oder die gesamte Auswahl zu bzw. entfernst die
+  Zuordnung – der Dialog zeigt je Sammlung „alle zugeordnet“, „teilweise
+  zugeordnet“ oder „nicht zugeordnet“. Sammlungen sind eigene DB-Daten und
+  keine Tags, Serien oder EPUB-Metadaten.
 - **Autor:innen vereinheitlichen:** Über die Toolbar-Schaltfläche
   „Autor:innen-Namen vereinheitlichen …“ wählst du einen vorhandenen Namen. Die
   App schlägt erkannte Schreibweisen aus dem Bestand (z. B. „Kang, Han“ neben
@@ -71,7 +76,8 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
   sicherst du deine ganze Bibliothek als ZIP-Datei und stellst sie bei Bedarf
   wieder her. Vor dem Wiederherstellen fragt die App zur Sicherheit nach.
 - **Praktische Extras:** Ein Rechtsklick auf ein Buch öffnet ein Menü zum
-  Exportieren, Löschen, Bearbeiten oder für eine Internet-Suche nach Titel/Autor.
+  Exportieren, Löschen, Bearbeiten, Zuordnen zu Sammlungen oder für eine
+  Internet-Suche nach Titel/Autor.
   Mehrere Bücher wählst du per `Strg+Klick` (einzeln umschalten) oder
   `Shift+Klick` (Bereich ab dem zuletzt angeklickten Buch in sichtbarer
   Reihenfolge); `Esc` oder „Aufheben“ in der Auswahl-Leiste hebt die Auswahl
@@ -339,6 +345,12 @@ einmal mit `epuby` prüfen:
     starten → die App öffnet sich wieder in dieser Größe; kleiner als 960×620
     lässt sich das Fenster nicht ziehen. Wird die App im Zen-/Vollbildmodus
     beendet, bleibt die zuletzt gesetzte normale Größe erhalten.
+15. **Zu Sammlung hinzufügen …:** Rechtsklick auf ein Buch → Dialog zeigt je
+    Sammlung „alle zugeordnet“/„teilweise zugeordnet“/„nicht zugeordnet“ samt
+    Anzahl; „Hinzufügen“/„Entfernen“ wirken auf das Einzelbuch bzw. die gesamte
+    Auswahl, ohne die Auswahl zu verändern. Ohne Sammlungen erscheint der
+    Hinweis auf „Sammlungen verwalten …“. In der Detailansicht steht
+    „Sammlungen“ schreibgeschützt (kommagetrennt bzw. „–“).
 
 ### Build-&-Release-Checkliste
 

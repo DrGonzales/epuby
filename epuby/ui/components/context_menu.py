@@ -38,13 +38,15 @@ def book_context_menu(
     on_export: Callable[[Book], object],
     on_delete: Callable[[Book], None],
     on_edit: Callable[[Book], None],
+    on_collect: Callable[[Book], None] | None = None,
 ) -> ft.Control:
     """Wrappt eine Kachel in ein Rechtsklick-Menü mit getrennten Taps.
 
-    ``on_export``/``on_delete``/``on_edit`` bekommen das angeklickte Buch und
-    werden vom Aufrufer auf die Auswahl erweitert, wenn das Buch dazugehört.
-    Der Primärtap kommt aus dem ``BookItem``; der Sekundärtap öffnet nur das
-    Menü an der Zeigerposition und ändert nie die Auswahl.
+    ``on_export``/``on_delete``/``on_edit``/``on_collect`` bekommen das
+    angeklickte Buch und werden vom Aufrufer auf die Auswahl erweitert, wenn
+    das Buch dazugehört. Der Primärtap kommt aus dem ``BookItem``; der
+    Sekundärtap öffnet nur das Menü an der Zeigerposition und ändert nie die
+    Auswahl.
     """
     items = [
         ft.PopupMenuItem(
@@ -61,6 +63,11 @@ def book_context_menu(
             "Metadaten bearbeiten …",
             icon=ft.Icons.EDIT,
             on_click=lambda e: on_edit(book),
+        ),
+        ft.PopupMenuItem(
+            "Zu Sammlung hinzufügen …",
+            icon=ft.Icons.COLLECTIONS_BOOKMARK,
+            on_click=lambda e: on_collect(book) if on_collect is not None else None,
         ),
         ft.PopupMenuItem(
             "Internet-Suche: Titel",

@@ -19,6 +19,7 @@ from epuby.core.authors import format_authors, parse_authors
 from epuby.core.library import Book, import_csv
 from epuby.ui.components.author_rename import open_author_rename_dialog
 from epuby.ui.components.books import BookItem, book_card
+from epuby.ui.components.collections import open_assign_collections_dialog
 from epuby.ui.components.context_menu import book_context_menu
 from epuby.ui.components.modifiers import ModifierTracker
 from epuby.ui.context import AppContext
@@ -411,6 +412,7 @@ class LibraryView:
             on_export=lambda book: self._export_books(self._context_books(b)),
             on_delete=lambda book: self._delete_books(self._context_books(b)),
             on_edit=lambda book: self._edit_context(b),
+            on_collect=lambda book: self._assign_collections(self._context_books(book)),
         )
 
     def _refresh_selection_bar(self, *, update: bool = True) -> None:
@@ -662,6 +664,20 @@ class LibraryView:
             self.refresh()
 
         open_author_rename_dialog(self.ctx, on_renamed=on_renamed)
+
+    def _collections_changed(self) -> None:
+        """Aktualisiert Filter/Raster nach Sammlungsänderungen."""
+        self.refresh_filters()
+        self.refresh()
+        if not is_dialog_open(self.ctx.page):
+            self.focus_modifiers()
+
+    def _assign_collections(self, books: list[Book]) -> None:
+        """Öffnet den Zuordnungsdialog für Einzelbuch oder Auswahl."""
+        if not books:
+            return
+        self.reset_modifiers()
+        open_assign_collections_dialog(self.ctx, books, on_changed=self._collections_changed)
 
     def _edit_selected(self, e) -> None:
         self._edit_books(self._selected_books())

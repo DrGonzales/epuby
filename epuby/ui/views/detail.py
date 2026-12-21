@@ -103,6 +103,7 @@ def open_detail(
             info_row("Verlag", "; ".join(b.publisher)),
             info_row("Datum", b.pubdate),
             info_row("Sprache", b.language),
+            info_row("Sammlungen", ", ".join(lib.repo.collections_for_book(b.id))),
             info_row("Identifier", ids),
             info_row("Datei", b.path.name),
             info_row("Ordner", str(b.path.parent)),
