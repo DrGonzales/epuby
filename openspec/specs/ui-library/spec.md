@@ -3,20 +3,20 @@
 ## Purpose
 
 Die Bibliotheks-Oberfläche ist modern (Dark Mode default), luftig und robust:
-Cover-Raster und Liste bleiben bei jeder Fenstergröße lesbar, der Einstieg
+Das Cover-Raster bleibt bei jeder Fenstergröße lesbar, der Einstieg
 freundliche Atmosphäre.
 
 ## Requirements
 
-### Requirement: Raster- und Listenansicht
-Die App SHALL eine Cover-Rasteransicht (Kacheln mit Cover, Titel, Autor,
-Sprach-Chip, Jahr) und eine Listenansicht (Cover 56×84, Titel, Autor/Sprache/Jahr,
-Größe, Lesen- und Export-Buttons) mit Umschalter anbieten; Dark Mode ist Default,
+### Requirement: Rasteransicht
+Die App SHALL die Bibliothek als Cover-Rasteransicht (Kacheln mit Cover, Titel,
+Autor, Sprach-Chip, Jahr) anbieten; eine Listenansicht oder einen Umschalter
+zwischen Raster und Liste SHALL es nicht geben. Dark Mode ist Default,
 Light/Dark zur Laufzeit umschaltbar.
 
-#### Scenario: Ansichtswechsel
-- **WHEN** der Nutzer den Ansichts-Button klickt
-- **THEN** wechselt die Darstellung zwischen Raster und Liste, Suche/Filter bleiben wirksam
+#### Scenario: Nur Rasteransicht
+- **WHEN** der Nutzer die Bibliothek öffnet
+- **THEN** erscheint das Cover-Raster ohne Ansichts-Umschalter und ohne Listenansicht, Suche/Filter bleiben wirksam
 
 ### Requirement: Kein Textüberlauf im Raster
 Raster-Kacheln SHALL ihren Textblock innerhalb der Kachelgrenzen halten, auch
@@ -47,7 +47,7 @@ Jahreszeiten-Bild (meteorologische Monate, aus `resources/`) zeigen, der nach
 
 ### Requirement: Mehrfachauswahl
 Die Bibliothek SHALL eine Mehrfachauswahl ohne Auswahl-Modus und ohne Checkboxen
-bieten: Ausgewählte Kacheln/Zeilen sind ausschließlich durch eine Umrandung
+bieten: Ausgewählte Kacheln sind ausschließlich durch eine Umrandung
 gekennzeichnet; die Filter-Toolbar bleibt sichtbar, und eine Auswahl-Leiste
 (Anzahl, Exportieren, Bearbeiten, Löschen, Alle sichtbaren, Aufheben) erscheint
 darunter, sobald Bücher ausgewählt sind. Die Auswahl bleibt bei Suche, Filter-
@@ -56,7 +56,7 @@ Neusortierung sichtbar.
 
 #### Scenario: Zwei Bücher auswählen
 - **WHEN** der Nutzer zwei Bücher auswählt
-- **THEN** bleibt die Filter-Toolbar sichtbar, erscheint darunter die Auswahl-Leiste mit „2 ausgewählt“, sind Exportieren, Bearbeiten und Löschen verfügbar und tragen die ausgewählten Kacheln/Zeilen eine Umrandung
+- **THEN** bleibt die Filter-Toolbar sichtbar, erscheint darunter die Auswahl-Leiste mit „2 ausgewählt“, sind Exportieren, Bearbeiten und Löschen verfügbar und tragen die ausgewählten Kacheln eine Umrandung
 
 #### Scenario: Auswahl überlebt Filterwechsel
 - **WHEN** Bücher ausgewählt sind und der Nutzer Suche/Filter ändert
@@ -67,11 +67,11 @@ Neusortierung sichtbar.
 - **THEN** ist die Auswahl leer und die Auswahl-Leiste verschwindet, während die Filter-Toolbar sichtbar bleibt
 
 #### Scenario: Einzelne Kachel umschalten
-- **WHEN** der Nutzer die Auswahl einer Kachel oder Zeile per Mausgeste ändert
-- **THEN** aktualisieren sich unmittelbar nur die betroffene Kachel/Zeile, die Auswahl-Leiste und bei Bedarf der Anker, während die übrigen Kacheln/Zeilen unverändert dargestellt und nicht neu sortiert werden
+- **WHEN** der Nutzer die Auswahl einer Kachel per Mausgeste ändert
+- **THEN** aktualisieren sich unmittelbar nur die betroffene Kachel, die Auswahl-Leiste und bei Bedarf der Anker, während die übrigen Kacheln unverändert dargestellt und nicht neu sortiert werden
 
 ### Requirement: Kontextmenü
-Kacheln und Zeilen SHALL ein Rechtsklick-Menü bieten: Exportieren, Löschen (mit
+Kacheln SHALL ein Rechtsklick-Menü bieten: Exportieren, Löschen (mit
 Rückfrage), Metadaten bearbeiten, Internet-Suche nach Titel bzw. Autor. Ein
 Rechtsklick SHALL die aktive Auswahl nicht verändern. Gehört das angeklickte
 Buch zur Auswahl, wirken die Aktionen auf die gesamte Auswahl, sonst auf das
@@ -143,14 +143,14 @@ bisherige Platzhalter „M1 · SQLite“ SHALL entfallen.
 
 ### Requirement: Auswahlanzeige ohne Auswahl-Modus
 Die Bibliothek SHALL ausgewählte Bücher ausschließlich durch eine Umrandung an
-Kacheln/Zeilen kennzeichnen; Checkboxen und ein Umschalter für einen
+Kacheln kennzeichnen; Checkboxen und ein Umschalter für einen
 Auswahl-Modus SHALL es nicht geben. Die Filter-Toolbar bleibt stets sichtbar;
 die Auswahl-Leiste erscheint zusätzlich darunter, sobald mindestens ein Buch
 ausgewählt ist.
 
 #### Scenario: Nur Umrandung statt Checkboxen
 - **WHEN** ein Buch ausgewählt oder abgewählt wird
-- **THEN** zeigt die Kachel/Zeile eine Umrandung bzw. keine Umrandung, und es erscheinen keine Checkboxen und kein Auswahl-Modus-Umschalter
+- **THEN** zeigt die Kachel eine Umrandung bzw. keine Umrandung, und es erscheinen keine Checkboxen und kein Auswahl-Modus-Umschalter
 
 #### Scenario: Auswahl-Leiste unter der Toolbar
 - **WHEN** mindestens ein Buch ausgewählt ist
@@ -161,7 +161,7 @@ ausgewählt ist.
 - **THEN** ist die Auswahl-Leiste ausgeblendet und die Filter-Toolbar weiterhin sichtbar
 
 ### Requirement: Auswahlgesten mit der Maus
-Kacheln und Zeilen SHALL eine direkte Maus-Mehrfachauswahl unterstützen:
+Kacheln SHALL eine direkte Maus-Mehrfachauswahl unterstützen:
 Einfachklick wählt nur das angeklickte Buch aus und setzt den Anker;
 `Strg+Klick` schaltet das angeklickte Buch in der Auswahl um und setzt den
 Anker; `Shift+Klick` wählt den Bereich vom Anker bis zum angeklickten Buch in
@@ -190,14 +190,14 @@ Rechtsklick SHALL die Auswahl nicht verändern.
 - **THEN** bleibt die Auswahl unverändert und das Kontextmenü öffnet sich an der Zeigerposition
 
 ### Requirement: Doppelklick öffnet Detail-Editor
-Ein Doppelklick auf eine Kachel oder Zeile SHALL den Detail-Editor des
+Ein Doppelklick auf eine Kachel SHALL den Detail-Editor des
 angeklickten Buches öffnen. Der erste Klick darf das Buch unmittelbar
 auswählen, ohne dass der Einzelklick auf das Ende eines Doppelklick-Fensters
 wartet. Zwei schnelle Klicks auf verschiedene Bücher sowie Klicks mit Strg oder
 Shift SHALL nicht als Doppelklick gelten.
 
 #### Scenario: Doppelklick öffnet den Detail-Editor
-- **WHEN** der Nutzer ohne gedrückte Strg-/Shift-Taste zweimal schnell auf dieselbe Kachel oder Zeile klickt
+- **WHEN** der Nutzer ohne gedrückte Strg-/Shift-Taste zweimal schnell auf dieselbe Kachel klickt
 - **THEN** öffnet sich der Detail-Editor dieses Buches
 
 #### Scenario: Einzelklick bleibt unmittelbar

@@ -13,7 +13,7 @@ Die App SHALL einen Export-Dialog (Ziel wählen, Dateiname vorschlagen aus
 Exportiert wird eine Kopie – das Original bleibt im Archiv. Nach erfolgreichem
 Export wird der Zeitpunkt als „Zuletzt exportiert“ vermerkt.
 
-#### Scenario: Export aus Detailansicht oder Liste
+#### Scenario: Export aus Detailansicht oder Kontextmenü
 - **WHEN** der Nutzer „Exportieren …“ wählt und ein Ziel bestätigt
 - **THEN** liegt eine Kopie am Zielort, eine Bestätigung erscheint und der Export-Zeitstempel des Buches ist gesetzt
 

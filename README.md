@@ -27,9 +27,9 @@ epuby bringt Ordnung in deine EPUB-Sammlung und lässt dich direkt darin lesen �
 alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
 
 - **Deine Bücher auf einen Blick:** Die Sammlung erscheint als Cover-Raster
-  (oder als Liste) mit Titel, Autor und Jahr. Ein Klick wählt ein Buch aus, ein
-  Doppelklick öffnet die Detailansicht; oben rechts schaltest du zwischen
-  hellem und dunklem Design um.
+  mit Titel, Autor und Jahr. Ein Klick wählt ein Buch aus, ein Doppelklick
+  öffnet die Detailansicht; oben rechts schaltest du zwischen hellem und
+  dunklem Design um.
 - **Schnell wiederfinden:** Tippe einen Begriff ein – gesucht wird in Titel,
   Autor, Verlag, Beschreibung und Tags (Schlagwörtern). Zusätzlich filterst du
   nach Autor oder Sprache und sortierst nach Titel, Autor oder Jahr. Die Filter
@@ -75,9 +75,9 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
   Mehrere Bücher wählst du per `Strg+Klick` (einzeln umschalten) oder
   `Shift+Klick` (Bereich ab dem zuletzt angeklickten Buch in sichtbarer
   Reihenfolge); `Esc` oder „Aufheben“ in der Auswahl-Leiste hebt die Auswahl
-  auf, sobald etwas ausgewählt ist. Ausgewählte Kacheln und Zeilen tragen eine
-  farbige Umrandung; sobald etwas ausgewählt ist, erscheint unter der immer
-  sichtbaren Toolbar die Auswahl-Leiste zum Exportieren, Bearbeiten und Löschen.
+  auf, sobald etwas ausgewählt ist. Ausgewählte Kacheln tragen eine farbige
+  Umrandung; sobald etwas ausgewählt ist, erscheint unter der immer sichtbaren
+  Toolbar die Auswahl-Leiste zum Exportieren, Bearbeiten und Löschen.
 
 ## Installation
 
@@ -148,7 +148,6 @@ Schaltflächen nennen ihr Kürzel ebenfalls.
 | Bibliothek | `Strg+E` | Auswahl exportieren … |
 | Bibliothek | `Entf` / `Backspace` | Auswahl löschen (mit Rückfrage) |
 | Bibliothek | `Enter` | Detail öffnen (genau ein Buch ausgewählt) |
-| Bibliothek | `Strg+Shift+L` | Raster/Liste umschalten |
 | Detail-Dialog | `Strg+S` | Metadaten speichern |
 | Reader | `Alt+Links` / `Alt+Rechts` | Vorheriges / nächstes Kapitel |
 | Reader | `F11` / `Esc` | Zen-Modus ein- bzw. aus- |
@@ -263,13 +262,14 @@ Headless laufen nur Logik- und Import-Tests; diese Punkte nach UI-Änderungen
 einmal mit `epuby` prüfen:
 
 1. **Auswahl:** Toolbar bleibt immer sichtbar, die Auswahl-Leiste erscheint erst
-   mit der ersten Auswahl darunter. Einfachklick auf eine Kachel/Zeile wählt nur
+   mit der ersten Auswahl darunter. Einfachklick auf eine Kachel wählt nur
    dieses Buch aus (Umrandung, „1 ausgewählt“); `Strg+Klick` schaltet weitere
    Bücher einzeln hinzu/weg, `Shift+Klick` wählt den Bereich ab dem zuletzt
-   angeklickten Buch in sichtbarer Reihenfolge. Suche/Filter und Raster/Liste
-   wechseln → Auswahl bleibt erhalten; „Aufheben“ oder `Esc` leert sie und
-   blendet die Leiste aus. Kein Auswahl-Modus, keine Checkboxen; Toolbar und
-   übrige Kacheln bleiben dabei stehen, ohne Flackern oder Layoutsprung.
+   angeklickten Buch in sichtbarer Reihenfolge. Suche/Filter ändern → Auswahl
+   bleibt erhalten; „Aufheben“ oder `Esc` leert sie und blendet die Leiste aus.
+   Es gibt keinen Auswahl-Modus, keine Checkboxen, keinen Ansichts-Umschalter
+   und keine Listenansicht; Toolbar und übrige Kacheln bleiben dabei stehen,
+   ohne Flackern oder Layoutsprung.
 2. **Doppelklick & Rechtsklick:** Zwei schnelle Klicks auf dasselbe Buch öffnen
    den Detail-Editor (ohne spürbare Verzögerung des Einzelklicks); schnelle
    Klicks auf verschiedene Bücher bleiben Einzelklicks, ebenso `Strg`-/`Shift`-
@@ -287,13 +287,13 @@ einmal mit `epuby` prüfen:
    hinzugefügt; die Checkbox „Bestehende Autor:innen ersetzen“ zeigt einen roten
    Hinweis und „Übernehmen“ fragt vor dem Ersetzen nach („Abbrechen“ lässt alles
    unverändert).
-5. **Kontextmenü:** Rechtsklick auf eine Kachel/Zeile ohne Auswahl → Menü;
+5. **Kontextmenü:** Rechtsklick auf eine Kachel ohne Auswahl → Menü;
    „Internet-Suche: Titel“ öffnet den Browser; Rechtsklick auf ein ausgewähltes
    Buch → Menü öffnet sich an der Zeigerposition, die Auswahl bleibt unverändert;
    „Löschen …“ nennt die Anzahl der Auswahl, „Metadaten bearbeiten …“ öffnet bei
    mehreren ausgewählten Büchern den Gruppen-Dialog (bei genau einem die
    Detailansicht). Die Menüaktionen beziehen sich beim Klick auf den aktuellen
-   Auswahlstand; Kacheln/Zeilen aktualisieren nur ihre Umrandung, ohne Neuaufbau.
+   Auswahlstand; Kacheln aktualisieren nur ihre Umrandung, ohne Neuaufbau.
 6. **Mehrfach-Löschen:** bestätigen → Bücher verschwinden, Dateien liegen in
    `~/epuby/archive/.trash/`; „Abbrechen“ lässt alles unverändert.
 7. **Detailansicht:** „Zuletzt exportiert“ zeigt Datum/Uhrzeit bzw. „–“;
@@ -313,10 +313,10 @@ einmal mit `epuby` prüfen:
 11. **Tastenkürzel:** `F1` öffnet in Bibliothek und Reader „Tastenkürzel“,
     `Esc` oder „Schließen“ schließt den Dialog. In der Bibliothek fokussiert
     `Strg+F` die Suche, `Strg+A` wählt direkt alle sichtbaren Bücher aus (ohne
-    Modus), `Esc` hebt die Auswahl auf, `Strg+Shift+L` wechselt Raster/Liste,
-    `Strg+I` öffnet den Import; `Strg+E` und `Entf` wirken nur mit Auswahl
+    Modus), `Esc` hebt die Auswahl auf, `Strg+I` öffnet den Import; `Strg+E`
+    und `Entf` wirken nur mit Auswahl
     (Löschen mit Rückfrage), `Enter` öffnet das Detail nur bei genau einem
-    ausgewählten Buch. `Strg+Shift+A` ist wirkungslos. Im Detail speichert
+    ausgewählten Buch. `Strg+Shift+A` und `Strg+Shift+L` sind wirkungslos. Im Detail speichert
     `Strg+S` (bei offener Lösch-Rückfrage wirkungslos). Im Reader wechseln
     `Alt+Links/Rechts` das Kapitel, `F11`/`Esc` schalten Zen, `Strg+Plus/Minus`
     ändern die Schrift, `Strg+Links/Rechts` die Breite, `Strg+1/2/3` das Schema
@@ -407,7 +407,7 @@ epuby/
 │   │                # authors.py (Autor:innen-Logik), naming.py, reader.py, config.py
 │   ├── db/          # schema.sql, repository.py (SQLite + FTS5)
 │   └── ui/          # app.py, context.py, shortcuts.py, theme.py
-│       ├── views/   # library (Raster/Liste), detail, reader
+│       ├── views/   # library (Raster), detail, reader
 │       └── components/  # about, author_rename, books, context_menu, shortcuts, splash
 ├── epuby.py         # App-Starter (python epuby.py)
 ├── tests/           # unittest (core, db, config, ui-smoke)

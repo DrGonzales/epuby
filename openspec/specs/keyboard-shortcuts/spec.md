@@ -54,9 +54,9 @@ Bücher direkt auswählen) und `Esc` (Auswahl leeren) unterstützen;
 ### Requirement: Aktionen der Auswahl per Tastatur
 
 Die Bibliothek SHALL `Strg+I` (Import starten), `Strg+E` (Auswahl exportieren),
-`Entf`/`Backspace` (Auswahl löschen mit Rückfrage), `Enter` (Detail bei genau
-einem ausgewählten Buch) und `Strg+Shift+L` (Raster/Liste umschalten)
-unterstützen.
+`Entf`/`Backspace` (Auswahl löschen mit Rückfrage) und `Enter` (Detail bei genau
+einem ausgewählten Buch) unterstützen; `Strg+Shift+L` SHALL keine Funktion mehr
+haben.
 
 #### Scenario: Import per Tastatur
 - **WHEN** der Nutzer `Strg+I` drückt
@@ -66,9 +66,13 @@ unterstützen.
 - **WHEN** mindestens ein Buch ausgewählt ist und der Nutzer `Strg+E` bzw. `Entf` drückt
 - **THEN** startet der Export-Dialog für die Auswahl bzw. erscheint die Lösch-Rückfrage wie beim Klick auf die Schaltfläche; bei leerer Auswahl passiert nichts
 
-#### Scenario: Detail und Ansichtswechsel
-- **WHEN** genau ein Buch ausgewählt ist und `Enter` gedrückt wird bzw. `Strg+Shift+L` gedrückt wird
-- **THEN** öffnet sich die Detailansicht des Buchs bzw. wechselt die Ansicht zwischen Raster und Liste; bei null oder mehreren ausgewählten Büchern öffnet `Enter` nichts
+#### Scenario: Detail per Tastatur
+- **WHEN** genau ein Buch ausgewählt ist und `Enter` gedrückt wird
+- **THEN** öffnet sich die Detailansicht des Buchs; bei null oder mehreren ausgewählten Büchern öffnet `Enter` nichts
+
+#### Scenario: Strg+Shift+L ist wirkungslos
+- **WHEN** der Nutzer in der Bibliothek `Strg+Shift+L` drückt
+- **THEN** bleibt die Rasteransicht unverändert und es gibt keine Listenansicht
 
 ### Requirement: Speichern im Detail-Dialog
 
