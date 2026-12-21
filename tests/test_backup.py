@@ -118,6 +118,42 @@ class BackupTest(_BackupFixture):
             restore_backup(self.cfg, bad)
         self.assertEqual(self._titles(), {"Buch Eins", "Buch Zwei"})
 
+    def test_restore_keeps_collections_and_assignments(self):
+        book = self.lib.books()[0]
+        cid = self.lib.repo.create_collection("Urlaub")
+        other = self.lib.repo.create_collection("Lesekreis")
+        self.lib.repo.add_books_to_collection(cid, [book.id])
+        self.lib.repo.add_books_to_collection(other, [book.id])
+        target = self._backup()
+
+        self.lib.repo.delete_collection(cid)
+        self.lib.repo.delete_collection(other)
+        self.assertEqual(self.lib.repo.list_collections(), [])
+        self.lib.close()
+        restore_backup(self.cfg, target)
+        self.lib = Library(config=self.cfg)
+
+        collections = {c["name"]: c for c in self.lib.repo.list_collections()}
+        self.assertEqual(set(collections), {"Urlaub", "Lesekreis"})
+        self.assertEqual(self.lib.repo.collections_for_book(book.id), ["Lesekreis", "Urlaub"])
+        self.assertEqual(collections["Urlaub"]["count"], 1)
+        self.assertEqual(collections["Lesekreis"]["count"], 1)
+
+    def test_restore_old_backup_without_collection_tables_starts_cleanly(self):
+        self.lib.repo.conn.execute("DROP TABLE book_collections")
+        self.lib.repo.conn.execute("DROP TABLE collections")
+        self.lib.repo.conn.commit()
+        target = self._backup()
+
+        self.lib.close()
+        restore_backup(self.cfg, target)
+        self.lib = Library(config=self.cfg)
+        self.assertEqual(self._titles(), {"Buch Eins", "Buch Zwei"})
+        self.assertEqual(self.lib.repo.list_collections(), [])
+        cid = self.lib.repo.create_collection("Neu")
+        self.lib.repo.add_books_to_collection(cid, [self.lib.books()[0].id])
+        self.assertEqual(self.lib.repo.list_collections()[0]["count"], 1)
+
     def test_restore_rejects_zip_without_manifest(self):
         bad = self.root / "fremd.zip"
         with zipfile.ZipFile(bad, "w") as zf:
