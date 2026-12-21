@@ -290,9 +290,17 @@ class Library:
         )
 
     def books(
-        self, query: str = "", author: str = "", language: str = "", sort: str = "title"
+        self,
+        query: str = "",
+        author: str = "",
+        language: str = "",
+        sort: str = "title",
+        collection_id: int | None = None,
     ) -> list[Book]:
-        return [self._to_book(d) for d in self.repo.list_books(query, author, language, sort)]
+        return [
+            self._to_book(d)
+            for d in self.repo.list_books(query, author, language, sort, collection_id)
+        ]
 
     def get(self, book_id: int) -> Book | None:
         d = self.repo.get_book(book_id)

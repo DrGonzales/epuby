@@ -270,7 +270,12 @@ class Repository:
         return [r["name"] for r in rows]
 
     def _where(
-        self, query: str, author: str = "", language: str = "", use_fts: bool = True
+        self,
+        query: str,
+        author: str = "",
+        language: str = "",
+        use_fts: bool = True,
+        collection_id: int | None = None,
     ) -> tuple[list[str], list]:
         """Gemeinsamer WHERE-Aufbau für Liste und Filter-Zähler.
 
@@ -298,6 +303,9 @@ class Repository:
             if code:
                 where.append("language_code(b.language) = ?")
                 params.append(code)
+        if collection_id is not None:
+            where.append("b.id IN (SELECT book_id FROM book_collections WHERE collection_id = ?)")
+            params.append(collection_id)
         return where, params
 
     def _query_filtered(
@@ -309,11 +317,14 @@ class Repository:
         query: str,
         author: str,
         language: str,
+        collection_id: int | None = None,
     ) -> list[sqlite3.Row]:
         """Führt eine gefilterte Abfrage aus (FTS, mit LIKE-Fallback)."""
 
         def build(use_fts: bool) -> tuple[str, list]:
-            where, params = self._where(query, author, language, use_fts=use_fts)
+            where, params = self._where(
+                query, author, language, use_fts=use_fts, collection_id=collection_id
+            )
             where += extra_where
             sql = f"{select} FROM {from_clause}"
             if where:
@@ -329,19 +340,33 @@ class Repository:
             return self.conn.execute(sql, params).fetchall()
 
     def list_books(
-        self, query: str = "", author: str = "", language: str = "", sort: str = "title"
+        self,
+        query: str = "",
+        author: str = "",
+        language: str = "",
+        sort: str = "title",
+        collection_id: int | None = None,
     ) -> list[dict]:
         order = {
             "author": "lower(COALESCE(NULLIF(b.author_sort, ''), b.authors))",
             "year": "b.pubdate DESC",
         }.get(sort, "lower(b.title)")
         rows = self._query_filtered(
-            "SELECT b.*", "books b", [], f" ORDER BY {order}", query, author, language
+            "SELECT b.*",
+            "books b",
+            [],
+            f" ORDER BY {order}",
+            query,
+            author,
+            language,
+            collection_id,
         )
         return [_decode(r) for r in rows]
 
-    def author_counts(self, query: str = "", language: str = "") -> list[tuple[str, int]]:
-        """Autoren mit Anzahl im Scope aus Suche + Sprachfilter (ohne Autorfilter)."""
+    def author_counts(
+        self, query: str = "", language: str = "", collection_id: int | None = None
+    ) -> list[tuple[str, int]]:
+        """Autoren mit Anzahl im Scope aus Suche, Sprach- und Sammlungsfilter."""
         rows = self._query_filtered(
             "SELECT j.value AS name, COUNT(DISTINCT b.id) AS n",
             "books b, json_each(b.authors) AS j",
@@ -350,11 +375,14 @@ class Repository:
             query,
             "",
             language,
+            collection_id,
         )
         return [(r["name"], r["n"]) for r in rows]
 
-    def language_counts(self, query: str = "", author: str = "") -> list[tuple[str, int]]:
-        """Sprachen (kanonisch gruppiert) mit Anzahl im Scope aus Suche + Autorfilter."""
+    def language_counts(
+        self, query: str = "", author: str = "", collection_id: int | None = None
+    ) -> list[tuple[str, int]]:
+        """Sprachen (kanonisch gruppiert) im Scope aus Suche, Autor- und Sammlungsfilter."""
         rows = self._query_filtered(
             "SELECT language_code(b.language) AS name, COUNT(*) AS n",
             "books b",
@@ -363,15 +391,58 @@ class Repository:
             query,
             author,
             "",
+            collection_id,
         )
         return [(r["name"], r["n"]) for r in rows]
 
-    def count_matching(self, query: str = "", author: str = "", language: str = "") -> int:
-        """Anzahl der Bücher, die Suche und beide Filter treffen."""
+    def count_matching(
+        self,
+        query: str = "",
+        author: str = "",
+        language: str = "",
+        collection_id: int | None = None,
+    ) -> int:
+        """Anzahl der Bücher, die Suche, Filter und ggf. Sammlung treffen."""
         rows = self._query_filtered(
-            "SELECT COUNT(*) AS n", "books b", [], "", query, author, language
+            "SELECT COUNT(*) AS n",
+            "books b",
+            [],
+            "",
+            query,
+            author,
+            language,
+            collection_id,
         )
         return rows[0]["n"]
+
+    def collection_counts(
+        self, query: str = "", author: str = "", language: str = ""
+    ) -> list[tuple[int, str, int]]:
+        """Sammlungen mit Bücheranzahl im Scope aus Suche, Autor- und Sprachfilter.
+
+        Der Sammlungsfilter selbst zählt nicht mit; Sammlungen ohne Treffer
+        erscheinen mit 0.
+        """
+
+        def build(use_fts: bool) -> tuple[str, list]:
+            where, params = self._where(query, author, language, use_fts=use_fts)
+            cond = " AND " + " AND ".join(where) if where else ""
+            sql = (
+                "SELECT c.id AS id, c.name AS name, "
+                "(SELECT COUNT(*) FROM book_collections bc "
+                "JOIN books b ON b.id = bc.book_id "
+                f"WHERE bc.collection_id = c.id{cond}) AS n "
+                "FROM collections c ORDER BY c.name COLLATE NOCASE, c.name"
+            )
+            return sql, params
+
+        sql, params = build(True)
+        try:
+            rows = self.conn.execute(sql, params).fetchall()
+        except sqlite3.OperationalError:
+            sql, params = build(False)
+            rows = self.conn.execute(sql, params).fetchall()
+        return [(r["id"], r["name"], r["n"]) for r in rows]
 
     def all_books(self) -> list[dict]:
         return [_decode(r) for r in self.conn.execute("SELECT * FROM books ORDER BY id").fetchall()]

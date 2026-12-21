@@ -381,9 +381,30 @@ class CollectionRepositoryTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.db_path = Path(self.tmp.name) / "test.db"
         self.repo = Repository(self.db_path)
-        self.b1 = self.repo.upsert_book({"title": "Eins", "file_path": "eins.epub"})
-        self.b2 = self.repo.upsert_book({"title": "Zwei", "file_path": "zwei.epub"})
-        self.b3 = self.repo.upsert_book({"title": "Drei", "file_path": "drei.epub"})
+        self.b1 = self.repo.upsert_book(
+            {
+                "title": "Eins",
+                "authors": ["Müller, Anna"],
+                "language": "de",
+                "file_path": "eins.epub",
+            }
+        )
+        self.b2 = self.repo.upsert_book(
+            {
+                "title": "Zwei",
+                "authors": ["Kang, Han"],
+                "language": "en",
+                "file_path": "zwei.epub",
+            }
+        )
+        self.b3 = self.repo.upsert_book(
+            {
+                "title": "Drei",
+                "authors": ["Müller, Anna"],
+                "language": "de",
+                "file_path": "drei.epub",
+            }
+        )
 
     def tearDown(self):
         self.repo.close()
@@ -487,6 +508,87 @@ class CollectionRepositoryTest(unittest.TestCase):
         counts = {c["name"]: c["count"] for c in self.repo.list_collections()}
         self.assertEqual(counts, {"Urlaub": 1, "Lesekreis": 1})
 
+    def test_filter_by_collection_combines_with_other_filters(self):
+        c1 = self.repo.create_collection("Urlaub")
+        c2 = self.repo.create_collection("Lesekreis")
+        self.repo.add_books_to_collection(c1, [self.b1, self.b2])
+        self.repo.add_books_to_collection(c2, [self.b2, self.b3])
+        self.assertEqual(
+            [b["id"] for b in self.repo.list_books(collection_id=c1)], [self.b1, self.b2]
+        )
+        self.assertEqual(
+            [b["id"] for b in self.repo.list_books(query="Zwei", collection_id=c1)],
+            [self.b2],
+        )
+        self.assertEqual(
+            [b["id"] for b in self.repo.list_books(query="Zwei", collection_id=c2)],
+            [self.b2],
+        )
+        self.assertEqual(
+            [b["id"] for b in self.repo.list_books(author="Müller, Anna", collection_id=c2)],
+            [self.b3],
+        )
+        self.assertEqual(
+            [b["id"] for b in self.repo.list_books(language="de", collection_id=c1)],
+            [self.b1],
+        )
+        self.assertEqual(self.repo.count_matching(collection_id=c1), 2)
+        self.assertEqual(self.repo.count_matching(author="Müller, Anna", collection_id=c2), 1)
+        self.assertEqual(self.repo.count_matching(query="Drei", collection_id=c1), 0)
+
+    def test_collection_counts_respect_search_and_other_filters(self):
+        c1 = self.repo.create_collection("Urlaub")
+        c2 = self.repo.create_collection("Lesekreis")
+        c3 = self.repo.create_collection("Leer")
+        self.repo.add_books_to_collection(c1, [self.b1, self.b2])
+        self.repo.add_books_to_collection(c2, [self.b2, self.b3])
+        self.assertEqual(
+            self.repo.collection_counts(),
+            [(c3, "Leer", 0), (c2, "Lesekreis", 2), (c1, "Urlaub", 2)],
+        )
+        self.assertEqual(
+            {name: n for _, name, n in self.repo.collection_counts(query="Zwei")},
+            {"Urlaub": 1, "Lesekreis": 1, "Leer": 0},
+        )
+        self.assertEqual(
+            {name: n for _, name, n in self.repo.collection_counts(author="Müller, Anna")},
+            {"Urlaub": 1, "Lesekreis": 1, "Leer": 0},
+        )
+        self.assertEqual(
+            {name: n for _, name, n in self.repo.collection_counts(language="en")},
+            {"Urlaub": 1, "Lesekreis": 1, "Leer": 0},
+        )
+        self.assertEqual(
+            {name: n for _, name, n in self.repo.collection_counts(query="Drei", language="en")},
+            {"Urlaub": 0, "Lesekreis": 0, "Leer": 0},
+        )
+
+    def test_author_and_language_counts_include_collection_scope(self):
+        c1 = self.repo.create_collection("Urlaub")
+        c2 = self.repo.create_collection("Lesekreis")
+        self.repo.add_books_to_collection(c1, [self.b1, self.b2])
+        self.repo.add_books_to_collection(c2, [self.b2, self.b3])
+        self.assertEqual(
+            self.repo.author_counts(collection_id=c1),
+            [("Kang, Han", 1), ("Müller, Anna", 1)],
+        )
+        self.assertEqual(
+            self.repo.author_counts(query="Zwei", collection_id=c1),
+            [("Kang, Han", 1)],
+        )
+        self.assertEqual(
+            self.repo.author_counts(language="de", collection_id=c2),
+            [("Müller, Anna", 1)],
+        )
+        self.assertEqual(
+            self.repo.language_counts(collection_id=c1),
+            [("DE", 1), ("EN", 1)],
+        )
+        self.assertEqual(
+            self.repo.language_counts(author="Müller, Anna", collection_id=c2),
+            [("DE", 1)],
+        )
+
 
 class LibraryTest(unittest.TestCase):
     def setUp(self):
@@ -504,6 +606,15 @@ class LibraryTest(unittest.TestCase):
     def tearDown(self):
         self.lib.close()
         self.tmp.cleanup()
+
+    def test_books_filter_by_collection(self):
+        self.lib.sync()
+        books = self.lib.books()
+        cid = self.lib.repo.create_collection("Urlaub")
+        self.lib.repo.add_books_to_collection(cid, [books[0].id])
+        filtered = self.lib.books(collection_id=cid)
+        self.assertEqual([b.id for b in filtered], [books[0].id])
+        self.assertEqual(len(self.lib.books(collection_id=9999)), 0)
 
     def test_sync_imports_and_caches_covers(self):
         stats = self.lib.sync()
