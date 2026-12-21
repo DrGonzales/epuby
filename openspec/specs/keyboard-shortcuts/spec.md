@@ -39,11 +39,9 @@ bleiben und gespeichert werden.
 - **THEN** wird die Schrift größer, die Lesebreite breiter, das Farbschema auf Sepia gesetzt bzw. die Temperatur wärmer; die Werte bleiben in ihren Grenzen (Schrift 12–28 px, Breite 480–900 px, Temperatur −1…+1) und werden gespeichert
 
 ### Requirement: Suche und Auswahl per Tastatur in der Bibliothek
-
-Die Bibliothek SHALL `Strg+F` (Suche fokussieren), `Strg+Shift+A`
-(Auswahl-Modus umschalten), `Strg+A` (Auswahl-Modus aktivieren und alle
-sichtbaren Bücher wählen) und `Esc` (Auswahl leeren, Auswahl-Modus verlassen)
-unterstützen.
+Die Bibliothek SHALL `Strg+F` (Suche fokussieren), `Strg+A` (alle sichtbaren
+Bücher direkt auswählen) und `Esc` (Auswahl leeren) unterstützen;
+`Strg+Shift+A` SHALL keine Funktion mehr haben.
 
 #### Scenario: Suche fokussieren
 - **WHEN** der Nutzer `Strg+F` drückt
@@ -51,7 +49,7 @@ unterstützen.
 
 #### Scenario: Auswahl per Tastatur
 - **WHEN** der Nutzer `Strg+A` drückt
-- **THEN** ist der Auswahl-Modus aktiv und alle sichtbaren Bücher sind ausgewählt; `Esc` leert die Auswahl und verlässt den Auswahl-Modus
+- **THEN** sind alle sichtbaren Bücher direkt ausgewählt, erscheint die Auswahl-Leiste ohne Auswahl-Modus und hebt `Esc` die Auswahl wieder auf
 
 ### Requirement: Aktionen der Auswahl per Tastatur
 
@@ -120,11 +118,10 @@ ausgenommen sein.
 - **THEN** bleibt der Fortschrittsdialog offen und der Import läuft weiter
 
 #### Scenario: Snackbar zählt nicht als Dialog
-- **WHEN** nur eine Snackbar sichtbar ist und der Nutzer im Auswahlmodus `Esc` drückt
-- **THEN** wird der Auswahlmodus wie gewohnt verlassen
+- **WHEN** nur eine Snackbar sichtbar ist und der Nutzer in der Bibliothek mit Auswahl `Esc` drückt
+- **THEN** wird die Auswahl wie gewohnt aufgehoben
 
 ### Requirement: Kontextschutz für Tastenkürzel
-
 Tastenkürzel SHALL bei offenem modalem Dialog ruhen; dialogeigene Kürzel (wie
 `Strg+S` im Detail-Dialog) SHALL nur für den obersten Dialog gelten. `Esc` SHALL
 den obersten modalen Dialog schließen (siehe Dialoge mit `Esc` schließen).
@@ -147,6 +144,10 @@ folgenlos bleiben.
 #### Scenario: Fehlende Vorbedingung
 - **WHEN** keine Bücher ausgewählt sind und der Nutzer `Strg+E`, `Entf` oder `Enter` drückt
 - **THEN** öffnet sich kein Dialog und es wird nichts exportiert oder gelöscht
+
+#### Scenario: Snackbar zählt nicht als Dialog
+- **WHEN** nur eine Snackbar sichtbar ist und der Nutzer bei aktiver Auswahl in der Bibliothek `Esc` drückt
+- **THEN** wird die Auswahl aufgehoben
 
 ### Requirement: Auffindbarkeit der Tastenkürzel
 
@@ -172,3 +173,11 @@ Dialog öffnen; Tooltips der zugehörigen Schaltflächen SHALL ihre Kürzel nenn
 #### Scenario: Hilfe nennt Esc für Dialoge
 - **WHEN** der Hilfe-Dialog geöffnet ist
 - **THEN** enthält die Tabelle `Esc` mit dem Hinweis, dass offene Dialoge geschlossen werden
+
+### Requirement: Entfallener Auswahl-Modus-Kurzbefehl
+`Strg+Shift+A` SHALL in der Bibliothek keine Aktion mehr auslösen; die aktive
+Auswahl bleibt dabei unverändert.
+
+#### Scenario: Strg+Shift+A ist wirkungslos
+- **WHEN** der Nutzer in der Bibliothek `Strg+Shift+A` drückt
+- **THEN** ändert sich die Auswahl nicht und es erscheint kein Auswahl-Modus
