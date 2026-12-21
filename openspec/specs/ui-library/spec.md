@@ -71,12 +71,12 @@ Neusortierung sichtbar.
 - **THEN** aktualisieren sich unmittelbar nur die betroffene Kachel, die Auswahl-Leiste und bei Bedarf der Anker, während die übrigen Kacheln unverändert dargestellt und nicht neu sortiert werden
 
 ### Requirement: Kontextmenü
-Kacheln SHALL ein Rechtsklick-Menü bieten: Exportieren, Löschen (mit
-Rückfrage), Metadaten bearbeiten, Internet-Suche nach Titel bzw. Autor. Ein
-Rechtsklick SHALL die aktive Auswahl nicht verändern. Gehört das angeklickte
-Buch zur Auswahl, wirken die Aktionen auf die gesamte Auswahl, sonst auf das
-Einzelbuch; bei genau einem betroffenen Buch öffnet „Metadaten bearbeiten …“ die
-Detailansicht. Die Internet-Suche öffnet den System-Browser mit einer
+Kacheln SHALL ein Rechtsklick-Menü bieten: Exportieren, Löschen (mit Rückfrage),
+Metadaten bearbeiten, Zu Sammlung hinzufügen und Internet-Suche nach Titel bzw.
+Autor. Ein Rechtsklick SHALL die aktive Auswahl nicht verändern. Gehört das
+angeklickte Buch zur Auswahl, wirken die Aktionen auf die gesamte Auswahl, sonst
+auf das Einzelbuch; bei genau einem betroffenen Buch öffnet „Metadaten bearbeiten
+…“ die Detailansicht. Die Internet-Suche öffnet den System-Browser mit einer
 Suchanfrage.
 
 #### Scenario: Rechtsklick auf ein einzelnes Buch
@@ -102,6 +102,10 @@ Suchanfrage.
 #### Scenario: Internet-Suche
 - **WHEN** der Nutzer „Internet-Suche: Titel“ wählt
 - **THEN** öffnet sich der System-Browser mit einer Suche nach dem Buchtitel
+
+#### Scenario: Zu Sammlung hinzufügen in der Mehrfachauswahl
+- **WHEN** mehrere Bücher ausgewählt sind und der Nutzer eines davon rechtsklickt und „Zu Sammlung hinzufügen …“ wählt
+- **THEN** bleibt die Auswahl unverändert und der Dialog ordnet die gewählte Sammlung allen ausgewählten Büchern zu bzw. entfernt sie
 
 ### Requirement: Über-Dialog mit App- und Laufzeitinformationen
 
