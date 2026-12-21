@@ -1,4 +1,4 @@
-"""Cover-Widget, Raster-Karte und Listen-Zeile für ein Buch."""
+"""Cover-Widget und Raster-Karte für ein Buch."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def _update(control: ft.Control) -> None:
 
 
 def selection_shape(selected: bool) -> ft.RoundedRectangleBorder:
-    """Umrandung für ausgewählte Kacheln/Zeilen (gleiche Geometrie)."""
+    """Umrandung für ausgewählte Kacheln (gleiche Geometrie)."""
     side = (
         ft.BorderSide(width=2, color=SEED)
         if selected
@@ -31,7 +31,7 @@ def selection_shape(selected: bool) -> ft.RoundedRectangleBorder:
 
 @dataclass
 class BookItem:
-    """Gerenderte Kachel/Zeile samt Handle für gezielte Auswahl-Updates.
+    """Gerenderte Kachel samt Handle für gezielte Auswahl-Updates.
 
     Die Auswahl wird ausschließlich über ``shape`` (Umrandung) sichtbar; es
     gibt keine Checkboxen und keinen Auswahl-Modus.
@@ -139,53 +139,6 @@ def book_card(
             ],
             spacing=0,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-        ),
-    )
-    return BookItem(
-        control=control,
-        on_primary=lambda: primary_action(b),
-        selected=selected,
-    )
-
-
-def book_row(
-    b: Book,
-    on_open: Callable[[Book], None],
-    on_read: Callable[[Book], None],
-    on_export: Callable[[Book], None],
-    *,
-    on_primary: Callable[[Book], None] | None = None,
-    selected: bool = False,
-) -> BookItem:
-    primary_action = on_primary or on_open
-    cover = (
-        ft.Image(
-            src=b.cover_src,
-            width=56,
-            height=84,
-            fit=ft.BoxFit.COVER,
-            border_radius=8,
-            cache_width=120,
-        )
-        if b.has_cover
-        else ft.Icon(ft.Icons.BOOK, size=44)
-    )
-    control = ft.ListTile(
-        leading=cover,
-        content_padding=ft.Padding.symmetric(horizontal=12, vertical=6),
-        shape=selection_shape(selected),
-        title=ft.Text(b.title, size=14, weight=ft.FontWeight.W_600),
-        subtitle=ft.Text(f"{b.authors_text} · {b.language.upper()} · {b.year}", size=12),
-        trailing=ft.Row(
-            [
-                ft.Text(f"{b.size_mb:.1f} MB", size=11, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.IconButton(ft.Icons.MENU_BOOK, tooltip="Lesen", on_click=lambda e: on_read(b)),
-                ft.IconButton(
-                    ft.Icons.DOWNLOAD, tooltip="Exportieren …", on_click=lambda e: on_export(b)
-                ),
-            ],
-            spacing=4,
-            tight=True,
         ),
     )
     return BookItem(

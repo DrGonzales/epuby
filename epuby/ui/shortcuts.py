@@ -207,7 +207,6 @@ LIBRARY_SHORTCUTS: tuple[Shortcut, ...] = (
     Shortcut(("Strg+E",), "Auswahl exportieren …"),
     Shortcut(("Entf", "Backspace"), "Auswahl löschen (mit Rückfrage)"),
     Shortcut(("Enter",), "Detail öffnen (genau 1 ausgewählt)"),
-    Shortcut(("Strg+Shift+L",), "Raster/Liste umschalten"),
     Shortcut(("F1",), "Tastenkürzel anzeigen"),
 )
 

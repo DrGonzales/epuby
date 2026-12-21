@@ -1,8 +1,7 @@
-"""Bibliotheks-Ansicht: Toolbar (Suche/Filter/Sortierung), Cover-Raster, Liste, Statuszeile.
+"""Bibliotheks-Ansicht: Toolbar (Suche/Filter/Sortierung), Cover-Raster, Statuszeile.
 
-Mehrfachauswahl ohne Modus: Umrandung an Kacheln/Zeilen, Auswahl-Leiste unter
-der stets sichtbaren Toolbar; Auswahl und Anker bleiben über Filter- und
-Ansichtswechsel erhalten.
+Mehrfachauswahl ohne Modus: Umrandung an Kacheln, Auswahl-Leiste unter der
+stets sichtbaren Toolbar; Auswahl und Anker bleiben über Filterwechsel erhalten.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ import flet as ft
 from epuby.core.authors import format_authors, parse_authors
 from epuby.core.library import Book, import_csv
 from epuby.ui.components.author_rename import open_author_rename_dialog
-from epuby.ui.components.books import BookItem, book_card, book_row
+from epuby.ui.components.books import BookItem, book_card
 from epuby.ui.components.context_menu import book_context_menu
 from epuby.ui.components.modifiers import ModifierTracker
 from epuby.ui.context import AppContext
@@ -36,20 +35,18 @@ def _update(control: ft.Control) -> None:
 
 
 class LibraryView:
-    """Raster-/Listenansicht der Sammlung mit Suche, Filtern und Auswahl."""
+    """Rasteransicht der Sammlung mit Suche, Filtern und Auswahl."""
 
     def __init__(
         self,
         ctx: AppContext,
         on_open_detail: Callable[[Book], None],
-        on_open_reader: Callable[[Book], None],
         *,
         clock: Callable[[], float] | None = None,
     ) -> None:
         self.ctx = ctx
         self.lib = ctx.lib
         self.on_open_detail = on_open_detail
-        self.on_open_reader = on_open_reader
         self._clock = clock or time.monotonic
         self.modifiers = ModifierState()
         self.modifier_tracker = ModifierTracker(self.modifiers)
@@ -59,7 +56,6 @@ class LibraryView:
             "author": "",
             "language": "",
             "sort": "title",
-            "grid": True,
             "seq": 0,
             "selected": set(),
             "anchor_id": None,
@@ -107,11 +103,6 @@ class LibraryView:
                 ft.dropdown.Option("year", "Jahr (neueste)"),
             ],
             on_select=lambda e: self._set_filter("sort", e.control.value),
-        )
-        self.view_btn = ft.IconButton(
-            ft.Icons.VIEW_LIST,
-            tooltip="Listenansicht (Strg+Shift+L)",
-            on_click=lambda e: self.toggle_view(),
         )
         self.import_btn = ft.IconButton(
             ft.Icons.UPLOAD_FILE,
@@ -188,11 +179,10 @@ class LibraryView:
             padding=20,
             build_controls_on_demand=True,
         )
-        self.list_view = ft.ListView(expand=True, spacing=6, padding=20, visible=False)
         # 1×1-Begleiter nur für Key-Up/Down der Modifier; kein Umbau der Ansicht.
         self.content = ft.Container(
             expand=True,
-            content=ft.Stack([self.grid, self.list_view, self.modifier_tracker.control]),
+            content=ft.Stack([self.grid, self.modifier_tracker.control]),
         )
         self.status = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.footer = ft.Container(
@@ -306,8 +296,6 @@ class LibraryView:
             if len(books) == 1:
                 self.reset_modifiers()
                 self.on_open_detail(books[0])
-        elif matches(e, "Strg+Shift+L"):
-            self.toggle_view()
 
     # ---------------------------------------------------------- Aktionen
 
@@ -324,15 +312,6 @@ class LibraryView:
     def _set_filter(self, key: str, value: str) -> None:
         self.state[key] = value
         self.refresh_filters()
-        self.refresh()
-
-    def toggle_view(self) -> None:
-        self.state["grid"] = not self.state["grid"]
-        self.view_btn.icon = ft.Icons.VIEW_LIST if self.state["grid"] else ft.Icons.GRID_VIEW
-        self.view_btn.tooltip = (
-            "Listenansicht (Strg+Shift+L)" if self.state["grid"] else "Rasteransicht (Strg+Shift+L)"
-        )
-        _update(self.view_btn)
         self.refresh()
 
     # ---------------------------------------------------------- Auswahl
@@ -373,7 +352,7 @@ class LibraryView:
         return is_selected
 
     def _sync_selection_ui(self, before_ids: set[int]) -> None:
-        """Aktualisiert nur betroffene Kacheln/Zeilen sowie die Auswahl-Leiste."""
+        """Aktualisiert nur betroffene Kacheln sowie die Auswahl-Leiste."""
         selected = self.state["selected"]
         for book_id in before_ids ^ selected:
             item = self._items.get(book_id)
@@ -400,8 +379,8 @@ class LibraryView:
         self._sync_selection_ui(before)
 
     def _update_items(self) -> None:
-        """Aktualisiert nur die sichtbare Kachel-/Zeilenansicht gebündelt."""
-        _update(self.grid if self.state["grid"] else self.list_view)
+        """Aktualisiert nur die Rasteransicht gebündelt."""
+        _update(self.grid)
 
     def _selected_books(self) -> list[Book]:
         """Frische Book-Objekte der Auswahl (DB ist Quelle der Wahrheit)."""
@@ -901,36 +880,19 @@ class LibraryView:
         selection.prune(existing_ids)
         self.state["anchor_id"] = selection.anchor_id
         selected = self.state["selected"]
-        self.grid.visible = self.state["grid"]
-        self.list_view.visible = not self.state["grid"]
-        # Nur die aktive Ansicht neu bauen; Auswahl-Updates laufen über Handles.
+        # Raster neu bauen; Auswahl-Updates laufen über die BookItem-Handles.
         items: dict[int, BookItem] = {}
-        if self.state["grid"]:
-            grid_controls: list[ft.Control] = []
-            for b in shown:
-                item = book_card(
-                    b,
-                    self.on_open_detail,
-                    on_primary=self._handle_primary,
-                    selected=b.id in selected,
-                )
-                items[b.id] = item
-                grid_controls.append(self._menu_for(item, b))
-            self.grid.controls = grid_controls
-        else:
-            list_controls: list[ft.Control] = []
-            for b in shown:
-                item = book_row(
-                    b,
-                    self.on_open_detail,
-                    self.on_open_reader,
-                    self.ctx.export_book,
-                    on_primary=self._handle_primary,
-                    selected=b.id in selected,
-                )
-                items[b.id] = item
-                list_controls.append(self._menu_for(item, b))
-            self.list_view.controls = list_controls
+        grid_controls: list[ft.Control] = []
+        for b in shown:
+            item = book_card(
+                b,
+                self.on_open_detail,
+                on_primary=self._handle_primary,
+                selected=b.id in selected,
+            )
+            items[b.id] = item
+            grid_controls.append(self._menu_for(item, b))
+        self.grid.controls = grid_controls
         self._items = items
         self._refresh_selection_bar(update=False)
         _update(self.content)

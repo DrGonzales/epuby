@@ -119,7 +119,7 @@ class ShortcutMatchingTest(unittest.TestCase):
         self.assertIn("Strg+A", library_combos)
         self.assertIn("Esc", library_combos)
         self.assertNotIn("Strg+Shift+A", library_combos)
-        self.assertIn("Strg+Shift+L", library_combos)
+        self.assertNotIn("Strg+Shift+L", library_combos)
         self.assertIn("F1", library_combos)
         self.assertEqual(
             [key for entry in shortcuts.DIALOG_SHORTCUTS for key in entry.keys],

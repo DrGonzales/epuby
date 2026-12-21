@@ -1,4 +1,4 @@
-"""Rechtsklick-Menü für Kacheln und Zeilen (nativer ft.ContextMenu).
+"""Rechtsklick-Menü für Kacheln (nativer ft.ContextMenu).
 
 Die Scope-Regel (Einzelbuch oder gesamte Auswahl) entscheidet der Aufrufer
 (LibraryView); dieses Modul liefert nur die Menüstruktur und die Browser-Suche.
@@ -39,7 +39,7 @@ def book_context_menu(
     on_delete: Callable[[Book], None],
     on_edit: Callable[[Book], None],
 ) -> ft.Control:
-    """Wrappt eine Kachel/Zeile in ein Rechtsklick-Menü mit getrennten Taps.
+    """Wrappt eine Kachel in ein Rechtsklick-Menü mit getrennten Taps.
 
     ``on_export``/``on_delete``/``on_edit`` bekommen das angeklickte Buch und
     werden vom Aufrufer auf die Auswahl erweitert, wenn das Buch dazugehört.

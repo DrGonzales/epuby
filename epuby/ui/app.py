@@ -166,7 +166,7 @@ def main(page: ft.Page) -> None:
         view.reset_modifiers()
         open_reader(ctx, b, on_close=show_library)
 
-    view = LibraryView(ctx, show_detail, show_reader)
+    view = LibraryView(ctx, show_detail)
     library_controls = [view.toolbar_area, view.content, view.footer]
 
     def reload_library() -> None:
@@ -338,7 +338,6 @@ def main(page: ft.Page) -> None:
         ),
         actions=[
             view.import_btn,
-            view.view_btn,
             backup_btn,
             theme_btn,
             shortcuts_btn,

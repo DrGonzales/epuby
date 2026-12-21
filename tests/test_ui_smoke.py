@@ -56,6 +56,8 @@ class ShortcutsDialogTest(unittest.TestCase):
             "Dialog schließen (übernimmt keine Änderungen)",
         ):
             self.assertIn(expected, texts)
+        self.assertNotIn("Strg+Shift+L", texts)
+        self.assertNotIn("Raster/Liste umschalten", texts)
         _find_button(dialog, "Schließen").on_click(None)
         self.assertEqual(self.page.dialogs, [])
 
@@ -143,7 +145,6 @@ class UiSmokeTest(unittest.TestCase):
         self.assertTrue(callable(context.AppContext))
         self.assertTrue(callable(author_rename.open_author_rename_dialog))
         self.assertTrue(callable(books.book_card))
-        self.assertTrue(callable(books.book_row))
         self.assertTrue(callable(shortcut_dialog.build_shortcuts_dialog))
         self.assertTrue(callable(shortcuts.matches))
         self.assertIsNotNone(theme.SEED)
@@ -179,7 +180,7 @@ class UiSmokeTest(unittest.TestCase):
 
         from epuby.core.config import Config
         from epuby.core.library import Book, Library
-        from epuby.ui.components.books import book_card, book_row
+        from epuby.ui.components.books import book_card
         from epuby.ui.context import AppContext
         from epuby.ui.views.detail import open_detail
         from epuby.ui.views.library import LibraryView
@@ -202,11 +203,11 @@ class UiSmokeTest(unittest.TestCase):
             lib = Library(config=cfg)
             try:
                 ctx = AppContext(page=StubPage(), lib=lib, cfg=cfg)
-                view = LibraryView(ctx, lambda b: None, lambda b: None)
+                view = LibraryView(ctx, lambda b: None)
                 self.assertIsNotNone(view.toolbar)
                 self.assertIsNotNone(view.content)
                 self.assertIsNotNone(view.footer)
-                self.assertIsNotNone(view.view_btn)
+                self.assertFalse(hasattr(view, "view_btn"))
 
                 book = Book(
                     id=1,
@@ -219,7 +220,6 @@ class UiSmokeTest(unittest.TestCase):
                     cover_src="covers/x.jpg",
                 )
                 self.assertIsNotNone(book_card(book, lambda b: None))
-                self.assertIsNotNone(book_row(book, lambda b: None, lambda b: None, lambda b: None))
                 open_detail(ctx, book, on_changed=lambda: None)
                 self.assertEqual(len(ctx.page.dialogs), 1)
             finally:
@@ -864,7 +864,7 @@ class SelectionBase(unittest.TestCase):
             )
         self.now = 100.0
         self.ctx = AppContext(page=StubPage(), lib=self.lib, cfg=self.cfg)
-        self.view = LibraryView(self.ctx, lambda b: None, lambda b: None, clock=lambda: self.now)
+        self.view = LibraryView(self.ctx, lambda b: None, clock=lambda: self.now)
         self.view.refresh()
 
     def tearDown(self):
@@ -878,19 +878,18 @@ class SelectionBase(unittest.TestCase):
 class SelectionTest(SelectionBase):
     """Auswahl ohne Modus: Umrandung, Toolbar/Leiste, Filtererhalt, Prune."""
 
-    def test_no_selection_mode_or_checkbox(self):
+    def test_no_selection_mode_or_checkbox_and_only_grid_view(self):
         import flet as ft
 
         self.assertNotIn("select_mode", self.view.state)
         self.assertFalse(hasattr(self.view, "select_btn"))
         self.assertFalse(hasattr(self.view, "toggle_select_mode"))
+        self.assertNotIn("grid", self.view.state)
+        self.assertFalse(hasattr(self.view, "list_view"))
+        self.assertFalse(hasattr(self.view, "view_btn"))
+        self.assertFalse(hasattr(self.view, "toggle_view"))
         for item in self.view._items.values():
             self.assertIsInstance(item.control, ft.Card)
-            self.assertFalse(any(isinstance(c, ft.Checkbox) for c in _all_controls(item.control)))
-        self.view.state["grid"] = False
-        self.view.refresh()
-        for item in self.view._items.values():
-            self.assertIsInstance(item.control, ft.ListTile)
             self.assertFalse(any(isinstance(c, ft.Checkbox) for c in _all_controls(item.control)))
 
     def test_selection_bar_only_under_always_visible_toolbar(self):
@@ -906,13 +905,10 @@ class SelectionTest(SelectionBase):
         self.assertFalse(self.view.selection_bar.visible)
         self.assertEqual(self.view.selection_count.value, "0 ausgewählt")
 
-    def test_selection_survives_filter_and_view_change(self):
+    def test_selection_survives_filter_change(self):
         books = self._books()
         self.view._handle_primary(books["Alpha"])
         self.view._set_filter("language", "en")  # Alpha (de) wird ausgeblendet
-        self.assertIn(books["Alpha"].id, self.view.state["selected"])
-        self.assertEqual(self.view.state["anchor_id"], books["Alpha"].id)
-        self.view.toggle_view()  # Raster -> Liste
         self.assertIn(books["Alpha"].id, self.view.state["selected"])
         self.assertEqual(self.view.state["anchor_id"], books["Alpha"].id)
 
@@ -1090,33 +1086,6 @@ class SelectionTest(SelectionBase):
         _find_menu_item(menu, "Löschen …").on_click(None)
         self.assertIn("2 Bücher löschen?", _all_texts(self.ctx.page.dialogs[-1]))
         self.ctx.page.pop_dialog()
-
-    def test_row_buttons_keep_their_own_handlers(self):
-        import flet as ft
-
-        from epuby.ui.components.books import book_row
-
-        book = self.lib.books()[0]
-        calls = []
-        item = book_row(
-            book,
-            lambda b: calls.append(("open", b.id)),
-            lambda b: calls.append(("read", b.id)),
-            lambda b: calls.append(("export", b.id)),
-            on_primary=lambda b: calls.append(("primary", b.id)),
-            selected=True,
-        )
-        buttons = {
-            c.tooltip: c for c in item.control.trailing.controls if isinstance(c, ft.IconButton)
-        }
-        buttons["Lesen"].on_click(None)
-        buttons["Exportieren …"].on_click(None)
-        self.assertEqual(calls, [("read", book.id), ("export", book.id)])
-
-        self.assertTrue(item.selected)
-        self.assertEqual(item.control.shape.side.width, 2)
-        item.on_primary()
-        self.assertEqual(calls[-1], ("primary", book.id))
 
 
 class SelectionGestureTest(SelectionBase):
@@ -1382,7 +1351,7 @@ class UiLibraryBase(unittest.TestCase):
         self.lib.sync()
         self.page = self.StubPage()
         self.ctx = AppContext(page=self.page, lib=self.lib, cfg=self.cfg)
-        self.view = LibraryView(self.ctx, lambda b: None, lambda b: None)
+        self.view = LibraryView(self.ctx, lambda b: None)
         self.view.refresh()
 
     def tearDown(self):
@@ -1854,15 +1823,15 @@ class LibraryKeyboardShortcutTest(UiLibraryBase):
         self.assertEqual(self.view.state["selected"], selected)
         self.assertTrue(self.view.selection_bar.visible)
 
-    def test_view_toggle_shortcut(self):
-        self.assertTrue(self.view.state["grid"])
+    def test_removed_view_toggle_shortcut_is_noop(self):
+        self.assertFalse(hasattr(self.view, "view_btn"))
+        self.assertFalse(hasattr(self.view, "list_view"))
+        self.assertFalse(hasattr(self.view, "toggle_view"))
+        self.assertNotIn("grid", self.view.state)
+        selected = set(self.view.state["selected"])
         self.view.on_keyboard(_key_event("l", ctrl=True, shift=True))
-        self.assertFalse(self.view.state["grid"])
-        self.assertFalse(self.view.grid.visible)
-        self.assertTrue(self.view.list_view.visible)
-        self.assertIn("Strg+Shift+L", self.view.view_btn.tooltip)
-        self.view.on_keyboard(_key_event("l", ctrl=True, shift=True))
-        self.assertTrue(self.view.state["grid"])
+        self.assertEqual(self.view.state["selected"], selected)
+        self.assertIsNot(self.view.grid.visible, False)
 
     def test_import_shortcut(self):
         picker = self.StubPicker(None)
@@ -1926,7 +1895,6 @@ class LibraryKeyboardShortcutTest(UiLibraryBase):
         self.view.on_keyboard(_key_event("i", ctrl=True))
         self.view.on_keyboard(_key_event("l", ctrl=True, shift=True))
         self.assertEqual(self.view.state["selected"], set())
-        self.assertTrue(self.view.state["grid"])
         self.assertEqual(picker.calls, [])
 
         self.page.dialogs[:] = [ft.SnackBar(ft.Text("Hinweis"))]
@@ -1962,7 +1930,7 @@ class LibraryKeyboardShortcutTest(UiLibraryBase):
 
         self.assertIn("Strg+I", self.view.import_btn.tooltip)
         self.assertFalse(hasattr(self.view, "select_btn"))
-        self.assertIn("Strg+Shift+L", self.view.view_btn.tooltip)
+        self.assertFalse(hasattr(self.view, "view_btn"))
         self.assertIn("Strg+E", self.view.export_sel_btn.tooltip)
         self.assertIn("Entf", self.view.delete_sel_btn.tooltip)
         entry_buttons = [
