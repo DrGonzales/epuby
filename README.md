@@ -27,8 +27,9 @@ epuby bringt Ordnung in deine EPUB-Sammlung und lässt dich direkt darin lesen �
 alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
 
 - **Deine Bücher auf einen Blick:** Die Sammlung erscheint als Cover-Raster
-  (oder als Liste) mit Titel, Autor und Jahr. Ein Klick auf ein Buch öffnet die
-  Detailansicht; oben rechts schaltest du zwischen hellem und dunklem Design um.
+  (oder als Liste) mit Titel, Autor und Jahr. Ein Klick wählt ein Buch aus, ein
+  Doppelklick öffnet die Detailansicht; oben rechts schaltest du zwischen
+  hellem und dunklem Design um.
 - **Schnell wiederfinden:** Tippe einen Begriff ein – gesucht wird in Titel,
   Autor, Verlag, Beschreibung und Tags (Schlagwörtern). Zusätzlich filterst du
   nach Autor oder Sprache und sortierst nach Titel, Autor oder Jahr. Die Filter
@@ -71,7 +72,12 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
   wieder her. Vor dem Wiederherstellen fragt die App zur Sicherheit nach.
 - **Praktische Extras:** Ein Rechtsklick auf ein Buch öffnet ein Menü zum
   Exportieren, Löschen, Bearbeiten oder für eine Internet-Suche nach Titel/Autor.
-  Mit dem Auswahl-Modus hakst du mehrere Bücher an und bearbeitest sie zusammen.
+  Mehrere Bücher wählst du per `Strg+Klick` (einzeln umschalten) oder
+  `Shift+Klick` (Bereich ab dem zuletzt angeklickten Buch in sichtbarer
+  Reihenfolge); `Esc` oder „Aufheben“ in der Auswahl-Leiste hebt die Auswahl
+  auf, sobald etwas ausgewählt ist. Ausgewählte Kacheln und Zeilen tragen eine
+  farbige Umrandung; sobald etwas ausgewählt ist, erscheint unter der immer
+  sichtbaren Toolbar die Auswahl-Leiste zum Exportieren, Bearbeiten und Löschen.
 
 ## Installation
 
@@ -137,9 +143,8 @@ Schaltflächen nennen ihr Kürzel ebenfalls.
 |---|---|---|
 | Bibliothek | `Strg+F` | Suche fokussieren |
 | Bibliothek | `Strg+I` | Importieren … |
-| Bibliothek | `Strg+Shift+A` | Auswahl-Modus umschalten |
-| Bibliothek | `Strg+A` | Alle sichtbaren auswählen (aktiviert den Auswahl-Modus) |
-| Bibliothek | `Esc` | Auswahl aufheben / Auswahl-Modus verlassen |
+| Bibliothek | `Strg+A` | Alle sichtbaren Bücher auswählen |
+| Bibliothek | `Esc` | Auswahl aufheben |
 | Bibliothek | `Strg+E` | Auswahl exportieren … |
 | Bibliothek | `Entf` / `Backspace` | Auswahl löschen (mit Rückfrage) |
 | Bibliothek | `Enter` | Detail öffnen (genau ein Buch ausgewählt) |
@@ -257,70 +262,83 @@ Für eine neue Version:
 Headless laufen nur Logik- und Import-Tests; diese Punkte nach UI-Änderungen
 einmal mit `epuby` prüfen:
 
-1. **Auswahl:** „Auswahl“ in der AppBar → Checkboxen erscheinen; zwei Bücher
-   wählen → Leiste zeigt „2 ausgewählt“; Suche/Filter ändern → Auswahl bleibt;
-   „Aufheben“ leert sie, Modus verlassen ebenfalls.
-2. **Massen-Export:** drei Bücher wählen → „Exportieren …“ → Zielordner; drei
+1. **Auswahl:** Toolbar bleibt immer sichtbar, die Auswahl-Leiste erscheint erst
+   mit der ersten Auswahl darunter. Einfachklick auf eine Kachel/Zeile wählt nur
+   dieses Buch aus (Umrandung, „1 ausgewählt“); `Strg+Klick` schaltet weitere
+   Bücher einzeln hinzu/weg, `Shift+Klick` wählt den Bereich ab dem zuletzt
+   angeklickten Buch in sichtbarer Reihenfolge. Suche/Filter und Raster/Liste
+   wechseln → Auswahl bleibt erhalten; „Aufheben“ oder `Esc` leert sie und
+   blendet die Leiste aus. Kein Auswahl-Modus, keine Checkboxen; Toolbar und
+   übrige Kacheln bleiben dabei stehen, ohne Flackern oder Layoutsprung.
+2. **Doppelklick & Rechtsklick:** Zwei schnelle Klicks auf dasselbe Buch öffnen
+   den Detail-Editor (ohne spürbare Verzögerung des Einzelklicks); schnelle
+   Klicks auf verschiedene Bücher bleiben Einzelklicks, ebenso `Strg`-/`Shift`-
+   Klick. Rechtsklick öffnet das Kontextmenü an der Zeigerposition und ändert
+   die Auswahl nie. Nach Fokussieren des Suchfelds oder Öffnen/Schließen eines
+   Dialogs/Readers ist der Modifier-Zustand zurückgesetzt; Loslassen von
+   `Strg`/`Shift` wird korrekt erkannt.
+3. **Massen-Export:** mehrere Bücher wählen → Leiste „Exportieren …“ → Zielordner;
    Kopien liegen dort, die Originale im Archiv sind unverändert, der Snack nennt
    die Anzahl. In der Detailansicht steht „Zuletzt exportiert“.
-3. **Gruppen-Edit:** Auswahl → „Bearbeiten“ → „Metadaten bearbeiten“: nur Tags
+4. **Gruppen-Edit:** Auswahl → „Bearbeiten“ → „Metadaten bearbeiten“: nur Tags
    ausfüllen → alle Bücher tragen die Tags, Serie und Autor:innen bleiben
    unverändert; Suche nach einem Tag findet sie. Autor:innen im Feld
    „Autor:innen, mit Semikolon getrennt“ werden standardmäßig ohne Dubletten
    hinzugefügt; die Checkbox „Bestehende Autor:innen ersetzen“ zeigt einen roten
    Hinweis und „Übernehmen“ fragt vor dem Ersetzen nach („Abbrechen“ lässt alles
    unverändert).
-4. **Kontextmenü:** Rechtsklick auf eine Kachel ohne Auswahl → Menü;
+5. **Kontextmenü:** Rechtsklick auf eine Kachel/Zeile ohne Auswahl → Menü;
    „Internet-Suche: Titel“ öffnet den Browser; Rechtsklick auf ein ausgewähltes
    Buch → Menü öffnet sich an der Zeigerposition, die Auswahl bleibt unverändert;
    „Löschen …“ nennt die Anzahl der Auswahl, „Metadaten bearbeiten …“ öffnet bei
    mehreren ausgewählten Büchern den Gruppen-Dialog (bei genau einem die
-   Detailansicht). Anklicken der Checkbox oder einer Kachel toggelt nur diese
-   Auswahl sichtbar, ohne die übrigen Kacheln neu aufzubauen.
-5. **Mehrfach-Löschen:** bestätigen → Bücher verschwinden, Dateien liegen in
+   Detailansicht). Die Menüaktionen beziehen sich beim Klick auf den aktuellen
+   Auswahlstand; Kacheln/Zeilen aktualisieren nur ihre Umrandung, ohne Neuaufbau.
+6. **Mehrfach-Löschen:** bestätigen → Bücher verschwinden, Dateien liegen in
    `~/epuby/archive/.trash/`; „Abbrechen“ lässt alles unverändert.
-6. **Detailansicht:** „Zuletzt exportiert“ zeigt Datum/Uhrzeit bzw. „–“;
+7. **Detailansicht:** „Zuletzt exportiert“ zeigt Datum/Uhrzeit bzw. „–“;
    Einzel-Export aktualisiert den Wert sofort.
-7. **Filter-Zähler:** Autor-/Sprach-Dropdown zeigen „Wert (n)“, „Alle (n)“ die
+8. **Filter-Zähler:** Autor-/Sprach-Dropdown zeigen „Wert (n)“, „Alle (n)“ die
    Gesamtzahl; Suche oder der jeweils andere Filter verändert die Zahlen; ein
    gewählter Wert bleibt bei 0 Treffern als „Wert (0)“ ausgewählt.
-8. **Import:** „Importieren …“ in der AppBar → Quellordner mit EPUBs wählen →
+9. **Import:** „Importieren …“ in der AppBar → Quellordner mit EPUBs wählen →
    Fortschrittsbalken läuft, Bücher erscheinen, Quelle bleibt unverändert; eine
    inhaltsgleiche Kopie wird als Dublette übersprungen, eine defekte Datei als
    fehlgeschlagen gemeldet. Der Ergebnisdialog listet alles mit Grund;
    „Protokoll speichern …“ schreibt eine CSV in den Export-Ordner.
-9. **Backup & Restore:** Sicherungsmenü → „Sicherung erstellen …“ → ZIP wählen;
-   Snack nennt Bücher/EPUBs/Größe. Danach „Sicherung wiederherstellen …“ →
-   gleiche ZIP wählen → Bestätigung → Bibliothek wird neu geladen; Datei in
-   `.trash/` und lokale `config.toml` bleiben erhalten.
-10. **Tastenkürzel:** `F1` öffnet in Bibliothek und Reader „Tastenkürzel“,
-   `Esc` oder „Schließen“ schließt den Dialog. In der Bibliothek fokussiert
-   `Strg+F` die Suche, `Strg+A` aktiviert den Auswahl-Modus, `Esc` hebt auf,
-   `Strg+Shift+L` wechselt Raster/Liste, `Strg+I` öffnet den Import; `Strg+E`
-   und `Entf` wirken nur mit Auswahl (Löschen mit Rückfrage), `Enter` öffnet
-   das Detail nur bei genau einem ausgewählten Buch. Im Detail speichert
-   `Strg+S` (bei offener Lösch-Rückfrage wirkungslos). Im Reader wechseln
-   `Alt+Links/Rechts` das Kapitel, `F11`/`Esc` schalten Zen, `Strg+Plus/Minus`
-   ändern die Schrift, `Strg+Links/Rechts` die Breite, `Strg+1/2/3` das Schema
-   und `Alt+Hoch/Runter` die Temperatur. Tippen im Suchfeld löst keine Kürzel
-   aus; offene Dialoge blockieren sie. `Esc` schließt den obersten offenen
-   Dialog (z. B. erst die Lösch-Rückfrage, dann das Detail) und stellt danach
-   die Bibliothekskürzel wieder her; der Import-Fortschritt bleibt bei `Esc`
-   geöffnet, eine Snackbar allein blockiert `Esc` im Auswahlmodus nicht.
-11. **Autor:innen vereinheitlichen:** Toolbar-Schaltfläche „Autor:innen-Namen
-   vereinheitlichen …“ → „Bisheriger Name“ und „Zielname / Variante“ wählen; die
-   Vorschau listet die betroffenen Titel; „Umbenennen“ fragt mit Anzahl und
-   „Alt“ → „Neu“ nach. Danach ist der alte Name aus dem Autorfilter verschwunden
-   und der neue gewählt; die EPUB-Dateien sind unverändert.
-12. **Reader-Startfarbschema:** Ohne gespeichertes `reader.scheme` (z. B. nach
-   frischer DB) öffnet sich der Reader im Theme der Verwaltung: bei dunklem
-   App-Theme im Leseschema „Dunkel“, nach Umschalten auf Hell im Schema „Hell“;
-   ein einmal gewähltes Leseschema bleibt beim nächsten Öffnen erhalten und ein
-   Wechsel des Leseschemas ändert das App-Theme nicht.
-13. **Fenstergröße:** Fenster auf z. B. 1400×900 ziehen, App beenden und neu
-   starten → die App öffnet sich wieder in dieser Größe; kleiner als 960×620
-   lässt sich das Fenster nicht ziehen. Wird die App im Zen-/Vollbildmodus
-   beendet, bleibt die zuletzt gesetzte normale Größe erhalten.
+10. **Backup & Restore:** Sicherungsmenü → „Sicherung erstellen …“ → ZIP wählen;
+    Snack nennt Bücher/EPUBs/Größe. Danach „Sicherung wiederherstellen …“ →
+    gleiche ZIP wählen → Bestätigung → Bibliothek wird neu geladen; Datei in
+    `.trash/` und lokale `config.toml` bleiben erhalten.
+11. **Tastenkürzel:** `F1` öffnet in Bibliothek und Reader „Tastenkürzel“,
+    `Esc` oder „Schließen“ schließt den Dialog. In der Bibliothek fokussiert
+    `Strg+F` die Suche, `Strg+A` wählt direkt alle sichtbaren Bücher aus (ohne
+    Modus), `Esc` hebt die Auswahl auf, `Strg+Shift+L` wechselt Raster/Liste,
+    `Strg+I` öffnet den Import; `Strg+E` und `Entf` wirken nur mit Auswahl
+    (Löschen mit Rückfrage), `Enter` öffnet das Detail nur bei genau einem
+    ausgewählten Buch. `Strg+Shift+A` ist wirkungslos. Im Detail speichert
+    `Strg+S` (bei offener Lösch-Rückfrage wirkungslos). Im Reader wechseln
+    `Alt+Links/Rechts` das Kapitel, `F11`/`Esc` schalten Zen, `Strg+Plus/Minus`
+    ändern die Schrift, `Strg+Links/Rechts` die Breite, `Strg+1/2/3` das Schema
+    und `Alt+Hoch/Runter` die Temperatur. Tippen im Suchfeld löst keine Kürzel
+    aus; offene Dialoge blockieren sie. `Esc` schließt den obersten offenen
+    Dialog (z. B. erst die Lösch-Rückfrage, dann das Detail) und stellt danach
+    die Bibliothekskürzel wieder her; der Import-Fortschritt bleibt bei `Esc`
+    geöffnet, eine Snackbar allein blockiert `Esc` nicht.
+12. **Autor:innen vereinheitlichen:** Toolbar-Schaltfläche „Autor:innen-Namen
+    vereinheitlichen …“ → „Bisheriger Name“ und „Zielname / Variante“ wählen; die
+    Vorschau listet die betroffenen Titel; „Umbenennen“ fragt mit Anzahl und
+    „Alt“ → „Neu“ nach. Danach ist der alte Name aus dem Autorfilter verschwunden
+    und der neue gewählt; die EPUB-Dateien sind unverändert.
+13. **Reader-Startfarbschema:** Ohne gespeichertes `reader.scheme` (z. B. nach
+    frischer DB) öffnet sich der Reader im Theme der Verwaltung: bei dunklem
+    App-Theme im Leseschema „Dunkel“, nach Umschalten auf Hell im Schema „Hell“;
+    ein einmal gewähltes Leseschema bleibt beim nächsten Öffnen erhalten und ein
+    Wechsel des Leseschemas ändert das App-Theme nicht.
+14. **Fenstergröße:** Fenster auf z. B. 1400×900 ziehen, App beenden und neu
+    starten → die App öffnet sich wieder in dieser Größe; kleiner als 960×620
+    lässt sich das Fenster nicht ziehen. Wird die App im Zen-/Vollbildmodus
+    beendet, bleibt die zuletzt gesetzte normale Größe erhalten.
 
 ### Build-&-Release-Checkliste
 

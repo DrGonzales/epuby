@@ -83,7 +83,7 @@
 
 ## 4. Dokumentation und GUI-Prüfpunkte
 
-- [ ] 4.1 `README.md` aktualisieren: Beschreibung der Mehrfachauswahl
+- [x] 4.1 `README.md` aktualisieren: Beschreibung der Mehrfachauswahl
   (Umrandung, Strg/Shift-Klick, Doppelklick, Leiste unter stets sichtbarer
   Toolbar, kein Auswahl-Modus/keine Checkboxen), Kürzeltabelle ohne
   `Strg+Shift+A` mit direktem `Strg+A`/`Esc` und manuelle GUI-Checkliste
@@ -92,12 +92,12 @@
   Leiste unter Toolbar; Auswahl überlebt Suche/Filter/Ansicht; Umrandung ohne
   Layoutsprung/Flackern; Fokus-/Dialogwechsel setzt Modifier zurück).
   Verifiziert durch Diff-Prüfung.
-- [ ] 4.2 `KONZEPT.md` um Entscheidung/Stand ergänzen (Modus-/Checkbox-Entfall,
+- [x] 4.2 `KONZEPT.md` um Entscheidung/Stand ergänzen (Modus-/Checkbox-Entfall,
   Umrandung, Gesten, Modifier-Begleiter und Flet-1.1.4-Befund, Doppelklick ohne
   `on_double_tap`) und `todos.md` den Punkt **37 · Mehrfachauswahl überarbeiten**
   in Phase H mit Umsetzungsvermerk abhaken; `todo_2.md` bleibt unverändert
   (Diff-/Status-Prüfung).
-- [ ] 4.3 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s
+- [x] 4.3 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s
   tests` sowie `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .`
   müssen mit Exit-Code 0 laufen; danach Conventional Commit
   `docs(ui): Mehrfachauswahl und Tastenkürzel dokumentieren`.
