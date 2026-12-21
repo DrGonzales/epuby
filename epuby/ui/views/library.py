@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -20,8 +21,9 @@ from epuby.core.library import Book, import_csv
 from epuby.ui.components.author_rename import open_author_rename_dialog
 from epuby.ui.components.books import BookItem, book_card, book_row
 from epuby.ui.components.context_menu import book_context_menu
+from epuby.ui.components.modifiers import ModifierTracker
 from epuby.ui.context import AppContext
-from epuby.ui.selection import SelectionState
+from epuby.ui.selection import DoubleClickTracker, ModifierState, SelectionState, resolve_primary
 from epuby.ui.shortcuts import handle_dialog_escape, is_dialog_open, matches
 
 log = logging.getLogger(__name__)
@@ -41,11 +43,17 @@ class LibraryView:
         ctx: AppContext,
         on_open_detail: Callable[[Book], None],
         on_open_reader: Callable[[Book], None],
+        *,
+        clock: Callable[[], float] | None = None,
     ) -> None:
         self.ctx = ctx
         self.lib = ctx.lib
         self.on_open_detail = on_open_detail
         self.on_open_reader = on_open_reader
+        self._clock = clock or time.monotonic
+        self.modifiers = ModifierState()
+        self.modifier_tracker = ModifierTracker(self.modifiers)
+        self.double_click = DoubleClickTracker()
         self.state = {
             "query": "",
             "author": "",
@@ -181,7 +189,11 @@ class LibraryView:
             build_controls_on_demand=True,
         )
         self.list_view = ft.ListView(expand=True, spacing=6, padding=20, visible=False)
-        self.content = ft.Container(expand=True, content=ft.Stack([self.grid, self.list_view]))
+        # 1×1-Begleiter nur für Key-Up/Down der Modifier; kein Umbau der Ansicht.
+        self.content = ft.Container(
+            expand=True,
+            content=ft.Stack([self.grid, self.list_view, self.modifier_tracker.control]),
+        )
         self.status = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.footer = ft.Container(
             padding=ft.Padding(left=20, right=20, top=4, bottom=12),
@@ -231,9 +243,20 @@ class LibraryView:
 
     def _on_search_focus(self, e=None) -> None:
         self._search_focused = True
+        self.reset_modifiers()
 
     def _on_search_blur(self, e=None) -> None:
         self._search_focused = False
+        self.focus_modifiers()
+
+    def reset_modifiers(self) -> None:
+        """Setzt Modifier- und Doppelklick-Zustand an Fokus-/Dialoggrenzen zurück."""
+        self.modifiers.reset()
+        self.double_click.reset()
+
+    def focus_modifiers(self) -> None:
+        """Holt den Fokus für den Modifier-Begleiter zurück (Task, headless-tolerant)."""
+        self.modifier_tracker.focus(self.ctx.page)
 
     async def _focus_search_async(self) -> None:
         await self.search.focus()
@@ -251,13 +274,18 @@ class LibraryView:
     def on_keyboard(self, e) -> None:
         """Verarbeitet Tastenkürzel der Bibliothek samt Kontextschutz."""
         if handle_dialog_escape(self.ctx.page, e):
+            self.reset_modifiers()
             return
         if is_dialog_open(self.ctx.page):
+            self.reset_modifiers()
             return
         if self._search_focused:
+            self.reset_modifiers()
             if matches(e, "Strg+F"):
                 self._focus_search()
             return
+        # Page-Key-Down liefert Modifier-Flags; korrigiert verlorene Key-Ups.
+        self.modifier_tracker.sync(e)
         if matches(e, "Strg+F"):
             self._focus_search()
         elif matches(e, "Strg+I"):
@@ -276,6 +304,7 @@ class LibraryView:
         elif matches(e, "Enter"):
             books = self._selected_books()
             if len(books) == 1:
+                self.reset_modifiers()
                 self.on_open_detail(books[0])
         elif matches(e, "Strg+Shift+L"):
             self.toggle_view()
@@ -312,13 +341,27 @@ class LibraryView:
         """Sicht auf den Auswahlzustand; teilt die ID-Menge mit ``state``."""
         return SelectionState(selected=self.state["selected"], anchor_id=self.state["anchor_id"])
 
-    def _handle_primary(self, b: Book) -> None:
-        """Primärklick auf Kachel/Zeile (Gestenerkennung folgt in Task 3)."""
+    def _handle_primary(self, b: Book, *, now: float | None = None) -> None:
+        """Primärklick: Einfach-/Strg-/Shift-Auswahl oder Doppelklick für Detail."""
         selection = self._selection_state()
         before = set(selection.selected)
-        selection.select_only(b.id)
+        visible_ids = list(self._items)
+        if not visible_ids:
+            visible_ids = [book.id for book in self._shown_books()]
+        should_open = resolve_primary(
+            selection,
+            b.id,
+            visible_ids,
+            self.modifiers,
+            self.double_click,
+            self._clock() if now is None else now,
+        )
         self.state["anchor_id"] = selection.anchor_id
-        self._sync_selection_ui(before)
+        if selection.selected != before:
+            self._sync_selection_ui(before)
+        if should_open:
+            self.reset_modifiers()
+            self.on_open_detail(b)
 
     def _toggle_selection(self, b: Book) -> bool:
         """Schaltet ein Buch um und setzt den Anker (Strg-Klick-Helfer)."""
@@ -412,6 +455,7 @@ class LibraryView:
 
     async def _import_clicked(self, e) -> None:
         """Ordner wählen, EPUBs mit Fortschritt im Worker kopieren, danach indizieren."""
+        self.reset_modifiers()
         page = self.ctx.page
         source = await self.ctx.file_picker.get_directory_path(
             dialog_title="EPUB-Ordner wählen",
@@ -497,6 +541,7 @@ class LibraryView:
 
     def _show_import_result(self, result: dict) -> None:
         """Ergebnisdialog mit Liste und speicherbarem CSV-Protokoll (Todo 24)."""
+        self.reset_modifiers()
         page = self.ctx.page
         rows = []
         for entry in result.get("entries", []):
@@ -584,6 +629,7 @@ class LibraryView:
     # ---------------------------------------------------------- Export
 
     async def _export_selected(self, e) -> None:
+        self.reset_modifiers()
         await self._export_books(self._selected_books())
 
     async def _export_books(self, books: list[Book]) -> None:
@@ -627,6 +673,7 @@ class LibraryView:
 
     def _open_author_rename(self, e=None) -> None:
         """Öffnet den Dialog zum Vereinheitlichen von Autor:innen-Namen."""
+        self.reset_modifiers()
 
         def on_renamed(old: str, new: str, count: int) -> None:
             if self.state["author"] == old:
@@ -644,6 +691,7 @@ class LibraryView:
         """Gruppen-Edit: Serie, Tags und Autor:innen für die Bücher setzen."""
         if not books:
             return
+        self.reset_modifiers()
         ids = [b.id for b in books]
         # Vorbefüllung nur bei einheitlichem Wert über alle ausgewählten Bücher
         series_values = {b.series for b in books}
@@ -783,6 +831,7 @@ class LibraryView:
         """Löscht die übergebenen Bücher nach einer gemeinsamen Rückfrage."""
         if not books:
             return
+        self.reset_modifiers()
         n = len(books)
         page = self.ctx.page
         trash = self.lib.archive_dir / ".trash"

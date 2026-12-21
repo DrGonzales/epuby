@@ -55,7 +55,7 @@
 
 ## 3. Mausgesten, Modifier-Tracker und Doppelklick
 
-- [ ] 3.1 `epuby/ui/components/modifiers.py` anlegen und in der
+- [x] 3.1 `epuby/ui/components/modifiers.py` anlegen und in der
   Bibliotheksansicht (Stack, 1×1-Begleiter mit `ft.KeyboardListener`,
   `autofocus=True`) einbinden, ohne Kacheln/Listen/Reader zu wrappen. Key-Down/
   Key-Up der Modifier in `ModifierState` pflegen, Page-Key-Down-Flags
@@ -63,7 +63,7 @@
   und Wiederanzeige der Bibliothek; Fokus nach Suchblur/Rückkehr per
   `page.run_task` wiederherstellen. Verifiziert durch Headless-Tests der
   Event-Handler/Reset-Logik und Smoke-Test des Mountens.
-- [ ] 3.2 `epuby/ui/views/library.py` Gesten integrieren: `_handle_primary`
+- [x] 3.2 `epuby/ui/views/library.py` Gesten integrieren: `_handle_primary`
   löst über `selection.py` Einfachklick (nur dieses Buch + Anker),
   `Strg+Klick` (Toggle + Anker), `Shift+Klick` (Bereich ab sichtbarem Anker in
   aktueller `_shown_books()`-Reihenfolge, sonst Einzelbuch) und Doppelklick
@@ -76,7 +76,7 @@
   Fake-Uhr, schnelle Klicks auf verschiedene Bücher, Modifier verhindert
   Doppelklick, Rechtsklick ohne Auswahländerung sowie unveränderte Controls bei
   gezielten Updates.
-- [ ] 3.3 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s
+- [x] 3.3 Tests, Lint und Commit: `.venv/bin/python -m unittest discover -s
   tests` sowie `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .`
   müssen mit Exit-Code 0 laufen; danach Conventional Commit
   `feat(ui): Strg-/Shift-Klick und Doppelklick öffnen Detail-Editor`.

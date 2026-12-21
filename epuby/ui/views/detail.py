@@ -33,12 +33,14 @@ def open_detail(
     b: Book,
     on_changed: Callable[[], None],
     on_read: Callable[[Book], None] | None = None,
+    on_closed: Callable[[], None] | None = None,
 ) -> None:
     """Zeigt den Detail-Dialog; on_changed nach Speichern/Löschen, on_read beim Lesen."""
     page, lib = ctx.page, ctx.lib
     prev_keyboard = getattr(page, "on_keyboard_event", None)
     detail_keyboard = None
     restored = False
+    closed_notified = False
 
     def restore_keyboard() -> None:
         nonlocal restored
@@ -47,6 +49,13 @@ def open_detail(
         restored = True
         if getattr(page, "on_keyboard_event", None) is detail_keyboard:
             page.on_keyboard_event = prev_keyboard
+
+    def notify_closed() -> None:
+        nonlocal closed_notified
+        if closed_notified or on_closed is None:
+            return
+        closed_notified = True
+        on_closed()
 
     # Metadaten nutzen die Fensterhöhe: Scrollleiste erst, wenn wirklich nötig
     win_h = getattr(getattr(page, "window", None), "height", None) or 860
@@ -146,6 +155,7 @@ def open_detail(
         lib.save_edits(b.id, title, authors, series, tags)
         restore_keyboard()
         page.pop_dialog()
+        notify_closed()
         on_changed()
         ctx.snack(f"„{title}“ in der Datenbank gespeichert")
 
@@ -160,6 +170,7 @@ def open_detail(
     def close(e=None) -> None:
         restore_keyboard()
         page.pop_dialog()
+        notify_closed()
 
     async def do_export(e) -> None:
         target = await ctx.export_book(b)
@@ -176,6 +187,7 @@ def open_detail(
             restore_keyboard()
             page.pop_dialog()  # Rückfrage schließen
             page.pop_dialog()  # Detail-Dialog schließen
+            notify_closed()
             on_changed()
             ctx.snack(f"„{b.title}“ gelöscht – wiederherstellbar in {trash_path.parent}")
 
@@ -241,7 +253,7 @@ def open_detail(
                 spacing=14,
             ),
         ),
-        on_dismiss=lambda e: restore_keyboard(),
+        on_dismiss=lambda e: (restore_keyboard(), notify_closed()),
         data={"esc": close},
     )
 

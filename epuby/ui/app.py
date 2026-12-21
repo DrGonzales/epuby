@@ -139,20 +139,31 @@ def main(page: ft.Page) -> None:
     page.window.on_event = build_window_event_handler(page.window, lambda: ctx.lib.repo)
 
     def on_changed() -> None:
+        view.reset_modifiers()
         view.refresh_filters()
         view.refresh()
 
     def show_library() -> None:
         """Zurück aus dem Reader: Bibliothek samt Zustand wieder anzeigen."""
+        view.reset_modifiers()
         page.appbar = library_appbar
         page.controls.clear()
         page.add(*library_controls)
         page.update()
+        view.focus_modifiers()
 
     def show_detail(b: Book) -> None:
-        open_detail(ctx, b, on_changed=on_changed, on_read=show_reader)
+        view.reset_modifiers()
+        open_detail(
+            ctx,
+            b,
+            on_changed=on_changed,
+            on_read=show_reader,
+            on_closed=view.focus_modifiers,
+        )
 
     def show_reader(b: Book) -> None:
+        view.reset_modifiers()
         open_reader(ctx, b, on_close=show_library)
 
     view = LibraryView(ctx, show_detail, show_reader)
@@ -166,10 +177,13 @@ def main(page: ft.Page) -> None:
         view.lib = fresh
         view.total_covers = fresh.repo.covers_count()
         view.state["selected"].clear()
+        view.state["anchor_id"] = None
+        view.reset_modifiers()
         view.refresh_filters()
         view.refresh()
 
     async def backup_clicked(e) -> None:
+        view.reset_modifiers()
         target = await ctx.file_picker.save_file(
             dialog_title="Sicherung speichern unter …",
             file_name=f"epuby-backup-{datetime.now():%Y%m%d-%H%M%S}.zip",
@@ -188,6 +202,7 @@ def main(page: ft.Page) -> None:
         ctx.snack(f"Sicherung erstellt: {result['path'].name} ({result['books']} Bücher, {size})")
 
     async def restore_clicked(e) -> None:
+        view.reset_modifiers()
         picked = await ctx.file_picker.pick_files(
             dialog_title="Sicherung auswählen …",
             initial_directory=str(cfg.export_dir),
@@ -289,10 +304,12 @@ def main(page: ft.Page) -> None:
     theme_btn = ft.IconButton(ft.Icons.LIGHT_MODE, tooltip="Light/Dark", on_click=toggle_theme)
 
     def show_about(e=None) -> None:
+        view.reset_modifiers()
         page.show_dialog(build_about_dialog(cfg, page))
 
     def show_shortcuts(e=None) -> None:
         if not is_dialog_open(page):
+            view.reset_modifiers()
             page.show_dialog(build_shortcuts_dialog(page))
 
     shortcuts_btn = ft.IconButton(
@@ -335,6 +352,7 @@ def main(page: ft.Page) -> None:
 
     page.add(*library_controls)
     view.refresh()
+    view.focus_modifiers()
 
     if migration["db_moved"] or migration["epubs_moved"]:
         ctx.snack(f"Bestehende Daten nach {cfg.db_dir.parent} migriert")

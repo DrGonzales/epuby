@@ -814,8 +814,8 @@ class SplashTest(unittest.TestCase):
             self.assertEqual(page.window.icon, "app/icon.png")
 
 
-class SelectionTest(unittest.TestCase):
-    """Auswahl ohne Modus: Umrandung, Toolbar/Leiste, Filtererhalt, Prune."""
+class SelectionBase(unittest.TestCase):
+    """Gemeinsames Setup für Auswahl- und Gesten-Tests."""
 
     def setUp(self):
         import tempfile
@@ -862,8 +862,9 @@ class SelectionTest(unittest.TestCase):
                     "file_path": f"{title.lower()}.epub",
                 }
             )
+        self.now = 100.0
         self.ctx = AppContext(page=StubPage(), lib=self.lib, cfg=self.cfg)
-        self.view = LibraryView(self.ctx, lambda b: None, lambda b: None)
+        self.view = LibraryView(self.ctx, lambda b: None, lambda b: None, clock=lambda: self.now)
         self.view.refresh()
 
     def tearDown(self):
@@ -872,6 +873,10 @@ class SelectionTest(unittest.TestCase):
 
     def _books(self):
         return {b.title: b for b in self.lib.books()}
+
+
+class SelectionTest(SelectionBase):
+    """Auswahl ohne Modus: Umrandung, Toolbar/Leiste, Filtererhalt, Prune."""
 
     def test_no_selection_mode_or_checkbox(self):
         import flet as ft
@@ -1033,17 +1038,15 @@ class SelectionTest(unittest.TestCase):
                 [call.args[0] for call in view_update.call_args_list[1:]],
                 [self.view.selection_bar],
             )
-        # Erneuter Klick auf dasselbe Buch ändert die Auswahl nicht.
+        # Erneuter Klick nach dem Doppelklick-Fenster ändert nichts.
+        self.now += 1.0
         with (
             mock.patch("epuby.ui.views.library._update") as view_update,
             mock.patch("epuby.ui.components.books._update") as item_update,
         ):
             self.view._handle_primary(books["Alpha"])
             item_update.assert_not_called()
-            self.assertEqual(
-                [call.args[0] for call in view_update.call_args_list],
-                [self.view.selection_bar],
-            )
+            view_update.assert_not_called()
 
     def test_secondary_tap_opens_menu_without_toggling_selection(self):
         from types import SimpleNamespace
@@ -1053,19 +1056,25 @@ class SelectionTest(unittest.TestCase):
         menu = self.view.grid.controls[0]
         gesture = menu.content
         self.assertIsInstance(gesture, ft.GestureDetector)
+        books = self._books()
+        alpha, beta = books["Alpha"], books["Beta"]
+        self.view._handle_primary(alpha)
+        selected = set(self.view.state["selected"])
         calls = []
         self.ctx.page.run_task = lambda handler, *args, **kwargs: calls.append(
             (handler, args, kwargs)
         )
         gesture.on_secondary_tap_up(SimpleNamespace(global_position=None))
-        self.assertEqual(self.view.state["selected"], set())
+        self.assertEqual(self.view.state["selected"], selected)
+        self.assertEqual(self.view.state["anchor_id"], alpha.id)
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][1:], ((), {"global_position": None}))
 
+        self.now += 1.0
         gesture.on_tap(None)
-        alpha = self._books()["Alpha"]
         self.assertEqual(self.view.state["selected"], {alpha.id})
         self.assertTrue(self.view._items[alpha.id].selected)
+        self.assertFalse(self.view._items[beta.id].selected)
 
     def test_menu_scope_follows_selection_without_rebuild(self):
         books = self._books()
@@ -1108,6 +1117,211 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(item.control.shape.side.width, 2)
         item.on_primary()
         self.assertEqual(calls[-1], ("primary", book.id))
+
+
+class SelectionGestureTest(SelectionBase):
+    """Mausgesten, Modifier-Tracker und Doppelklick headless (Task 3)."""
+
+    def test_ctrl_click_toggles_and_sets_anchor(self):
+        books = self._books()
+        alpha, beta, gamma = books["Alpha"], books["Beta"], books["Gamma"]
+        self.view._handle_primary(alpha)
+        self.now += 1.0
+        self.view.modifier_tracker.on_key_down(_key_event("Control"))
+        self.assertTrue(self.view.modifiers.ctrl)
+        self.view._handle_primary(beta)
+        self.assertEqual(self.view.state["selected"], {alpha.id, beta.id})
+        self.assertEqual(self.view.state["anchor_id"], beta.id)
+        self.now += 1.0
+        self.view._handle_primary(alpha)
+        self.assertEqual(self.view.state["selected"], {beta.id})
+        self.assertEqual(self.view.state["anchor_id"], alpha.id)
+        self.assertFalse(self.view._items[alpha.id].selected)
+        self.assertTrue(self.view._items[beta.id].selected)
+        self.assertEqual(self.view.state["selected"] & {gamma.id}, set())
+        self.view.modifier_tracker.on_key_up(_key_event("Control"))
+        self.assertFalse(self.view.modifiers.ctrl)
+
+    def test_shift_click_selects_visible_range_and_falls_back(self):
+        books = self._books()
+        alpha, beta, gamma = books["Alpha"], books["Beta"], books["Gamma"]
+        self.view._handle_primary(alpha)
+        self.now += 1.0
+        self.view.modifier_tracker.on_key_down(_key_event("Shift"))
+        self.view._handle_primary(gamma)
+        self.assertEqual(self.view.state["selected"], {alpha.id, beta.id, gamma.id})
+        self.assertEqual(self.view.state["anchor_id"], alpha.id)
+        self.now += 1.0
+        self.view._handle_primary(beta)
+        self.assertEqual(self.view.state["selected"], {alpha.id, beta.id})
+
+        # Anker ausgeblendet: Shift+Klick wählt nur das geklickte Buch.
+        self.view._set_filter("language", "en")
+        self.now += 1.0
+        self.view._handle_primary(beta)
+        self.view.modifier_tracker.on_key_up(_key_event("Shift"))
+        self.view.modifier_tracker.on_key_down(_key_event("Shift"))
+        self.now += 1.0
+        self.view._handle_primary(beta)
+        self.assertEqual(self.view.state["selected"], {beta.id})
+        self.assertEqual(self.view.state["anchor_id"], beta.id)
+        self.view.modifier_tracker.on_key_up(_key_event("Shift"))
+
+    def test_shift_range_follows_current_filter_order(self):
+        books = self._books()
+        alpha, beta, gamma = books["Alpha"], books["Beta"], books["Gamma"]
+        self.view._handle_primary(alpha)
+        self.view._set_filter("language", "de")  # sichtbar: Alpha, Gamma
+        self.now += 1.0
+        self.view.modifier_tracker.on_key_down(_key_event("Shift"))
+        self.view._handle_primary(gamma)
+        self.assertEqual(self.view.state["selected"], {alpha.id, gamma.id})
+        self.assertNotIn(beta.id, self.view.state["selected"])
+        self.view.modifier_tracker.on_key_up(_key_event("Shift"))
+
+    def test_double_click_opens_detail_without_delaying_single_click(self):
+        books = self._books()
+        alpha = books["Alpha"]
+        opened = []
+        self.view.on_open_detail = opened.append
+        self.view._handle_primary(alpha)
+        self.assertEqual(self.view.state["selected"], {alpha.id})
+        self.assertEqual(opened, [])
+        self.now += 0.2
+        self.view._handle_primary(alpha)
+        self.assertEqual([b.id for b in opened], [alpha.id])
+        self.assertEqual(self.view.state["selected"], {alpha.id})
+        # Nach dem Öffnen ist das Doppelklick-Fenster zurückgesetzt.
+        self.now += 0.1
+        self.view._handle_primary(alpha)
+        self.assertEqual(len(opened), 1)
+
+    def test_fast_clicks_on_different_books_are_single_clicks(self):
+        books = self._books()
+        alpha, beta = books["Alpha"], books["Beta"]
+        opened = []
+        self.view.on_open_detail = opened.append
+        self.view._handle_primary(alpha)
+        self.now += 0.1
+        self.view._handle_primary(beta)
+        self.assertEqual(opened, [])
+        self.assertEqual(self.view.state["selected"], {beta.id})
+
+    def test_modifier_clicks_never_open_detail(self):
+        books = self._books()
+        alpha = books["Alpha"]
+        opened = []
+        self.view.on_open_detail = opened.append
+        self.view.modifier_tracker.on_key_down(_key_event("Control"))
+        self.view._handle_primary(alpha)
+        self.now += 0.1
+        self.view._handle_primary(alpha)
+        self.assertEqual(opened, [])
+        self.assertEqual(self.view.state["selected"], set())
+        self.view.modifier_tracker.on_key_up(_key_event("Control"))
+
+        self.view.modifier_tracker.on_key_down(_key_event("Shift"))
+        self.view._handle_primary(alpha)
+        self.now += 0.2
+        self.view._handle_primary(alpha)
+        self.assertEqual(opened, [])
+        self.view.modifier_tracker.on_key_up(_key_event("Shift"))
+
+    def test_double_click_does_not_rebuild_or_repatch_items(self):
+        from unittest import mock
+
+        books = self._books()
+        alpha = books["Alpha"]
+        opened = []
+        self.view.on_open_detail = opened.append
+        self.view._handle_primary(alpha)
+        with mock.patch("epuby.ui.views.library._update") as view_update:
+            self.now += 0.2
+            self.view._handle_primary(alpha)
+            view_update.assert_not_called()
+        self.assertEqual(len(opened), 1)
+
+    def test_modifier_tracker_is_small_child_of_view_stack(self):
+        import flet as ft
+
+        tracker = self.view.modifier_tracker
+        listener = tracker.control
+        self.assertIsInstance(listener, ft.KeyboardListener)
+        self.assertTrue(listener.autofocus)
+        self.assertIsInstance(listener.content, ft.Container)
+        self.assertEqual(listener.content.width, 1)
+        self.assertEqual(listener.content.height, 1)
+        self.assertIn(listener, self.view.content.content.controls)
+        self.assertEqual(listener.on_key_repeat, None)
+
+        tracker.on_key_down(_key_event("Control"))
+        self.assertTrue(self.view.modifiers.ctrl)
+        tracker.on_key_up(_key_event("Control"))
+        self.assertFalse(self.view.modifiers.ctrl)
+        tracker.on_key_down(_key_event("Shift"))
+        tracker.on_key_down(_key_event("Alt"))
+        self.assertTrue(self.view.modifiers.shift and self.view.modifiers.alt)
+        tracker.reset()
+        self.assertFalse(self.view.modifiers.shift or self.view.modifiers.alt)
+
+    def test_page_keyboard_sync_reset_and_focus_lifecycle(self):
+        import flet as ft
+
+        books = self._books()
+        alpha = books["Alpha"]
+        tracker = self.view.modifier_tracker
+        tracker.on_key_down(_key_event("Control"))
+        self.assertTrue(self.view.modifiers.ctrl)
+        self.view.on_keyboard(_key_event("Escape"))
+        self.assertFalse(self.view.modifiers.ctrl)
+
+        # Suchfokus setzt zurück und schützt vor Auswahländerung.
+        tracker.on_key_down(_key_event("Control"))
+        self.view.search.on_focus(None)
+        self.assertFalse(self.view.modifiers.ctrl)
+        self.view._handle_primary(alpha)
+        selected = set(self.view.state["selected"])
+        self.assertEqual(selected, {alpha.id})
+        self.view.on_keyboard(_key_event("a", ctrl=True))
+        self.assertEqual(self.view.state["selected"], selected)
+
+        calls = []
+        self.ctx.page.run_task = lambda handler, *args, **kwargs: calls.append(handler)
+        self.view.search.on_blur(None)
+        self.assertEqual(calls, [tracker.focus_async])
+
+        # Offener Dialog setzt zurück und blockiert Kürzel.
+        tracker.on_key_down(_key_event("Control"))
+        self.ctx.page.dialogs.append(ft.AlertDialog(title=ft.Text("Offen")))
+        self.view.on_keyboard(_key_event("a", ctrl=True))
+        self.assertFalse(self.view.modifiers.ctrl)
+        self.assertEqual(self.view.state["selected"], selected)
+        self.ctx.page.pop_dialog()
+
+    def test_detail_close_restores_keyboard_and_notifies(self):
+        from epuby.ui.views.detail import open_detail
+
+        alpha = self._books()["Alpha"]
+        page = self.ctx.page
+        page.on_keyboard_event = lambda e: None
+        closed = []
+        open_detail(self.ctx, alpha, lambda: None, on_closed=lambda: closed.append(True))
+        dialog = page.dialogs[-1]
+        dialog.data["esc"]()
+        self.assertEqual(page.dialogs, [])
+        self.assertEqual(closed, [True])
+        self.assertIsNotNone(page.on_keyboard_event)
+
+    def test_double_click_window_is_injectable_clock(self):
+        books = self._books()
+        beta = books["Beta"]
+        opened = []
+        self.view.on_open_detail = opened.append
+        self.now = 50.0
+        self.view._handle_primary(beta)
+        self.now = 50.0 + 0.39
+        self.view._handle_primary(beta)
+        self.assertEqual(len(opened), 1)
 
 
 class UiLibraryBase(unittest.TestCase):
