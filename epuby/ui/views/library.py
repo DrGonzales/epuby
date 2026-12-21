@@ -19,7 +19,10 @@ from epuby.core.authors import format_authors, parse_authors
 from epuby.core.library import Book, import_csv
 from epuby.ui.components.author_rename import open_author_rename_dialog
 from epuby.ui.components.books import BookItem, book_card
-from epuby.ui.components.collections import open_assign_collections_dialog
+from epuby.ui.components.collections import (
+    open_assign_collections_dialog,
+    open_manage_collections_dialog,
+)
 from epuby.ui.components.context_menu import book_context_menu
 from epuby.ui.components.modifiers import ModifierTracker
 from epuby.ui.context import AppContext
@@ -56,6 +59,7 @@ class LibraryView:
             "query": "",
             "author": "",
             "language": "",
+            "collection": "",
             "sort": "title",
             "seq": 0,
             "selected": set(),
@@ -79,6 +83,17 @@ class LibraryView:
             on_focus=self._on_search_focus,
             on_blur=self._on_search_blur,
         )
+        self.collection_dd = ft.Dropdown(
+            label="Sammlung",
+            width=170,
+            dense=True,
+            border=ft.OutlineInputBorder(border_radius=12),
+            value="",
+            options=self._collection_options(
+                self.lib.repo.collection_counts(), "", self.lib.repo.count_matching()
+            ),
+            on_select=lambda e: self._set_filter("collection", e.control.value),
+        )
         self.author_dd = self._dropdown(
             "Autor",
             self.lib.repo.author_counts(),
@@ -89,12 +104,12 @@ class LibraryView:
             "Sprache",
             self.lib.repo.language_counts(),
             "language",
-            width=150,
+            width=130,
             total=self.lib.repo.count_matching(),
         )
         self.sort_dd = ft.Dropdown(
             label="Sortierung",
-            width=170,
+            width=150,
             dense=True,
             border=ft.OutlineInputBorder(border_radius=12),
             value="title",
@@ -115,10 +130,23 @@ class LibraryView:
             tooltip="Autor:innen-Namen vereinheitlichen …",
             on_click=self._open_author_rename,
         )
+        self.collections_btn = ft.IconButton(
+            ft.Icons.COLLECTIONS_BOOKMARK,
+            tooltip="Sammlungen verwalten …",
+            on_click=self._open_collections_dialog,
+        )
         self.toolbar = ft.Container(
             padding=ft.Padding(left=20, right=20, top=16, bottom=6),
             content=ft.Row(
-                [self.search, self.author_dd, self.lang_dd, self.sort_dd, self.author_rename_btn],
+                [
+                    self.search,
+                    self.collection_dd,
+                    self.author_dd,
+                    self.lang_dd,
+                    self.sort_dd,
+                    self.author_rename_btn,
+                    self.collections_btn,
+                ],
                 spacing=10,
             ),
         )
@@ -206,7 +234,7 @@ class LibraryView:
         label: str,
         counts: list[tuple[str, int]],
         key: str,
-        width: int = 190,
+        width: int = 170,
         total: int = 0,
     ) -> ft.Dropdown:
         return ft.Dropdown(
@@ -229,6 +257,27 @@ class LibraryView:
         if selected and selected not in {value for value, _ in counts}:
             options.append(ft.dropdown.Option(selected, f"{selected} (0)"))
         return options
+
+    @staticmethod
+    def _collection_options(
+        counts: list[tuple[int, str, int]], selected: str, total: int
+    ) -> list[ft.dropdown.Option]:
+        """Optionen „Alle (n)“ und „Name (n)“ mit Sammlungs-ID als Wert."""
+        options = [ft.dropdown.Option("", f"Alle ({total})")]
+        for collection_id, name, n in counts:
+            options.append(ft.dropdown.Option(str(collection_id), f"{name} ({n})"))
+        if selected and selected not in {str(cid) for cid, _, _ in counts}:
+            options.append(ft.dropdown.Option(selected, f"{selected} (0)"))
+        return options
+
+    def _collection_id(self) -> int | None:
+        raw = self.state.get("collection") or ""
+        if not raw:
+            return None
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
+            return None
 
     # ---------------------------------------------------------- Tastenkürzel
 
@@ -679,6 +728,11 @@ class LibraryView:
         self.reset_modifiers()
         open_assign_collections_dialog(self.ctx, books, on_changed=self._collections_changed)
 
+    def _open_collections_dialog(self, e=None) -> None:
+        """Öffnet den Verwaltungsdialog für Sammlungen."""
+        self.reset_modifiers()
+        open_manage_collections_dialog(self.ctx, on_changed=self._collections_changed)
+
     def _edit_selected(self, e) -> None:
         self._edit_books(self._selected_books())
 
@@ -870,22 +924,41 @@ class LibraryView:
 
     def refresh_filters(self) -> None:
         query = self.state["query"]
+        author = self.state["author"]
+        language = self.state["language"]
+        collections = self.lib.repo.list_collections()
+        valid_ids = {str(c["id"]) for c in collections}
+        if self.state["collection"] not in valid_ids:
+            self.state["collection"] = ""
+        self.collection_dd.value = self.state["collection"]
+        collection_id = self._collection_id()
+
+        self.collection_dd.options = self._collection_options(
+            self.lib.repo.collection_counts(query, author, language),
+            self.state["collection"],
+            self.lib.repo.count_matching(query, author, language),
+        )
         self.author_dd.options = self._options(
-            self.lib.repo.author_counts(query, self.state["language"]),
-            self.state["author"],
-            self.lib.repo.count_matching(query, "", self.state["language"]),
+            self.lib.repo.author_counts(query, language, collection_id),
+            author,
+            self.lib.repo.count_matching(query, "", language, collection_id),
         )
         self.lang_dd.options = self._options(
-            self.lib.repo.language_counts(query, self.state["author"]),
-            self.state["language"],
-            self.lib.repo.count_matching(query, self.state["author"], ""),
+            self.lib.repo.language_counts(query, author, collection_id),
+            language,
+            self.lib.repo.count_matching(query, author, "", collection_id),
         )
+        _update(self.collection_dd)
         _update(self.author_dd)
         _update(self.lang_dd)
 
     def _shown_books(self) -> list[Book]:
         return self.lib.books(
-            self.state["query"], self.state["author"], self.state["language"], self.state["sort"]
+            self.state["query"],
+            self.state["author"],
+            self.state["language"],
+            self.state["sort"],
+            self._collection_id(),
         )
 
     def refresh(self) -> None:

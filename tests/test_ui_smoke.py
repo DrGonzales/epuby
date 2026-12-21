@@ -146,6 +146,7 @@ class UiSmokeTest(unittest.TestCase):
         self.assertTrue(callable(context.AppContext))
         self.assertTrue(callable(author_rename.open_author_rename_dialog))
         self.assertTrue(callable(collections.open_assign_collections_dialog))
+        self.assertTrue(callable(collections.open_manage_collections_dialog))
         self.assertTrue(callable(books.book_card))
         self.assertTrue(callable(shortcut_dialog.build_shortcuts_dialog))
         self.assertTrue(callable(shortcuts.matches))
@@ -2667,6 +2668,9 @@ class CollectionsUiTest(UiLibraryBase):
     def _books_by_title(self):
         return {b.title: b for b in self.lib.books()}
 
+    def _collection_labels(self) -> dict[str, str]:
+        return {option.key: option.text for option in self.view.collection_dd.options}
+
     def _collection_row(self, dialog, name: str):
         import flet as ft
 
@@ -2698,6 +2702,8 @@ class CollectionsUiTest(UiLibraryBase):
         before_files = {book.path: book.path.read_bytes() for book in books}
         self.view.state["selected"] = {books[0].id, books[1].id}
         self.view.refresh()
+        self.view.refresh_filters()
+        self.assertEqual(self._collection_labels()[str(cid)], "Urlaub (0)")
 
         dialog = self._open_assign_from_menu(0)
         self.assertIn("Zuordnung für 2 Bücher.", _all_texts(dialog))
@@ -2715,6 +2721,7 @@ class CollectionsUiTest(UiLibraryBase):
         self.assertTrue(self._row_button(dialog, "Urlaub", "Hinzufügen").disabled)
         self.assertFalse(self._row_button(dialog, "Urlaub", "Entfernen").disabled)
         self.assertEqual(self.view.state["selected"], {books[0].id, books[1].id})
+        self.assertEqual(self._collection_labels()[str(cid)], "Urlaub (2)")
         self.assertEqual({path: path.read_bytes() for path in before_files}, before_files)
 
         _find_button(dialog, "Schließen").on_click(None)
@@ -2772,6 +2779,243 @@ class CollectionsUiTest(UiLibraryBase):
         _find_button(dialog, "Schließen").on_click(None)
         self.assertEqual(self.page.dialogs, [])
         self.assertEqual(self.lib.repo.list_collections(), [])
+
+    def test_manage_create_validation_and_delete_keeps_books(self):
+        self.view.collections_btn.on_click(None)
+        dialog = self.page.dialogs[-1]
+        self.assertIn("Sammlungen verwalten …", _all_texts(dialog))
+        self.assertIn("Noch keine Sammlungen angelegt.", _all_texts(dialog))
+        field = next(
+            c for c in _all_controls(dialog) if hasattr(c, "label") and c.label == "Neue Sammlung"
+        )
+
+        field.value = "  Urlaub  "
+        _find_button(dialog, "Anlegen").on_click(None)
+        self.assertEqual([c["name"] for c in self.lib.repo.list_collections()], ["Urlaub"])
+        self.assertIn("Urlaub", _all_texts(dialog))
+        self.assertIn("0 Bücher", _all_texts(self._collection_row(dialog, "Urlaub")))
+        self.assertEqual(field.value, "")
+
+        field.value = "urlaub"
+        _find_button(dialog, "Anlegen").on_click(None)
+        self.assertIn("existiert bereits", " ".join(_all_texts(dialog)))
+        self.assertEqual(len(self.lib.repo.list_collections()), 1)
+
+        field.value = "   "
+        _find_button(dialog, "Anlegen").on_click(None)
+        self.assertIn("darf nicht leer sein", " ".join(_all_texts(dialog)))
+        self.assertEqual(len(self.lib.repo.list_collections()), 1)
+
+        # Bestand zuordnen und Dialog neu öffnen zeigt die Anzahl.
+        books = self.lib.books()
+        cid = self.lib.repo.list_collections()[0]["id"]
+        self.lib.repo.add_books_to_collection(cid, [books[0].id, books[1].id])
+        _find_button(dialog, "Schließen").on_click(None)
+        self.view.collections_btn.on_click(None)
+        dialog = self.page.dialogs[-1]
+        self.assertIn("2 Bücher", _all_texts(self._collection_row(dialog, "Urlaub")))
+
+        # Löschen abbrechen: alles bleibt.
+        self._row_button(dialog, "Urlaub", "Löschen").on_click(None)
+        confirm = self.page.dialogs[-1]
+        texts = _all_texts(confirm)
+        self.assertIn("Sammlung löschen?", texts)
+        self.assertTrue(any("nur die Zuordnungen" in t for t in texts))
+        self.assertTrue(any("keine Bücher" in t for t in texts))
+        _find_button(confirm, "Abbrechen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.assertEqual(len(self.lib.repo.list_collections()), 1)
+        self.assertEqual(len(self.lib.repo.collection_book_ids(cid)), 2)
+
+        # Löschen bestätigen: nur Sammlung/Zuordnungen weg, Bücher bleiben.
+        self._row_button(dialog, "Urlaub", "Löschen").on_click(None)
+        confirm = self.page.dialogs[-1]
+        _find_button(confirm, "Löschen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.assertEqual(self.lib.repo.list_collections(), [])
+        self.assertIn("Noch keine Sammlungen angelegt.", _all_texts(dialog))
+        self.assertEqual(self.lib.repo.count(), 3)
+        self.assertEqual(self.lib.repo.collection_book_ids(cid), set())
+        self.assertTrue(all(book.path.exists() for book in self.lib.books()))
+
+    def test_manage_rename_validation_and_esc_nested(self):
+        books = self.lib.books()
+        cid = self.lib.repo.create_collection("Urlaub")
+        self.lib.repo.create_collection("Lesekreis")
+        self.lib.repo.add_books_to_collection(cid, [books[0].id])
+        self.view._open_collections_dialog()
+        dialog = self.page.dialogs[-1]
+
+        self._row_button(dialog, "Urlaub", "Umbenennen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 2)
+        rename_dialog = self.page.dialogs[-1]
+        name_field = next(
+            c
+            for c in _all_controls(rename_dialog)
+            if hasattr(c, "label") and c.label == "Neuer Name"
+        )
+        self.assertEqual(name_field.value, "Urlaub")
+        name_field.value = "lesekreis"
+        _find_button(rename_dialog, "Umbenennen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 2)
+        self.assertIn("existiert bereits", " ".join(_all_texts(rename_dialog)))
+        self.assertEqual(
+            [c["name"] for c in self.lib.repo.list_collections()],
+            ["Lesekreis", "Urlaub"],
+        )
+
+        name_field.value = "Sommer"
+        _find_button(rename_dialog, "Umbenennen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.assertEqual(
+            [c["name"] for c in self.lib.repo.list_collections()],
+            ["Lesekreis", "Sommer"],
+        )
+        self.assertEqual(self.lib.repo.collections_for_book(books[0].id), ["Sommer"])
+        self.assertIn("1 Buch", _all_texts(self._collection_row(dialog, "Sommer")))
+
+        # Esc schließt zuerst die Bestätigung, dann den Verwaltungsdialog.
+        self._row_button(dialog, "Sommer", "Löschen").on_click(None)
+        self.assertEqual(len(self.page.dialogs), 2)
+        self.view.on_keyboard(_key_event("Escape"))
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.assertIs(self.page.dialogs[0], dialog)
+        self.assertEqual(
+            [c["name"] for c in self.lib.repo.list_collections()],
+            ["Lesekreis", "Sommer"],
+        )
+        self.view.on_keyboard(_key_event("Escape"))
+        self.assertEqual(self.page.dialogs, [])
+
+    def test_toolbar_collection_filter_counters_and_combinations(self):
+        books = self.lib.books()
+        c1 = self.lib.repo.create_collection("Urlaub")
+        c2 = self.lib.repo.create_collection("Lesekreis")
+        self.lib.repo.add_books_to_collection(c1, [books[0].id, books[1].id])
+        self.lib.repo.add_books_to_collection(c2, [books[1].id])
+        self.lib.repo.update_book(books[0].id, authors=["Müller, Anna"], language="de")
+        self.lib.repo.update_book(books[1].id, authors=["Kang, Han"], language="en")
+        self.lib.repo.update_book(books[2].id, authors=["Müller, Anna"], language="de")
+        self.view.refresh_filters()
+        self.view.refresh()
+
+        labels = self._collection_labels()
+        self.assertEqual(labels[""], "Alle (3)")
+        self.assertEqual(labels[str(c1)], "Urlaub (2)")
+        self.assertEqual(labels[str(c2)], "Lesekreis (1)")
+
+        self.view._set_filter("collection", str(c1))
+        self.assertEqual(
+            [b.title for b in self.view._shown_books()],
+            ["Drachenbuch", "Ritterbuch"],
+        )
+        # Sammlungszähler ignorieren den Sammlungsfilter selbst.
+        labels = self._collection_labels()
+        self.assertEqual(labels[""], "Alle (3)")
+        self.assertEqual(labels[str(c1)], "Urlaub (2)")
+        self.assertEqual(labels[str(c2)], "Lesekreis (1)")
+        # Autor-/Sprachzähler berücksichtigen den Sammlungsfilter.
+        authors = {o.key: o.text for o in self.view.author_dd.options}
+        langs = {o.key: o.text for o in self.view.lang_dd.options}
+        self.assertEqual(authors[""], "Alle (2)")
+        self.assertEqual(authors["Müller, Anna"], "Müller, Anna (1)")
+        self.assertEqual(authors["Kang, Han"], "Kang, Han (1)")
+        self.assertEqual(langs[""], "Alle (2)")
+        self.assertEqual(langs["DE"], "DE (1)")
+        self.assertEqual(langs["EN"], "EN (1)")
+
+        # Suche + Sammlung: Sammlungszähler folgen Suche, Liste filtert UND-verknüpft.
+        self.view.state["query"] = "Seefahrt"
+        self.view.refresh_filters()
+        self.view.refresh()
+        labels = self._collection_labels()
+        self.assertEqual(labels[""], "Alle (1)")
+        self.assertEqual(labels[str(c1)], "Urlaub (0)")
+        self.assertEqual(labels[str(c2)], "Lesekreis (0)")
+        self.assertEqual(self.view._shown_books(), [])
+
+        # Zusätzlicher Autorfilter UND-verknüpft.
+        self.view.state["query"] = ""
+        self.view.state["author"] = "Müller, Anna"
+        self.view.refresh_filters()
+        self.view.refresh()
+        self.assertEqual([b.title for b in self.view._shown_books()], ["Drachenbuch"])
+        labels = self._collection_labels()
+        self.assertEqual(labels[""], "Alle (2)")
+        self.assertEqual(labels[str(c1)], "Urlaub (1)")
+        self.assertEqual(labels[str(c2)], "Lesekreis (0)")
+        langs = {o.key: o.text for o in self.view.lang_dd.options}
+        self.assertEqual(langs["DE"], "DE (1)")
+        self.assertEqual(langs[""], "Alle (1)")
+
+        # Kein Treffer: gewählte Sammlung bleibt auf 0 ausgewählt.
+        self.view.state["query"] = "Nichts"
+        self.view.refresh_filters()
+        self.view.refresh()
+        self.assertEqual(self.view.state["collection"], str(c1))
+        self.assertEqual(self.view.collection_dd.value, str(c1))
+        labels = self._collection_labels()
+        self.assertEqual(labels[str(c1)], "Urlaub (0)")
+        self.assertEqual(labels[""], "Alle (0)")
+        self.assertEqual(self.view._shown_books(), [])
+
+    def test_active_collection_follows_rename_and_delete(self):
+        books = self.lib.books()
+        cid = self.lib.repo.create_collection("Urlaub")
+        self.lib.repo.add_books_to_collection(cid, [books[0].id])
+        self.view._set_filter("collection", str(cid))
+        self.assertEqual([b.title for b in self.view._shown_books()], ["Drachenbuch"])
+
+        self.view._open_collections_dialog()
+        dialog = self.page.dialogs[-1]
+        self._row_button(dialog, "Urlaub", "Umbenennen").on_click(None)
+        rename_dialog = self.page.dialogs[-1]
+        field = next(
+            c
+            for c in _all_controls(rename_dialog)
+            if hasattr(c, "label") and c.label == "Neuer Name"
+        )
+        field.value = "Sommer"
+        _find_button(rename_dialog, "Umbenennen").on_click(None)
+        self.assertEqual(self.view.state["collection"], str(cid))
+        self.assertEqual(self.view.collection_dd.value, str(cid))
+        self.assertEqual(self._collection_labels()[str(cid)], "Sommer (1)")
+        self.assertEqual([b.title for b in self.view._shown_books()], ["Drachenbuch"])
+
+        self._row_button(dialog, "Sommer", "Löschen").on_click(None)
+        confirm = self.page.dialogs[-1]
+        _find_button(confirm, "Löschen").on_click(None)
+        self.assertEqual(self.view.state["collection"], "")
+        self.assertEqual(self.view.collection_dd.value, "")
+        labels = self._collection_labels()
+        self.assertEqual(labels, {"": "Alle (3)"})
+        self.assertEqual(
+            [b.title for b in self.view._shown_books()],
+            ["Drachenbuch", "Ritterbuch", "Seefahrtbuch"],
+        )
+        _find_button(dialog, "Schließen").on_click(None)
+
+    def test_assignment_update_refreshes_active_filter_and_keeps_selection(self):
+        books = self.lib.books()
+        cid = self.lib.repo.create_collection("Urlaub")
+        self.lib.repo.add_books_to_collection(cid, [books[0].id])
+        self.view._set_filter("collection", str(cid))
+        self.assertEqual([b.title for b in self.view._shown_books()], ["Drachenbuch"])
+        self.view.state["selected"] = {books[0].id}
+        self.view.refresh()
+
+        dialog = self._open_assign_from_menu(0)
+        row_texts = _all_texts(self._collection_row(dialog, "Urlaub"))
+        self.assertIn("alle zugeordnet", row_texts)
+        self._row_button(dialog, "Urlaub", "Entfernen").on_click(None)
+
+        self.assertEqual(self.lib.repo.collection_book_ids(cid), set())
+        self.assertEqual(self.view.state["collection"], str(cid))
+        self.assertEqual(self.view.collection_dd.value, str(cid))
+        self.assertEqual(self._collection_labels()[str(cid)], "Urlaub (0)")
+        self.assertEqual(self.view._shown_books(), [])
+        self.assertEqual(self.view.state["selected"], {books[0].id})
+        self.page.pop_dialog()
 
     def test_detail_shows_collections_or_dash(self):
         from epuby.ui.views.detail import open_detail

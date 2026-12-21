@@ -32,8 +32,8 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
   dunklem Design um.
 - **Schnell wiederfinden:** Tippe einen Begriff ein – gesucht wird in Titel,
   Autor, Verlag, Beschreibung und Tags (Schlagwörtern). Zusätzlich filterst du
-  nach Autor oder Sprache und sortierst nach Titel, Autor oder Jahr. Die Filter
-  zeigen jeweils, wie viele Bücher dazu passen.
+  nach Sammlung, Autor oder Sprache und sortierst nach Titel, Autor oder Jahr.
+  Die Filter zeigen jeweils, wie viele Bücher dazu passen.
 - **Ordnung machen:** Titel, Autor, Serie und Tags lassen sich direkt bearbeiten –
   für ein einzelnes Buch oder für mehrere gleichzeitig im Gruppen-Dialog
   „Metadaten bearbeiten“. Mehrere Autor:innen trennst du mit einem Semikolon (so
@@ -43,10 +43,15 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
   Autor:innen ersetzen“ nach einer Warnung und zusätzlichen Bestätigung. Deine
   Änderungen werden nur in der Bibliothek gespeichert; die EPUB-Datei selbst
   bleibt unverändert.
-- **Sammlungen zuordnen:** Über das Kontextmenü „Zu Sammlung hinzufügen …“
-  ordnest du ein einzelnes Buch oder die gesamte Auswahl zu bzw. entfernst die
-  Zuordnung – der Dialog zeigt je Sammlung „alle zugeordnet“, „teilweise
-  zugeordnet“ oder „nicht zugeordnet“. Sammlungen sind eigene DB-Daten und
+- **Sammlungen anlegen:** Lege über die Toolbar-Schaltfläche
+  „Sammlungen verwalten …“ benannte Sammlungen an, benenne sie um oder lösche
+  sie. Ein Buch kann in mehreren Sammlungen liegen; beim Löschen einer Sammlung
+  verschwinden nur die Zuordnungen, die Bücher und EPUB-Dateien bleiben. Über
+  das Kontextmenü „Zu Sammlung hinzufügen …“ ordnest du ein einzelnes Buch oder
+  die gesamte Auswahl zu bzw. entfernst die Zuordnung – der Dialog zeigt je
+  Sammlung „alle zugeordnet“, „teilweise zugeordnet“ oder „nicht zugeordnet“.
+  Das Toolbar-Dropdown „Sammlung“ filtert mit Trefferzahlen und lässt sich mit
+  Suche, Autor und Sprache kombinieren. Sammlungen sind eigene DB-Daten und
   keine Tags, Serien oder EPUB-Metadaten.
 - **Autor:innen vereinheitlichen:** Über die Toolbar-Schaltfläche
   „Autor:innen-Namen vereinheitlichen …“ wählst du einen vorhandenen Namen. Die
@@ -304,9 +309,9 @@ einmal mit `epuby` prüfen:
    `~/epuby/archive/.trash/`; „Abbrechen“ lässt alles unverändert.
 7. **Detailansicht:** „Zuletzt exportiert“ zeigt Datum/Uhrzeit bzw. „–“;
    Einzel-Export aktualisiert den Wert sofort.
-8. **Filter-Zähler:** Autor-/Sprach-Dropdown zeigen „Wert (n)“, „Alle (n)“ die
-   Gesamtzahl; Suche oder der jeweils andere Filter verändert die Zahlen; ein
-   gewählter Wert bleibt bei 0 Treffern als „Wert (0)“ ausgewählt.
+8. **Filter-Zähler:** Autor-/Sprach-/Sammlungs-Dropdown zeigen „Wert (n)“, „Alle
+   (n)“ die Gesamtzahl; Suche oder die jeweils anderen Filter verändern die
+   Zahlen; ein gewählter Wert bleibt bei 0 Treffern als „Wert (0)“ ausgewählt.
 9. **Import:** „Importieren …“ in der AppBar → Quellordner mit EPUBs wählen →
    Fortschrittsbalken läuft, Bücher erscheinen, Quelle bleibt unverändert; eine
    inhaltsgleiche Kopie wird als Dublette übersprungen, eine defekte Datei als
@@ -345,12 +350,25 @@ einmal mit `epuby` prüfen:
     starten → die App öffnet sich wieder in dieser Größe; kleiner als 960×620
     lässt sich das Fenster nicht ziehen. Wird die App im Zen-/Vollbildmodus
     beendet, bleibt die zuletzt gesetzte normale Größe erhalten.
-15. **Zu Sammlung hinzufügen …:** Rechtsklick auf ein Buch → Dialog zeigt je
+15. **Sammlungen verwalten:** Toolbar-Schaltfläche „Sammlungen verwalten …“ →
+    leeren/doppelten Namen (inkl. Groß-/Kleinschreibung und Umlaute) prüfen,
+    Sammlung anlegen, umbenennen, Zuordnungen behalten; Löschen fragt nach und
+    nennt „nur Zuordnungen, keine Bücher“ – nach Bestätigung bleiben alle
+    Bücher und EPUB-Dateien erhalten. `Esc` schließt zuerst eine offene
+    Rückfrage/Umbenennung, danach den Verwaltungsdialog.
+16. **Zu Sammlung hinzufügen …:** Rechtsklick auf ein Buch → Dialog zeigt je
     Sammlung „alle zugeordnet“/„teilweise zugeordnet“/„nicht zugeordnet“ samt
     Anzahl; „Hinzufügen“/„Entfernen“ wirken auf das Einzelbuch bzw. die gesamte
     Auswahl, ohne die Auswahl zu verändern. Ohne Sammlungen erscheint der
     Hinweis auf „Sammlungen verwalten …“. In der Detailansicht steht
     „Sammlungen“ schreibgeschützt (kommagetrennt bzw. „–“).
+17. **Sammlungsfilter & Mindestbreite:** Dropdown „Sammlung“ zeigt „Alle (n)“
+    und „Name (n)“, kombiniert mit Suche/Autor/Sprache; Zähler folgen den
+    anderen Filtern, die gewählte Sammlung bleibt bei 0 ausgewählt. Umbenennen
+    der aktiven Sammlung behält den Filter, Löschen schaltet auf „Alle“ zurück;
+    Änderungen an Zuordnungen aktualisieren Zähler und Raster sofort. Bei
+    960×620 px bleiben Toolbar und Dialoge bedienbar (kompakte Filterbreiten,
+    Suchfeld flexibel).
 
 ### Build-&-Release-Checkliste
 
