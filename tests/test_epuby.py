@@ -374,6 +374,120 @@ class RepositoryTest(unittest.TestCase):
         self.assertEqual(len(self.repo.list_books(language="TLH")), 1)
 
 
+class CollectionRepositoryTest(unittest.TestCase):
+    """Sammlungen: Schema, CRUD, many-to-many-Zuordnung und Cascade."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tmp.name) / "test.db"
+        self.repo = Repository(self.db_path)
+        self.b1 = self.repo.upsert_book({"title": "Eins", "file_path": "eins.epub"})
+        self.b2 = self.repo.upsert_book({"title": "Zwei", "file_path": "zwei.epub"})
+        self.b3 = self.repo.upsert_book({"title": "Drei", "file_path": "drei.epub"})
+
+    def tearDown(self):
+        self.repo.close()
+        self.tmp.cleanup()
+
+    def test_old_db_without_collections_tables_gets_them_on_open(self):
+        self.repo.conn.execute("DROP TABLE book_collections")
+        self.repo.conn.execute("DROP TABLE collections")
+        self.repo.conn.commit()
+        self.repo.close()
+        self.repo = Repository(self.db_path)
+        tables = {
+            r["name"]
+            for r in self.repo.conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+        self.assertIn("collections", tables)
+        self.assertIn("book_collections", tables)
+        self.assertEqual(self.repo.list_collections(), [])
+
+    def test_create_list_sorted_and_trimmed(self):
+        self.repo.create_collection("  Urlaub  ")
+        self.repo.create_collection("alpha")
+        self.repo.create_collection("Bücher")
+        self.assertEqual(
+            [c["name"] for c in self.repo.list_collections()],
+            ["alpha", "Bücher", "Urlaub"],
+        )
+        self.assertTrue(all(c["count"] == 0 for c in self.repo.list_collections()))
+
+    def test_empty_and_duplicate_names_rejected(self):
+        cid = self.repo.create_collection("Urlaub")
+        for bad in ("", "   ", "urlaub", " URLAUB "):
+            with self.subTest(name=bad):
+                with self.assertRaises(ValueError):
+                    self.repo.create_collection(bad)
+        # Unicode-casefold, nicht nur SQLite-NOCASE
+        self.repo.create_collection("Bücher")
+        with self.assertRaises(ValueError):
+            self.repo.create_collection("bücher")
+        self.assertEqual(len(self.repo.list_collections()), 2)
+        self.assertEqual(self.repo.list_collections()[1]["id"], cid)
+
+    def test_rename_keeps_assignments_and_rejects_duplicates(self):
+        cid = self.repo.create_collection("Urlaub")
+        other = self.repo.create_collection("Lesekreis")
+        self.repo.add_books_to_collection(cid, [self.b1, self.b2])
+        self.assertFalse(self.repo.rename_collection(cid, " Urlaub "))
+        self.assertTrue(self.repo.rename_collection(cid, "Sommer"))
+        self.assertEqual(self.repo.collections_for_book(self.b1), ["Sommer"])
+        with self.assertRaises(ValueError):
+            self.repo.rename_collection(cid, "lesekreis")
+        with self.assertRaises(ValueError):
+            self.repo.rename_collection(cid, "   ")
+        with self.assertRaises(ValueError):
+            self.repo.rename_collection(9999, "X")
+        collections = {c["id"]: c for c in self.repo.list_collections()}
+        self.assertEqual(collections[cid]["name"], "Sommer")
+        self.assertEqual(collections[cid]["count"], 2)
+        self.assertEqual(collections[other]["name"], "Lesekreis")
+
+    def test_add_remove_many_to_many_and_idempotent(self):
+        c1 = self.repo.create_collection("Urlaub")
+        c2 = self.repo.create_collection("Lesekreis")
+        self.assertEqual(self.repo.add_books_to_collection(c1, [self.b1, self.b2]), 2)
+        self.assertEqual(self.repo.add_books_to_collection(c1, [self.b2, self.b3]), 1)
+        self.assertEqual(self.repo.add_books_to_collection(c1, [self.b1]), 0)
+        self.assertEqual(self.repo.add_books_to_collection(c2, [self.b1]), 1)
+        self.assertEqual(self.repo.collection_book_ids(c1), {self.b1, self.b2, self.b3})
+        self.assertEqual(self.repo.collections_for_book(self.b1), ["Lesekreis", "Urlaub"])
+        counts = {c["name"]: c["count"] for c in self.repo.list_collections()}
+        self.assertEqual(counts, {"Urlaub": 3, "Lesekreis": 1})
+        self.assertEqual(self.repo.remove_books_from_collection(c1, [self.b1, self.b3]), 2)
+        self.assertEqual(self.repo.remove_books_from_collection(c1, [self.b1]), 0)
+        self.assertEqual(self.repo.collections_for_book(self.b1), ["Lesekreis"])
+        self.assertEqual(self.repo.collection_book_ids(c1), {self.b2})
+        with self.assertRaises(ValueError):
+            self.repo.add_books_to_collection(9999, [self.b1])
+
+    def test_delete_collection_removes_only_assignments(self):
+        c = self.repo.create_collection("Urlaub")
+        keep = self.repo.create_collection("Lesekreis")
+        self.repo.add_books_to_collection(c, [self.b1, self.b2])
+        self.repo.add_books_to_collection(keep, [self.b1])
+        self.repo.delete_collection(c)
+        self.assertEqual([x["name"] for x in self.repo.list_collections()], ["Lesekreis"])
+        self.assertEqual(self.repo.collections_for_book(self.b1), ["Lesekreis"])
+        self.assertEqual(self.repo.collections_for_book(self.b2), [])
+        self.assertEqual(self.repo.count(), 3)
+
+    def test_delete_book_removes_only_its_assignments(self):
+        c1 = self.repo.create_collection("Urlaub")
+        c2 = self.repo.create_collection("Lesekreis")
+        self.repo.add_books_to_collection(c1, [self.b1, self.b2])
+        self.repo.add_books_to_collection(c2, [self.b1, self.b3])
+        self.repo.delete_book(self.b1)
+        self.assertEqual(self.repo.collections_for_book(self.b1), [])
+        self.assertEqual(self.repo.collection_book_ids(c1), {self.b2})
+        self.assertEqual(self.repo.collection_book_ids(c2), {self.b3})
+        counts = {c["name"]: c["count"] for c in self.repo.list_collections()}
+        self.assertEqual(counts, {"Urlaub": 1, "Lesekreis": 1})
+
+
 class LibraryTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

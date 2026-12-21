@@ -59,6 +59,23 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT
 );
 
+-- Benannte Sammlungen (many-to-many zu Büchern, unabhängig von Tags/Serie)
+CREATE TABLE IF NOT EXISTS collections (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS book_collections (
+    book_id       INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    added_at      TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (book_id, collection_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_book_collections_collection
+    ON book_collections(collection_id);
+
 -- Letzte Leseposition pro Buch (wird beim Löschen des Buchs mit entfernt)
 CREATE TABLE IF NOT EXISTS reading_positions (
     book_id       INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
