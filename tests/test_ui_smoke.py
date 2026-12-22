@@ -924,13 +924,63 @@ class SelectionTest(SelectionBase):
         self.assertEqual(self.view.state["selected"], set())
 
     def test_prune_removes_deleted_ids_and_anchor(self):
+        from unittest import mock
+
         books = self._books()
         self.view._handle_primary(books["Alpha"])
         self.assertEqual(self.view.state["anchor_id"], books["Alpha"].id)
         self.lib.repo.delete_book(books["Alpha"].id)
-        self.view.refresh()
+        with mock.patch.object(
+            self.lib.repo, "existing_book_ids", wraps=self.lib.repo.existing_book_ids
+        ) as existing_book_ids:
+            self.view.refresh()
+        existing_book_ids.assert_called_once_with({books["Alpha"].id})
         self.assertNotIn(books["Alpha"].id, self.view.state["selected"])
         self.assertIsNone(self.view.state["anchor_id"])
+
+    def test_refresh_reuses_cards_and_menus_across_search(self):
+        before_controls = list(self.view.grid.controls)
+        before_items = dict(self.view._items)
+        self.view.refresh()
+        self.assertEqual(list(self.view.grid.controls), before_controls)
+        for book_id, item in before_items.items():
+            self.assertIs(self.view._items[book_id], item)
+
+        self.view.state["query"] = "Alpha"
+        self.view.refresh()
+        self.assertEqual(len(self.view._items), 1)
+        self.assertIs(self.view.grid.controls[0], before_controls[0])
+
+        self.view.state["query"] = ""
+        self.view.refresh()
+        self.assertEqual(list(self.view.grid.controls), before_controls)
+        for book_id, item in before_items.items():
+            self.assertIs(self.view._items[book_id], item)
+
+    def test_refresh_rebuilds_only_changed_book_and_keeps_selection(self):
+        books = self._books()
+        alpha, beta = books["Alpha"], books["Beta"]
+        self.view._handle_primary(alpha)
+        before_controls = list(self.view.grid.controls)
+        before_items = dict(self.view._items)
+        self.lib.repo.update_book(alpha.id, title="Alpha neu")
+        self.view.refresh()
+
+        alpha_index = next(i for i, b in enumerate(self.view._shown_books()) if b.id == alpha.id)
+        beta_index = next(i for i, b in enumerate(self.view._shown_books()) if b.id == beta.id)
+        self.assertIsNot(self.view._items[alpha.id], before_items[alpha.id])
+        self.assertIsNot(self.view.grid.controls[alpha_index], before_controls[alpha_index])
+        self.assertIs(self.view._items[beta.id], before_items[beta.id])
+        self.assertIs(self.view.grid.controls[beta_index], before_controls[beta_index])
+        self.assertTrue(self.view._items[alpha.id].selected)
+        self.assertIn("Alpha neu", _all_texts(self.view._items[alpha.id].control))
+
+    def test_invalidate_cards_rebuilds_next_refresh(self):
+        before = list(self.view.grid.controls)
+        self.view.invalidate_cards()
+        self.view.refresh()
+        for old, new in zip(before, self.view.grid.controls, strict=True):
+            self.assertIsNot(old, new)
 
     def test_single_click_selects_only_book_and_borders_it(self):
         import flet as ft
@@ -983,20 +1033,19 @@ class SelectionTest(SelectionBase):
         self.assertIs(self.view.grid.controls[0], first)
         self.assertTrue(all(item.selected for item in self.view._items.values()))
 
-    def test_selection_bulk_updates_are_targeted(self):
+    def test_selection_bulk_updates_are_batched(self):
         from unittest import mock
 
         books = self._books()
-        beta_control = self.view._items[books["Beta"].id].control
+        beta = self.view._items[books["Beta"].id]
         with (
             mock.patch("epuby.ui.views.library._update") as view_update,
             mock.patch("epuby.ui.components.books._update") as item_update,
         ):
             self.view.select_all_visible()
             targets = [call.args[0] for call in view_update.call_args_list]
-            self.assertEqual(len(targets), 4)
-            self.assertIn(beta_control, targets)
-            self.assertIn(self.view.selection_bar, targets)
+            self.assertEqual(targets, [self.view.grid, self.view.selection_bar])
+            self.assertTrue(beta.selected)
             item_update.assert_not_called()
         with (
             mock.patch("epuby.ui.views.library._update") as view_update,
@@ -1004,8 +1053,8 @@ class SelectionTest(SelectionBase):
         ):
             self.view.clear_selection()
             targets = [call.args[0] for call in view_update.call_args_list]
-            self.assertEqual(len(targets), 4)
-            self.assertIn(self.view.selection_bar, targets)
+            self.assertEqual(targets, [self.view.grid, self.view.selection_bar])
+            self.assertFalse(beta.selected)
             item_update.assert_not_called()
 
     def test_bulk_selection_does_not_rebuild_or_resort(self):

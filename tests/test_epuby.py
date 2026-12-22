@@ -508,6 +508,12 @@ class CollectionRepositoryTest(unittest.TestCase):
         counts = {c["name"]: c["count"] for c in self.repo.list_collections()}
         self.assertEqual(counts, {"Urlaub": 1, "Lesekreis": 1})
 
+    def test_existing_book_ids_returns_only_existing_deduplicated(self):
+        self.assertEqual(self.repo.existing_book_ids([]), set())
+        self.assertEqual(
+            self.repo.existing_book_ids([self.b1, self.b3, self.b1, 9999]), {self.b1, self.b3}
+        )
+
     def test_filter_by_collection_combines_with_other_filters(self):
         c1 = self.repo.create_collection("Urlaub")
         c2 = self.repo.create_collection("Lesekreis")

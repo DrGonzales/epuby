@@ -7,6 +7,7 @@ automatisch dekodiert und beim Schreiben kodiert.
 import json
 import re
 import sqlite3
+from collections.abc import Iterable
 from pathlib import Path
 
 from epuby.core.authors import replace_author, updated_author_sort
@@ -446,6 +447,17 @@ class Repository:
 
     def all_books(self) -> list[dict]:
         return [_decode(r) for r in self.conn.execute("SELECT * FROM books ORDER BY id").fetchall()]
+
+    def existing_book_ids(self, book_ids: Iterable[int]) -> set[int]:
+        """Liefert die IDs aus ``book_ids``, die noch in der DB existieren."""
+        ids = list(dict.fromkeys(int(book_id) for book_id in book_ids))
+        if not ids:
+            return set()
+        placeholders = ", ".join("?" for _ in ids)
+        rows = self.conn.execute(
+            f"SELECT id FROM books WHERE id IN ({placeholders})", ids
+        ).fetchall()
+        return {r["id"] for r in rows}
 
     def count(self) -> int:
         return self.conn.execute("SELECT count(*) FROM books").fetchone()[0]

@@ -178,6 +178,7 @@ def main(page: ft.Page) -> None:
         view.total_covers = fresh.repo.covers_count()
         view.state["selected"].clear()
         view.state["anchor_id"] = None
+        view.invalidate_cards()
         view.reset_modifiers()
         view.refresh_filters()
         view.refresh()
