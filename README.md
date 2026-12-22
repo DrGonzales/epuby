@@ -50,7 +50,10 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
   das Kontextmenü „Zu Sammlung hinzufügen …“ ordnest du ein einzelnes Buch oder
   die gesamte Auswahl zu bzw. entfernst die Zuordnung – der Dialog zeigt je
   Sammlung „alle zugeordnet“, „teilweise zugeordnet“ oder „nicht zugeordnet“.
-  Das Toolbar-Dropdown „Sammlung“ filtert mit Trefferzahlen und lässt sich mit
+  Fehlt eine passende Sammlung, legst du sie direkt im Dialog unter „Neue
+  Sammlung“ mit „Anlegen & hinzufügen“ an; die betroffenen Bücher werden sofort
+  zugeordnet und die Liste aktualisiert sich ohne erneutes Öffnen. Das
+  Toolbar-Dropdown „Sammlung“ filtert mit Trefferzahlen und lässt sich mit
   Suche, Autor und Sprache kombinieren. Sammlungen sind eigene DB-Daten und
   keine Tags, Serien oder EPUB-Metadaten.
 - **Autor:innen vereinheitlichen:** Über die Toolbar-Schaltfläche
@@ -359,9 +362,13 @@ einmal mit `epuby` prüfen:
 16. **Zu Sammlung hinzufügen …:** Rechtsklick auf ein Buch → Dialog zeigt je
     Sammlung „alle zugeordnet“/„teilweise zugeordnet“/„nicht zugeordnet“ samt
     Anzahl; „Hinzufügen“/„Entfernen“ wirken auf das Einzelbuch bzw. die gesamte
-    Auswahl, ohne die Auswahl zu verändern. Ohne Sammlungen erscheint der
-    Hinweis auf „Sammlungen verwalten …“. In der Detailansicht steht
-    „Sammlungen“ schreibgeschützt (kommagetrennt bzw. „–“).
+    Auswahl, ohne die Auswahl zu verändern. Über „Neue Sammlung“ +
+    „Anlegen & hinzufügen“ entsteht eine neue Sammlung direkt aus dem Dialog
+    und ist den betroffenen Büchern sofort zugeordnet; leere/doppelte Namen
+    zeigen eine Inline-Fehlermeldung, die Liste aktualisiert sich ohne
+    erneutes Öffnen. Ohne Sammlungen erscheint der Hinweis auf „Sammlungen
+    verwalten …“. In der Detailansicht steht „Sammlungen“ schreibgeschützt
+    (kommagetrennt bzw. „–“).
 17. **Sammlungsfilter & Mindestbreite:** Dropdown „Sammlung“ zeigt „Alle (n)“
     und „Name (n)“, kombiniert mit Suche/Autor/Sprache; Zähler folgen den
     anderen Filtern, die gewählte Sammlung bleibt bei 0 ausgewählt. Umbenennen
@@ -369,6 +376,12 @@ einmal mit `epuby` prüfen:
     Änderungen an Zuordnungen aktualisieren Zähler und Raster sofort. Bei
     960×620 px bleiben Toolbar und Dialoge bedienbar (kompakte Filterbreiten,
     Suchfeld flexibel).
+18. **Großer Bestand (ca. 1.000 Bücher):** Suche tippen und wieder leeren,
+    Filter/Sortierung wechseln und „Alle sichtbaren“/„Aufheben“ nutzen – die
+    Ansicht reagiert ohne spürbare Pause; unveränderte Kacheln und
+    Kontextmenüs werden wiederverwendet, nur geänderte Bücher neu aufgebaut.
+    Nach einer Metadatenänderung erscheint nur die betroffene Kachel neu;
+    Auswahl und Umrandung bleiben erhalten.
 
 ### Build-&-Release-Checkliste
 
