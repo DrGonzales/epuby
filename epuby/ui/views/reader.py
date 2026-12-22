@@ -14,6 +14,7 @@ import flet as ft
 
 from epuby.core.library import Book
 from epuby.core.reader import EpubReader
+from epuby.ui import pagination
 from epuby.ui.components.shortcuts import build_shortcuts_dialog
 from epuby.ui.context import AppContext
 from epuby.ui.shortcuts import handle_dialog_escape, is_dialog_open, matches
@@ -28,6 +29,9 @@ DEFAULT_WIDTH = 720
 MIN_WIDTH = 480
 MAX_WIDTH = 900
 WIDTH_STEP = 20
+DEFAULT_VIEWPORT = 600.0
+CLICK_ZONE_WIDTH = 56
+PAGE_SCROLL_DURATION = 180
 
 
 def _clamp_width(value: float | int) -> int:
@@ -66,25 +70,29 @@ class ReaderView:
         settings = self._load_settings()
         position = ctx.lib.repo.get_reading_position(book.id)
         start = self.reader.first_content_index()
-        restore = 0.0
+        restore = 0
         if position and 0 <= int(position["chapter"]) < len(self.chapters):
             start = int(position["chapter"])
-            restore = max(0.0, float(position["page"]))
+            restore = max(0, int(position["page"]))
         self.state = {
             "idx": start,
             "font": settings["font"],
             "width": settings["width"],
             "scheme": settings["scheme"],
             "temperature": settings["temperature"],
-            "scroll": restore,
+            "page": restore,
+            "pages": 1,
             "zen": False,
             "closed": False,
         }
+        self.viewport = DEFAULT_VIEWPORT
+        self.extent = 0.0
+        self.page_counts = [1] * len(self.chapters)
         self._fullscreen_before = False
         self.palette = reader_palette(self.state["scheme"], self.state["temperature"])
         self._build()
         self._apply_palette()
-        self._go(start, restore=restore, initial=True)
+        self._go(start, page=restore, initial=True)
         self._prev_keyboard = getattr(self.page, "on_keyboard_event", None)
         self.page.on_keyboard_event = self._on_keyboard
 
@@ -165,8 +173,8 @@ class ReaderView:
         )
         self.scroll_col = ft.Column(
             [self.md],
-            scroll=ft.ScrollMode.AUTO,
-            expand=True,
+            scroll=ft.ScrollMode.HIDDEN,
+            height=self.viewport,
             spacing=0,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             on_scroll=self._on_scroll,
@@ -180,7 +188,23 @@ class ReaderView:
             [self.width_container],
             expand=True,
             alignment=ft.MainAxisAlignment.CENTER,
-            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+        self.prev_zone = ft.GestureDetector(on_tap=lambda e: self._turn(-1))
+        self.next_zone = ft.GestureDetector(on_tap=lambda e: self._turn(1))
+        self.prev_zone_box = ft.Container(
+            left=0,
+            top=0,
+            bottom=0,
+            width=CLICK_ZONE_WIDTH,
+            content=self.prev_zone,
+        )
+        self.next_zone_box = ft.Container(
+            right=0,
+            top=0,
+            bottom=0,
+            width=CLICK_ZONE_WIDTH,
+            content=self.next_zone,
         )
         self.zen_exit = ft.IconButton(
             ft.Icons.FULLSCREEN_EXIT,
@@ -191,6 +215,8 @@ class ReaderView:
         self.reading_stack = ft.Stack(
             [
                 self.reading_area,
+                self.prev_zone_box,
+                self.next_zone_box,
                 ft.Container(content=self.zen_exit, right=16, top=12),
             ],
             expand=True,
@@ -215,6 +241,17 @@ class ReaderView:
             ft.Icons.SKIP_NEXT,
             tooltip="Nächstes Kapitel (Alt+Rechts)",
             on_click=lambda e: self._go(self.state["idx"] + 1, save=True),
+        )
+        self.page_prev_btn = ft.IconButton(
+            ft.Icons.CHEVRON_LEFT,
+            tooltip="Vorherige Seite (Bild auf, linke Randzone)",
+            on_click=lambda e: self._turn(-1),
+        )
+        self.page_label = ft.Text(pagination.page_label(0, 1), size=12)
+        self.page_next_btn = ft.IconButton(
+            ft.Icons.CHEVRON_RIGHT,
+            tooltip="Nächste Seite (Bild ab, rechte Randzone)",
+            on_click=lambda e: self._turn(1),
         )
         self.font_minus = ft.IconButton(
             ft.Icons.REMOVE,
@@ -266,6 +303,10 @@ class ReaderView:
                     self.prev_btn,
                     self.chapter_dd,
                     self.next_btn,
+                    ft.Container(width=4),
+                    self.page_prev_btn,
+                    self.page_label,
+                    self.page_next_btn,
                     ft.Container(width=12),
                     self.font_minus,
                     self.font_label,
@@ -340,11 +381,13 @@ class ReaderView:
             self.zen_btn,
             self.prev_btn,
             self.next_btn,
+            self.page_prev_btn,
+            self.page_next_btn,
             self.font_minus,
             self.font_plus,
         ):
             control.icon_color = p.text
-        for text in (self.font_label, self.width_label):
+        for text in (self.font_label, self.width_label, self.page_label):
             text.color = p.muted
         self.zen_exit.icon_color = p.text
         self.zen_exit.bgcolor = ft.Colors.with_opacity(0.12, p.text)
@@ -370,6 +413,9 @@ class ReaderView:
             self.font_plus,
             self.prev_btn,
             self.next_btn,
+            self.page_prev_btn,
+            self.page_next_btn,
+            self.page_label,
             self.back_btn,
             self.external_btn,
             self.zen_btn,
@@ -468,6 +514,10 @@ class ReaderView:
             self._go(self.state["idx"] - 1, save=True)
         elif matches(e, "Alt+Rechts"):
             self._go(self.state["idx"] + 1, save=True)
+        elif matches(e, "Bild auf") or matches(e, "Pfeil hoch"):
+            self._turn(-1)
+        elif matches(e, "Bild ab") or matches(e, "Leertaste") or matches(e, "Pfeil runter"):
+            self._turn(1)
         elif matches(e, "Strg+Plus"):
             self._change_font(2)
         elif matches(e, "Strg+Minus"):
@@ -515,9 +565,58 @@ class ReaderView:
     # ------------------------------------------------------------------ Lesen
 
     def _on_scroll(self, e) -> None:
-        self.state["scroll"] = max(0.0, float(e.pixels))
-        if e.event_type == ft.ScrollType.END:
+        """Misst Viewport/Inhaltshöhe und hält die Ansicht auf Seitenkanten."""
+        viewport = float(getattr(e, "viewport_dimension", 0) or 0)
+        extent = float(getattr(e, "extent_total", 0) or 0)
+        changed = False
+        if viewport > 0 and abs(viewport - self.viewport) > 0.5:
+            self.viewport = viewport
+            changed = True
+        if extent > 0 and abs(extent - self.extent) > 0.5:
+            self.extent = extent
+            changed = True
+        pages = pagination.page_count(self.extent, self.viewport)
+        self.page_counts[self.state["idx"]] = pages
+        self.state["pages"] = pages
+        self.state["page"] = pagination.clamp_page(self.state["page"], pages)
+        self._sync_page_controls()
+        if changed:
+            self.scroll_col.height = self.viewport
+            _update(self.scroll_col)
+            self._scroll_to_page(self.state["page"])
             self._save_position()
+        if e.event_type == ft.ScrollType.END:
+            measured = pagination.page_from_offset(float(e.pixels), self.viewport)
+            page = pagination.clamp_page(measured, pages)
+            edge = pagination.page_offset(page, self.viewport)
+            if page != self.state["page"] or abs(float(e.pixels) - edge) > 1:
+                self.state["page"] = page
+                self._sync_page_controls()
+                self._scroll_to_page(page)
+                self._save_position()
+
+    def _sync_page_controls(self) -> None:
+        counts = self.page_counts
+        self.page_label.value = pagination.page_label(self.state["page"], self.state["pages"])
+        self.page_prev_btn.disabled = (
+            pagination.prev_position(self.state["idx"], self.state["page"], counts) is None
+        )
+        self.page_next_btn.disabled = (
+            pagination.next_position(self.state["idx"], self.state["page"], counts) is None
+        )
+        for control in (self.page_label, self.page_prev_btn, self.page_next_btn):
+            _update(control)
+
+    def _turn(self, delta: int) -> None:
+        """Blättert eine Seite, auch über Kapitelgrenzen (an Buchgrenzen kein Op)."""
+        if self.state["closed"] or not self.chapters:
+            return
+        position = (pagination.next_position if delta > 0 else pagination.prev_position)(
+            self.state["idx"], self.state["page"], self.page_counts
+        )
+        if position is None:
+            return
+        self._go(position[0], page=position[1], save=True)
 
     def _on_link(self, e) -> None:
         href = getattr(e, "data", "") or ""
@@ -528,39 +627,46 @@ class ReaderView:
             self._go(idx, save=True)
 
     def _go(
-        self, idx: int, restore: float = 0.0, save: bool = False, initial: bool = False
+        self,
+        idx: int,
+        page: int = 0,
+        save: bool = False,
+        initial: bool = False,
+        duration: int = PAGE_SCROLL_DURATION,
     ) -> None:
         if not self.chapters:
             return
         idx = max(0, min(len(self.chapters) - 1, idx))
         self.state["idx"] = idx
-        self.state["scroll"] = max(0.0, restore)
+        self.state["extent"] = 0.0  # Neues Kapitel wird erst neu gemessen
+        self.state["pages"] = max(1, self.page_counts[idx])
+        self.state["page"] = max(0, int(page))
         self.md.value = self.reader.chapter_markdown(idx)
         self.chapter_dd.value = str(idx)
         self.prev_btn.disabled = idx == 0
         self.next_btn.disabled = idx == len(self.chapters) - 1
+        self._sync_page_controls()
         for control in (self.md, self.chapter_dd, self.prev_btn, self.next_btn):
             _update(control)
         if save:
             self._save_position()
-        if initial and self.state["scroll"] <= 0:
+        if initial and self.state["page"] <= 0:
             return
-        self._scroll_to(self.state["scroll"])
+        self._scroll_to_page(self.state["page"], duration=duration)
 
-    def _scroll_to(self, offset: float) -> None:
+    def _scroll_to_page(self, page: int, duration: int = 0) -> None:
         if not hasattr(self.page, "run_task"):
             return
+        offset = pagination.page_offset(page, self.viewport)
 
         async def scroller() -> None:
             await asyncio.sleep(0.05)
-            await self.scroll_col.scroll_to(offset=max(0.0, offset), duration=0)
+            await self.scroll_col.scroll_to(offset=offset, duration=duration)
 
         self.page.run_task(scroller)
 
     def _save_position(self) -> None:
-        self.ctx.lib.repo.save_reading_position(
-            self.book.id, self.state["idx"], max(0.0, float(self.state["scroll"]))
-        )
+        self.ctx.lib.repo.save_reading_position(self.book.id, self.state["idx"], self.state["page"])
 
     def close(self) -> None:
         """Speichert die Position und gibt die Bibliothek zurück."""

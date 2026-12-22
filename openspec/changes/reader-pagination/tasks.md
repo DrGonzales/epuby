@@ -12,9 +12,9 @@
 
 ## 3. Reader-Ansicht umstellen
 
-- [ ] 3.1 `ReaderView` auf Seitenfenster umstellen: `scroll_col` mit fester Höhe = `viewport_dimension`, `ScrollMode.HIDDEN`, `on_scroll` messyt `viewport`/`extent` und Seitenanzahl, `scroll_to` mit `duration` für Seitenwechsel, Snap bei Benutzer-Scrollen; Fallback bei `viewport <= 0`; Kapitelwechsel setzt Seite 0; Positionswiederherstellung nutzt `(chapter, page)`.
-- [ ] 3.2 Seiten-Navigation ergänzen: Klick-Zonen links/rechts (auch im Zen-Modus, Mitte frei für Auswahl/Links), sichtbare Seitenanzeige „Seite n von m“ in der Werkzeugleiste, `Bild auf/ab`, `Leertaste`, `Pfeil hoch/runter` im `_on_keyboard`; `Alt+Links/Rechts` bleiben Kapitelwechsel.
-- [ ] 3.3 Reader-Tests in `tests/test_ui_smoke.py` um Seitenblättern, Kapitelgrenzen, Klick-Zonen, Messung/Resize, Positionsspeicherung und Zen erweitern; `.venv/bin/python -m unittest discover -s tests` und ruff (check + format) sauber.
+- [x] 3.1 `ReaderView` auf Seitenfenster umstellen: `scroll_col` mit fester Höhe = `viewport_dimension`, `ScrollMode.HIDDEN`, `on_scroll` misst `viewport`/`extent` und Seitenanzahl, `scroll_to` mit `duration` für Seitenwechsel, Snap bei Benutzer-Scrollen; Fallback bei `viewport <= 0`; Kapitelwechsel setzt Seite 0; Positionswiederherstellung nutzt `(chapter, page)`.
+- [x] 3.2 Seiten-Navigation ergänzen: Klick-Zonen links/rechts (auch im Zen-Modus, Mitte frei für Auswahl/Links), sichtbare Seitenanzeige „Seite n von m“ in der Werkzeugleiste, `Bild auf/ab`, `Leertaste`, `Pfeil hoch/runter` im `_on_keyboard`; `Alt+Links/Rechts` bleiben Kapitelwechsel.
+- [x] 3.3 Reader-Tests in `tests/test_ui_smoke.py` um Seitenblättern, Kapitelgrenzen, Klick-Zonen, Messung/Resize, Positionsspeicherung und Zen erweitern; `.venv/bin/python -m unittest discover -s tests` und ruff (check + format) sauber.
 
 ## 4. Tastaturhilfe, Doku & Stand
 

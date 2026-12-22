@@ -24,9 +24,17 @@ _KEY_ALIASES = {
     "up": "arrowup",
     "arrowup": "arrowup",
     "hoch": "arrowup",
+    "pfeilhoch": "arrowup",
     "down": "arrowdown",
     "arrowdown": "arrowdown",
     "runter": "arrowdown",
+    "pfeilrunter": "arrowdown",
+    "bildauf": "pageup",
+    "pageup": "pageup",
+    "bildab": "pagedown",
+    "pagedown": "pagedown",
+    "leertaste": "space",
+    "space": "space",
     "+": "plus",
     "plus": "plus",
     "=": "plus",
@@ -64,6 +72,9 @@ _DISPLAY_KEYS = {
     "arrowright": "Right",
     "arrowup": "Up",
     "arrowdown": "Down",
+    "pageup": "PageUp",
+    "pagedown": "PageDown",
+    "space": "Space",
     "escape": "Esc",
     "delete": "Del",
     "backspace": "Backspace",
@@ -75,7 +86,10 @@ _DISPLAY_KEYS = {
 
 def normalize_key(key: object) -> str:
     """Vereinheitlicht Tastenlabels (Layout-/Schreibweisen-tolerant)."""
-    raw = str(key or "").replace(" ", "").casefold()
+    text = str(key or "")
+    if text == " ":
+        return "space"
+    raw = text.replace(" ", "").casefold()
     if raw in _KEY_ALIASES:
         return _KEY_ALIASES[raw]
     if len(raw) > 1 and raw.startswith("numpad"):
@@ -217,6 +231,8 @@ DIALOG_SHORTCUTS: tuple[Shortcut, ...] = (
 DETAIL_SHORTCUTS: tuple[Shortcut, ...] = (Shortcut(("Strg+S",), "Metadaten speichern"),)
 
 READER_SHORTCUTS: tuple[Shortcut, ...] = (
+    Shortcut(("Bild auf", "Pfeil hoch"), "Vorherige Seite"),
+    Shortcut(("Bild ab", "Leertaste", "Pfeil runter"), "Nächste Seite"),
     Shortcut(("Alt+Links",), "Vorheriges Kapitel"),
     Shortcut(("Alt+Rechts",), "Nächstes Kapitel"),
     Shortcut(("F11",), "Zen-Modus ein/aus"),

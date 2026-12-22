@@ -317,6 +317,22 @@ class ReaderViewTest(unittest.TestCase):
         self.lib.close()
         self.tmp.cleanup()
 
+    @staticmethod
+    def _scroll_event(extent=600.0, viewport=600.0, pixels=0.0, event_type=None):
+        """Simuliert ein Flet-OnScrollEvent mit Viewport- und Inhaltshöhe."""
+        from types import SimpleNamespace
+
+        import flet as ft
+
+        return SimpleNamespace(
+            event_type=event_type or ft.ScrollType.UPDATE,
+            pixels=float(pixels),
+            min_scroll_extent=0.0,
+            max_scroll_extent=max(0.0, float(extent) - float(viewport)),
+            viewport_dimension=float(viewport),
+            extent_total=float(extent),
+        )
+
     def test_view_build_and_settings(self):
         from types import SimpleNamespace
 
@@ -355,16 +371,19 @@ class ReaderViewTest(unittest.TestCase):
 
         import flet as ft
 
-        view._on_scroll(SimpleNamespace(event_type=ft.ScrollType.END, pixels=50.0))
+        view._on_scroll(self._scroll_event(extent=1800, pixels=600, event_type=ft.ScrollType.END))
+        self.assertEqual(view.state["pages"], 3)
+        self.assertEqual(view.state["page"], 1)
+        self.assertEqual(view.page_label.value, "Seite 2 von 3")
         self.assertEqual(
             self.lib.repo.get_reading_position(self.book.id),
-            {"chapter": 0, "page": 50},
+            {"chapter": 0, "page": 1},
         )
         view.close()
         self.assertEqual(closed, [True])
         self.assertEqual(
             self.lib.repo.get_reading_position(self.book.id),
-            {"chapter": 0, "page": 50},
+            {"chapter": 0, "page": 1},
         )
 
     def test_view_restores_settings_and_position(self):
@@ -382,7 +401,10 @@ class ReaderViewTest(unittest.TestCase):
         self.assertEqual(view.state["font"], 20)
         self.assertEqual(view.state["width"], 860)
         self.assertEqual(view.width_container.width, 860)
-        self.assertEqual(view.state["scroll"], 7.0)
+        self.assertEqual(view.state["page"], 7)
+        view._on_scroll(self._scroll_event(extent=4800))
+        self.assertEqual(view.state["pages"], 8)
+        self.assertEqual(view.page_label.value, "Seite 8 von 8")
         view.close()
 
     def test_first_open_inherits_dark_app_theme_without_saving(self):
@@ -690,16 +712,22 @@ class ReaderViewTest(unittest.TestCase):
         self.assertEqual(view.state["temperature"], -1.0)
         view.close()
 
-    def test_keyboard_native_scrolling_f1_and_dialog_guard(self):
+    def test_keyboard_page_turning_f1_and_dialog_guard(self):
         import flet as ft
 
         from epuby.ui.views.reader import ReaderView
 
         book = self._two_chapter_book()
         view = ReaderView(self.ctx, book, lambda: None)
-        for key in ("PageDown", " ", "ArrowDown", "ArrowUp", "PageUp"):
+        view._on_scroll(self._scroll_event(extent=1800))
+        for key in ("PageDown", " ", "ArrowDown"):
             view._on_keyboard(_key_event(key))
-        self.assertEqual(view.state["idx"], 0)
+        self.assertEqual(view.state["idx"], 1)  # Kapitelgrenze vorwärts
+        self.assertEqual(view.state["page"], 0)
+        view._on_keyboard(_key_event("ArrowUp"))
+        self.assertEqual((view.state["idx"], view.state["page"]), (0, 2))
+        view._on_keyboard(_key_event("PageUp"))
+        self.assertEqual(view.state["page"], 1)
         self.assertAlmostEqual(view.state["temperature"], 0.0)
         self.assertEqual(self.page.dialogs, [])
 
@@ -710,9 +738,107 @@ class ReaderViewTest(unittest.TestCase):
 
         view._on_keyboard(_key_event("2", ctrl=True))
         view._on_keyboard(_key_event("ArrowRight", alt=True))
+        view._on_keyboard(_key_event("PageDown"))
         self.assertEqual(view.state["scheme"], "hell")
         self.assertEqual(view.state["idx"], 0)
+        self.assertEqual(view.state["page"], 1)
         self.assertEqual(len(self.page.dialogs), 1)
+        view.close()
+
+    def test_measurement_and_resize_recompute_pages(self):
+        from epuby.ui.views.reader import DEFAULT_VIEWPORT, ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertEqual(view.viewport, DEFAULT_VIEWPORT)
+        self.assertEqual(view.scroll_col.height, DEFAULT_VIEWPORT)
+        self.assertEqual(view.scroll_col.scroll.value, "hidden")
+
+        view._on_scroll(self._scroll_event(extent=1800, viewport=600))
+        self.assertEqual(view.state["pages"], 3)
+        self.assertEqual(view.page_counts[0], 3)
+        self.assertEqual(view.scroll_col.height, 600)
+        self.assertEqual(view.page_label.value, "Seite 1 von 3")
+
+        view._turn(1)
+        self.assertEqual(view.state["page"], 1)
+        view._on_scroll(self._scroll_event(extent=1800, viewport=900, pixels=600))
+        self.assertEqual(view.state["pages"], 2)
+        self.assertEqual(view.scroll_col.height, 900)
+        self.assertEqual(view.state["page"], 1)
+        self.assertEqual(view.page_label.value, "Seite 2 von 2")
+        view.close()
+
+    def test_user_scroll_snaps_to_nearest_page_edge(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        view._on_scroll(self._scroll_event(extent=1800, viewport=600))
+        view._on_scroll(
+            self._scroll_event(extent=1800, viewport=600, pixels=450, event_type=ft.ScrollType.END)
+        )
+        self.assertEqual(view.state["page"], 1)
+        self.assertEqual(
+            self.lib.repo.get_reading_position(self.book.id), {"chapter": 0, "page": 1}
+        )
+        view.close()
+
+    def test_page_turning_across_chapters_and_book_bounds(self):
+        from epuby.ui.views.reader import ReaderView
+
+        book = self._two_chapter_book()
+        view = ReaderView(self.ctx, book, lambda: None)
+        view._on_scroll(self._scroll_event(extent=1800))  # Kapitel 0: 3 Seiten
+        self.assertTrue(view.page_prev_btn.disabled)
+        self.assertFalse(view.page_next_btn.disabled)
+
+        visited = [(view.state["idx"], view.state["page"])]
+        while not view.page_next_btn.disabled:
+            view.page_next_btn.on_click(None)
+            if view.state["idx"] == 1 and view.state["pages"] == 1:
+                view._on_scroll(self._scroll_event(extent=1200))  # Kapitel 1: 2 Seiten
+            visited.append((view.state["idx"], view.state["page"]))
+        self.assertEqual(visited, [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1)])
+        self.assertEqual(self.lib.repo.get_reading_position(book.id), {"chapter": 1, "page": 1})
+        view.page_next_btn.on_click(None)
+        self.assertEqual((view.state["idx"], view.state["page"]), (1, 1))
+
+        backwards = [(view.state["idx"], view.state["page"])]
+        while not view.page_prev_btn.disabled:
+            view.page_prev_btn.on_click(None)
+            backwards.append((view.state["idx"], view.state["page"]))
+        self.assertEqual(backwards, list(reversed(visited)))
+        self.assertEqual(self.lib.repo.get_reading_position(book.id), {"chapter": 0, "page": 0})
+        view.page_prev_btn.on_click(None)
+        self.assertEqual((view.state["idx"], view.state["page"]), (0, 0))
+        view.close()
+
+    def test_click_zones_turn_pages_and_stop_at_bounds(self):
+        from epuby.ui.views.reader import CLICK_ZONE_WIDTH, ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertEqual(view.prev_zone_box.width, CLICK_ZONE_WIDTH)
+        self.assertEqual(view.next_zone_box.width, CLICK_ZONE_WIDTH)
+        view._on_scroll(self._scroll_event(extent=1200))
+        view.next_zone.on_tap(None)
+        self.assertEqual(view.state["page"], 1)
+        view.prev_zone.on_tap(None)
+        self.assertEqual(view.state["page"], 0)
+        view.prev_zone.on_tap(None)
+        self.assertEqual(view.state["page"], 0)
+        view.close()
+
+    def test_page_turn_in_zen_mode(self):
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        view._on_scroll(self._scroll_event(extent=1200))
+        view._enter_zen()
+        view.next_zone.on_tap(None)
+        self.assertTrue(view.state["zen"])
+        self.assertEqual(view.state["page"], 1)
+        self.assertEqual(self.lib.repo.get_reading_position(self.book.id)["page"], 1)
         view.close()
 
     def test_keyboard_tooltips_mention_shortcuts(self):
