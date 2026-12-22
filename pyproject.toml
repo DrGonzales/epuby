@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "epuby"
-version = "0.2.0"
+version = "0.3.0"
 description = "EPUB-Bibliotheksverwaltung: Flet-UI (Dark Mode), SQLite/FTS5, Markdown-Reader"
 requires-python = ">=3.10"
 readme = "README.md"
