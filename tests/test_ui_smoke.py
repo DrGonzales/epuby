@@ -2780,6 +2780,84 @@ class CollectionsUiTest(UiLibraryBase):
         self.assertEqual(self.page.dialogs, [])
         self.assertEqual(self.lib.repo.list_collections(), [])
 
+    def _assign_name_field(self, dialog):
+        for control in _all_controls(dialog):
+            if hasattr(control, "label") and control.label == "Neue Sammlung":
+                return control
+        raise AssertionError("Eingabefeld „Neue Sammlung“ nicht gefunden")
+
+    def test_assign_dialog_creates_collection_for_selection(self):
+        books = self.lib.books()
+        before_files = {book.path: book.path.read_bytes() for book in books}
+        self.view.state["selected"] = {books[0].id, books[1].id}
+        self.view.refresh()
+        dialog = self._open_assign_from_menu(0)
+        field = self._assign_name_field(dialog)
+
+        field.value = "  Urlaub  "
+        _find_button(dialog, "Anlegen & hinzufügen").on_click(None)
+
+        collections = self.lib.repo.list_collections()
+        self.assertEqual([c["name"] for c in collections], ["Urlaub"])
+        cid = collections[0]["id"]
+        self.assertEqual(self.lib.repo.collection_book_ids(cid), {books[0].id, books[1].id})
+        row_texts = _all_texts(self._collection_row(dialog, "Urlaub"))
+        self.assertIn("alle zugeordnet", row_texts)
+        self.assertIn("2 Bücher", row_texts)
+        self.assertEqual(field.value, "")
+        self.assertEqual(self._collection_labels()[str(cid)], "Urlaub (2)")
+        self.assertEqual(self.view.state["selected"], {books[0].id, books[1].id})
+        self.assertEqual({path: path.read_bytes() for path in before_files}, before_files)
+        self.page.pop_dialog()
+
+    def test_assign_dialog_rejects_empty_and_duplicate_names(self):
+        cid = self.lib.repo.create_collection("Urlaub")
+        dialog = self._open_assign_from_menu(0)
+        field = self._assign_name_field(dialog)
+
+        field.value = "   "
+        _find_button(dialog, "Anlegen & hinzufügen").on_click(None)
+        self.assertIn("darf nicht leer sein", " ".join(_all_texts(dialog)))
+        self.assertEqual([c["name"] for c in self.lib.repo.list_collections()], ["Urlaub"])
+        self.assertEqual(self.lib.repo.collection_book_ids(cid), set())
+
+        field.value = "urlaub"
+        _find_button(dialog, "Anlegen & hinzufügen").on_click(None)
+        self.assertIn("existiert bereits", " ".join(_all_texts(dialog)))
+        self.assertEqual(len(self.lib.repo.list_collections()), 1)
+        self.assertEqual(self.lib.repo.collection_book_ids(cid), set())
+        self.assertEqual(len(self.page.dialogs), 1)
+        self.page.pop_dialog()
+
+    def test_assign_dialog_creates_first_and_additional_collection(self):
+        books = self.lib.books()
+        self.view.state["selected"] = {b.id for b in books}
+        self.view.refresh()
+        dialog = self._open_assign_from_menu(0)
+        self.assertIn("Noch keine Sammlungen angelegt.", _all_texts(dialog))
+        field = self._assign_name_field(dialog)
+
+        field.value = "Erste"
+        _find_button(dialog, "Anlegen & hinzufügen").on_click(None)
+        self.assertNotIn("Noch keine Sammlungen angelegt.", _all_texts(dialog))
+        row_texts = _all_texts(self._collection_row(dialog, "Erste"))
+        self.assertIn("alle zugeordnet", row_texts)
+        self.assertIn("3 Bücher", row_texts)
+
+        field.value = "Zweite"
+        _find_button(dialog, "Anlegen & hinzufügen").on_click(None)
+        self.assertIs(self.page.dialogs[-1], dialog)
+        collections = {
+            c["name"]: self.lib.repo.collection_book_ids(c["id"])
+            for c in self.lib.repo.list_collections()
+        }
+        self.assertEqual(
+            collections,
+            {"Erste": {b.id for b in books}, "Zweite": {b.id for b in books}},
+        )
+        self.assertIn("alle zugeordnet", _all_texts(self._collection_row(dialog, "Zweite")))
+        self.page.pop_dialog()
+
     def test_manage_create_validation_and_delete_keeps_books(self):
         self.view.collections_btn.on_click(None)
         dialog = self.page.dialogs[-1]
