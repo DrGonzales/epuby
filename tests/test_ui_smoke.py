@@ -50,6 +50,10 @@ class ShortcutsDialogTest(unittest.TestCase):
             "Strg+F",
             "Strg+S",
             "Alt+Links",
+            "Bild auf / Pfeil hoch",
+            "Bild ab / Leertaste / Pfeil runter",
+            "Vorherige Seite",
+            "Nächste Seite",
             "F11",
             "F1",
             "Esc",
@@ -847,6 +851,8 @@ class ReaderViewTest(unittest.TestCase):
         view = ReaderView(self.ctx, self.book, lambda: None)
         self.assertIn("Alt+Links", view.prev_btn.tooltip)
         self.assertIn("Alt+Rechts", view.next_btn.tooltip)
+        self.assertIn("Bild auf", view.page_prev_btn.tooltip)
+        self.assertIn("Bild ab", view.page_next_btn.tooltip)
         self.assertIn("F11", view.zen_btn.tooltip)
         self.assertIn("Strg+Plus", view.font_plus.tooltip)
         self.assertIn("Strg+Minus", view.font_minus.tooltip)

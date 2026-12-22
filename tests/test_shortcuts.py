@@ -90,6 +90,23 @@ class ShortcutMatchingTest(unittest.TestCase):
     def test_missing_event_flags_default_to_false(self):
         self.assertTrue(shortcuts.matches(SimpleNamespace(key="Escape"), "Esc"))
 
+    def test_reader_page_turn_keys_match_german_and_flet_names(self):
+        for key, combo in (
+            ("PageUp", "Bild auf"),
+            ("PageDown", "Bild ab"),
+            (" ", "Leertaste"),
+            ("Space", "Leertaste"),
+            ("ArrowUp", "Pfeil hoch"),
+            ("ArrowDown", "Pfeil runter"),
+        ):
+            with self.subTest(key=key, combo=combo):
+                self.assertTrue(shortcuts.matches(event(key), combo))
+                self.assertFalse(shortcuts.matches(event(key, ctrl=True), combo))
+        self.assertEqual(shortcuts.normalize_key("Bild auf"), "pageup")
+        self.assertEqual(shortcuts.normalize_key("Bild ab"), "pagedown")
+        self.assertEqual(shortcuts.normalize_key("Leertaste"), "space")
+        self.assertEqual(shortcuts.event_combo(event(" ")), "Space")
+
     def test_keymaps_are_complete_and_parseable(self):
         for name, keymap in (
             ("library", shortcuts.LIBRARY_SHORTCUTS),
@@ -109,6 +126,8 @@ class ShortcutMatchingTest(unittest.TestCase):
 
         self.assertIn("Strg+S", shortcuts.DETAIL_SHORTCUTS[0].keys)
         reader_combos = {key for entry in shortcuts.READER_SHORTCUTS for key in entry.keys}
+        for key in ("Bild auf", "Bild ab", "Leertaste", "Pfeil hoch", "Pfeil runter"):
+            self.assertIn(key, reader_combos)
         self.assertIn("Alt+Links", reader_combos)
         self.assertIn("Alt+Rechts", reader_combos)
         self.assertIn("F11", reader_combos)
