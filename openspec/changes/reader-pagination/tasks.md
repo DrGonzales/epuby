@@ -19,7 +19,7 @@
 ## 4. Tastaturhilfe, Doku & Stand
 
 - [x] 4.1 `F1`-Hilfe (`epuby/ui/components/shortcuts.py`) und Tooltips um die Seiten-Kürzel ergänzen; Tests in `tests/test_shortcuts.py` und `tests/test_ui_smoke.py` anpassen; Tests + ruff sauber.
-- [ ] 4.2 README (Tastenkürzel-Tabelle, manuelle GUI-Prüfpunkte), `KONZEPT.md` (Umsetzungsstand, Grenzen des Markdown-Readers) und `ARCHITEKTUR.md` (Datenmodell `reading_positions.page`) fortschreiben; verifiziert durch Sichtprüfung der Abschnitte, ruff (check + format) sauber.
+- [x] 4.2 README (Tastenkürzel-Tabelle, manuelle GUI-Prüfpunkte), `KONZEPT.md` (Umsetzungsstand, Grenzen des Markdown-Readers) und `ARCHITEKTUR.md` (Datenmodell `reading_positions.page`) fortschreiben; verifiziert durch Sichtprüfung der Abschnitte, ruff (check + format) sauber.
 - [ ] 4.3 Todo **32** in `todos.md` als erledigt markieren und Verweis auf den Change ergänzen; verifiziert durch `git diff todos.md`.
 
 ## 5. Integration & Abschluss

@@ -163,6 +163,8 @@ Schaltflächen nennen ihr Kürzel ebenfalls.
 | Bibliothek | `Entf` / `Backspace` | Auswahl löschen (mit Rückfrage) |
 | Bibliothek | `Enter` | Detail öffnen (genau ein Buch ausgewählt) |
 | Detail-Dialog | `Strg+S` | Metadaten speichern |
+| Reader | `Bild auf` / `Pfeil hoch` | Vorherige Seite (auch über Kapitelgrenzen) |
+| Reader | `Bild ab` / `Leertaste` / `Pfeil runter` | Nächste Seite (auch über Kapitelgrenzen) |
 | Reader | `Alt+Links` / `Alt+Rechts` | Vorheriges / nächstes Kapitel |
 | Reader | `F11` / `Esc` | Zen-Modus ein- bzw. aus- |
 | Reader | `Strg+Plus` / `Strg+Minus` | Schrift größer / kleiner |
@@ -176,8 +178,10 @@ Solange ein modaler Dialog offen ist, lösen die Kürzel nicht aus (dialogeigene
 Kürzel wie `Strg+S` im Detail-Dialog ausgenommen); `Esc` schließt den obersten
 Dialog wie „Abbrechen“/„Schließen“ – verschachtelte Rückfragen zuerst, der
 Import-Fortschritt bleibt geöffnet. Bei fokussiertem Suchfeld
-bleibt die Texteingabe unangetastet – nur `Strg+F` und `F1` wirken. Natives
-Scrollen im Reader (`Bild auf/ab`, `Leertaste`, Pfeiltasten) bleibt unverändert.
+bleibt die Texteingabe unangetastet – nur `Strg+F` und `F1` wirken. Im Reader
+blättern `Bild auf/ab`, `Leertaste` und die Pfeiltasten hoch/runter eine Seite
+(über Kapitelgrenzen hinweg); Mausrad/Touch scrollen nativ und schnappen auf
+die nächste Seitenkante.
 
 ### Konfiguration
 
@@ -333,8 +337,9 @@ einmal mit `epuby` prüfen:
     und `Entf` wirken nur mit Auswahl
     (Löschen mit Rückfrage), `Enter` öffnet das Detail nur bei genau einem
     ausgewählten Buch. `Strg+Shift+A` und `Strg+Shift+L` sind wirkungslos. Im Detail speichert
-    `Strg+S` (bei offener Lösch-Rückfrage wirkungslos). Im Reader wechseln
-    `Alt+Links/Rechts` das Kapitel, `F11`/`Esc` schalten Zen, `Strg+Plus/Minus`
+    `Strg+S` (bei offener Lösch-Rückfrage wirkungslos). Im Reader blättern
+    `Bild auf/ab`, `Leertaste`, `Pfeil hoch/runter` die Seite, `Alt+Links/Rechts`
+    wechseln das Kapitel, `F11`/`Esc` schalten Zen, `Strg+Plus/Minus`
     ändern die Schrift, `Strg+Links/Rechts` die Breite, `Strg+1/2/3` das Schema
     und `Alt+Hoch/Runter` die Temperatur. Tippen im Suchfeld löst keine Kürzel
     aus; offene Dialoge blockieren sie. `Esc` schließt den obersten offenen
@@ -384,6 +389,17 @@ einmal mit `epuby` prüfen:
     Kontextmenüs werden wiederverwendet, nur geänderte Bücher neu aufgebaut.
     Nach einer Metadatenänderung erscheint nur die betroffene Kachel neu;
     Auswahl und Umrandung bleiben erhalten.
+19. **Seitenblättern im Reader:** Mehrkapitel-EPUB mit Bildern/Überschriften
+    öffnen → die Werkzeugleiste zeigt „Seite n von m“; `Bild ab`, `Leertaste`,
+    `Pfeil runter`, die Schaltfläche rechts neben der Kapitelwahl und die
+    schmale rechte Klick-Zone blättern eine Seite, `Bild auf`, `Pfeil hoch` und
+    die linke Zone zurück – auch über Kapitelgrenzen hinweg, an Buchanfang und
+    -ende ohne Fehler stehen bleibend. Textauswahl und interne Links in der
+    Mitte funktionieren weiterhin. Mausrad/Touch schnappt auf die nächste
+    Seitenkante; Fenstergröße, Schrift (`Strg+Plus/Minus`) und Lesebreite
+    (`Strg+Links/Rechts`) berechnen den Umbruch neu und halten die Seite
+    lesbar. Schließen und erneutes Öffnen stellt Kapitel und Seite wieder her;
+    im Zen-Modus (`F11`) blättern und die Klick-Zonen funktionieren ebenfalls.
 
 ### Build-&-Release-Checkliste
 

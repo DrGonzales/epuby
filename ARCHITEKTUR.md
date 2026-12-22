@@ -26,7 +26,7 @@ flowchart TB
         CTX["ui/context.py<br/>AppContext: page, lib, cfg, FilePicker, Snack"]
         VIEWS["ui/views/<br/>library · detail · reader"]
         COMP["ui/components/<br/>books · context_menu · collections · author_rename ·<br/>about · shortcuts · splash · modifiers"]
-        HELP["ui/selection.py · ui/shortcuts.py · ui/theme.py"]
+        HELP["ui/selection.py · ui/pagination.py · ui/shortcuts.py · ui/theme.py"]
     end
 
     subgraph CORE["Core-Schicht · framework-frei"]
@@ -89,7 +89,7 @@ flowchart LR
         UAPP["app.py"]
         UVIEW["views/*"]
         UCOMP["components/*"]
-        UBASE["context.py · selection.py · shortcuts.py · theme.py"]
+        UBASE["context.py · selection.py · pagination.py · shortcuts.py · theme.py"]
     end
 
     subgraph C["core"]
@@ -228,7 +228,8 @@ erDiagram
     reading_positions {
         INTEGER book_id PK, FK
         INTEGER chapter
-        REAL scroll_offset
+        INTEGER page
+        REAL scroll_offset "Altdaten, nicht mehr beschrieben"
         TEXT updated_at
     }
 ```
@@ -250,7 +251,7 @@ flowchart LR
     DB[("library.db<br/>+ FTS5<br/>+ Sammlungen")]
     UI["LibraryView<br/>Suche · Facetten · Auswahl<br/>Kontextmenü · Detail"]
     READER["db/reader/<br/>Markdown + Assets"]
-    VIEW["Reader-View<br/>Kapitel · Schema · Zen"]
+    VIEW["Reader-View<br/>Kapitel · Seiten · Schema · Zen"]
     EXP["export/ oder Zielordner<br/>Kopien"]
     TRASH["archive/.trash/<br/>Papierkorb"]
 
