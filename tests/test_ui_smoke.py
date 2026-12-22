@@ -132,6 +132,7 @@ class UiSmokeTest(unittest.TestCase):
         import epuby.ui.components.context_menu as context_menu
         import epuby.ui.components.shortcuts as shortcut_dialog
         import epuby.ui.context as context
+        import epuby.ui.pagination as pagination
         import epuby.ui.shortcuts as shortcuts
         import epuby.ui.theme as theme
         import epuby.ui.views.detail as detail
@@ -150,6 +151,7 @@ class UiSmokeTest(unittest.TestCase):
         self.assertTrue(callable(books.book_card))
         self.assertTrue(callable(shortcut_dialog.build_shortcuts_dialog))
         self.assertTrue(callable(shortcuts.matches))
+        self.assertTrue(callable(pagination.page_count))
         self.assertIsNotNone(theme.SEED)
         self.assertTrue(callable(context_menu.book_context_menu))
 

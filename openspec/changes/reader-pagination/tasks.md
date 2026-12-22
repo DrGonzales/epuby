@@ -7,8 +7,8 @@
 
 ## 2. Framework-freie Seitenlogik
 
-- [ ] 2.1 `epuby/ui/pagination.py` mit `page_count`, `page_offset`, `page_from_offset`, `clamp_page`, `next_position`/`prev_position` (Kapitelgrenzen, Buchgrenzen), `page_label` anlegen; verifiziert durch `tests/test_pagination.py` (Seitenanzahl, Rundung, Kapitelwechsel vor/zurück, Grenzen, Label).
-- [ ] 2.2 Modul-Import-Smoke für `epuby.ui.pagination` in `tests/test_ui_smoke.py` ergänzen; `.venv/bin/python -m unittest discover -s tests` und ruff (check + format) sauber.
+- [x] 2.1 `epuby/ui/pagination.py` mit `page_count`, `page_offset`, `page_from_offset`, `clamp_page`, `next_position`/`prev_position` (Kapitelgrenzen, Buchgrenzen), `page_label` anlegen; verifiziert durch `tests/test_pagination.py` (Seitenanzahl, Rundung, Kapitelwechsel vor/zurück, Grenzen, Label).
+- [x] 2.2 Modul-Import-Smoke für `epuby.ui.pagination` in `tests/test_ui_smoke.py` ergänzen; `.venv/bin/python -m unittest discover -s tests` und ruff (check + format) sauber.
 
 ## 3. Reader-Ansicht umstellen
 
