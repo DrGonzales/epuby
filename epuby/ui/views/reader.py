@@ -69,7 +69,7 @@ class ReaderView:
         restore = 0.0
         if position and 0 <= int(position["chapter"]) < len(self.chapters):
             start = int(position["chapter"])
-            restore = max(0.0, float(position["scroll_offset"]))
+            restore = max(0.0, float(position["page"]))
         self.state = {
             "idx": start,
             "font": settings["font"],

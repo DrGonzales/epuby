@@ -356,13 +356,13 @@ class ReaderViewTest(unittest.TestCase):
         view._on_scroll(SimpleNamespace(event_type=ft.ScrollType.END, pixels=50.0))
         self.assertEqual(
             self.lib.repo.get_reading_position(self.book.id),
-            {"chapter": 0, "scroll_offset": 50.0},
+            {"chapter": 0, "page": 50},
         )
         view.close()
         self.assertEqual(closed, [True])
         self.assertEqual(
             self.lib.repo.get_reading_position(self.book.id),
-            {"chapter": 0, "scroll_offset": 50.0},
+            {"chapter": 0, "page": 50},
         )
 
     def test_view_restores_settings_and_position(self):
@@ -372,7 +372,7 @@ class ReaderViewTest(unittest.TestCase):
         self.lib.repo.set_setting("reader.temperature", "0.20")
         self.lib.repo.set_setting("reader.font_size", "20")
         self.lib.repo.set_setting("reader.line_width", "860")
-        self.lib.repo.save_reading_position(self.book.id, 0, 140.0)
+        self.lib.repo.save_reading_position(self.book.id, 0, 7)
 
         view = ReaderView(self.ctx, self.book, lambda: None)
         self.assertEqual(view.state["scheme"], "dunkel")
@@ -380,7 +380,7 @@ class ReaderViewTest(unittest.TestCase):
         self.assertEqual(view.state["font"], 20)
         self.assertEqual(view.state["width"], 860)
         self.assertEqual(view.width_container.width, 860)
-        self.assertEqual(view.state["scroll"], 140.0)
+        self.assertEqual(view.state["scroll"], 7.0)
         view.close()
 
     def test_first_open_inherits_dark_app_theme_without_saving(self):

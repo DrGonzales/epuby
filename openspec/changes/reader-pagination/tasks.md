@@ -2,8 +2,8 @@
 
 ## 1. Leseposition als Seite (DB & Repository)
 
-- [ ] 1.1 `reading_positions` in `epuby/db/schema.sql` um `page INTEGER NOT NULL DEFAULT 0` ergänzen (`scroll_offset` bleibt für alte Backups) und idempotente Migration in `Repository._migrate()` ergänzen; verifiziert durch Test mit Alt-DB ohne `page`-Spalte.
-- [ ] 1.2 `Repository.save_reading_position(book_id, chapter, page)` und `get_reading_position` auf `(chapter, page)` umstellen; bestehende Tests in `tests/test_epuby.py` und `tests/test_ui_smoke.py` anpassen, Roundtrip + Cascade + Alt-Daten-Fallback testen; `.venv/bin/python -m unittest discover -s tests` und `.venv/bin/ruff check . && .venv/bin/ruff format --check .` sauber.
+- [x] 1.1 `reading_positions` in `epuby/db/schema.sql` um `page INTEGER NOT NULL DEFAULT 0` ergänzen (`scroll_offset` bleibt für alte Backups) und idempotente Migration in `Repository._migrate()` ergänzen; verifiziert durch Test mit Alt-DB ohne `page`-Spalte.
+- [x] 1.2 `Repository.save_reading_position(book_id, chapter, page)` und `get_reading_position` auf `(chapter, page)` umstellen; bestehende Tests in `tests/test_epuby.py` und `tests/test_ui_smoke.py` anpassen, Roundtrip + Cascade + Alt-Daten-Fallback testen; `.venv/bin/python -m unittest discover -s tests` und `.venv/bin/ruff check . && .venv/bin/ruff format --check .` sauber.
 
 ## 2. Framework-freie Seitenlogik
 

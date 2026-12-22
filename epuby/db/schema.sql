@@ -80,6 +80,7 @@ CREATE INDEX IF NOT EXISTS idx_book_collections_collection
 CREATE TABLE IF NOT EXISTS reading_positions (
     book_id       INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
     chapter       INTEGER NOT NULL DEFAULT 0,
-    scroll_offset REAL NOT NULL DEFAULT 0,
+    scroll_offset REAL NOT NULL DEFAULT 0,   -- Altdaten, nicht mehr beschrieben
+    page          INTEGER NOT NULL DEFAULT 0, -- aktuelle Seite im Kapitel
     updated_at    TEXT DEFAULT (datetime('now'))
 );

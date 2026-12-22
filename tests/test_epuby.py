@@ -221,19 +221,21 @@ class RepositoryTest(unittest.TestCase):
 
     def test_reading_position_roundtrip(self):
         self.assertIsNone(self.repo.get_reading_position(self.id))
-        self.repo.save_reading_position(self.id, 2, 120.5)
+        self.repo.save_reading_position(self.id, 2, 5)
         self.assertEqual(
             self.repo.get_reading_position(self.id),
-            {"chapter": 2, "scroll_offset": 120.5},
+            {"chapter": 2, "page": 5},
         )
-        self.repo.save_reading_position(self.id, 3, 0.0)
+        self.repo.save_reading_position(self.id, 3, 0)
         self.assertEqual(
             self.repo.get_reading_position(self.id),
-            {"chapter": 3, "scroll_offset": 0.0},
+            {"chapter": 3, "page": 0},
         )
+        self.repo.save_reading_position(self.id, 3, -2)
+        self.assertEqual(self.repo.get_reading_position(self.id)["page"], 0)
 
     def test_reading_position_removed_with_book(self):
-        self.repo.save_reading_position(self.id, 1, 42.0)
+        self.repo.save_reading_position(self.id, 1, 4)
         self.repo.delete_book(self.id)
         self.assertIsNone(self.repo.get_reading_position(self.id))
 
@@ -762,6 +764,48 @@ class ExportTimestampTest(unittest.TestCase):
             self.assertEqual(repo.get_book(id1)["last_exported_at"], before)
         finally:
             repo.close()
+
+
+class ReadingPositionMigrationTest(unittest.TestCase):
+    """Additive Migration: Alte Lesepositionen mit Scroll-Offset erhalten Kapitel."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tmp.name) / "test.db"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_migration_adds_page_column_to_old_db(self):
+        repo = Repository(self.db_path)
+        book_id = repo.upsert_book({"title": "Altbestand", "file_path": "alt.epub"})
+        repo.conn.execute(
+            "INSERT INTO reading_positions(book_id, chapter, scroll_offset) VALUES(?, ?, ?)",
+            (book_id, 2, 120.5),
+        )
+        # Alt-Schema simulieren: Spalte entfernen, DB schließen
+        repo.conn.execute("ALTER TABLE reading_positions DROP COLUMN page")
+        repo.conn.commit()
+        repo.close()
+        repo2 = Repository(self.db_path)  # Migration muss greifen
+        try:
+            cols = {r["name"] for r in repo2.conn.execute("PRAGMA table_info(reading_positions)")}
+            self.assertIn("page", cols)
+            self.assertEqual(
+                repo2.get_reading_position(book_id),
+                {"chapter": 2, "page": 0},
+            )
+            row = repo2.conn.execute(
+                "SELECT scroll_offset FROM reading_positions WHERE book_id = ?", (book_id,)
+            ).fetchone()
+            self.assertEqual(row["scroll_offset"], 120.5)
+            repo2.save_reading_position(book_id, 3, 4)
+            self.assertEqual(
+                repo2.get_reading_position(book_id),
+                {"chapter": 3, "page": 4},
+            )
+        finally:
+            repo2.close()
 
 
 class BulkOperationsTest(unittest.TestCase):

@@ -76,6 +76,12 @@ class Repository:
         if "last_exported_at" not in cols:
             self.conn.execute("ALTER TABLE books ADD COLUMN last_exported_at TEXT")
             self.conn.commit()
+        cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(reading_positions)")}
+        if "page" not in cols:
+            self.conn.execute(
+                "ALTER TABLE reading_positions ADD COLUMN page INTEGER NOT NULL DEFAULT 0"
+            )
+            self.conn.commit()
 
     def mark_exported(self, book_ids: list[int]) -> None:
         """Setzt den Export-Zeitstempel (UTC) für die angegebenen Bücher."""
@@ -505,18 +511,18 @@ class Repository:
 
     def get_reading_position(self, book_id: int) -> dict | None:
         row = self.conn.execute(
-            "SELECT chapter, scroll_offset FROM reading_positions WHERE book_id = ?",
+            "SELECT chapter, page FROM reading_positions WHERE book_id = ?",
             (book_id,),
         ).fetchone()
         return dict(row) if row else None
 
-    def save_reading_position(self, book_id: int, chapter: int, scroll_offset: float) -> None:
+    def save_reading_position(self, book_id: int, chapter: int, page: int) -> None:
         self.conn.execute(
-            "INSERT INTO reading_positions(book_id, chapter, scroll_offset, updated_at) "
+            "INSERT INTO reading_positions(book_id, chapter, page, updated_at) "
             "VALUES(?, ?, ?, datetime('now')) "
             "ON CONFLICT(book_id) DO UPDATE SET "
-            "chapter = excluded.chapter, scroll_offset = excluded.scroll_offset, "
+            "chapter = excluded.chapter, page = excluded.page, "
             "updated_at = datetime('now')",
-            (book_id, chapter, scroll_offset),
+            (book_id, chapter, max(0, int(page))),
         )
         self.conn.commit()
