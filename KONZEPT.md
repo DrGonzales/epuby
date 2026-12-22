@@ -158,6 +158,9 @@ CREATE TABLE book_collections (
 
 ## 4. Architektur
 
+Aktuelle Architekturübersicht mit Mermaid-Diagrammen (Schichten, Importgraph,
+Startsequenz, Datenmodell, Datenfluss, Backup, CI/Release): [`ARCHITEKTUR.md`](ARCHITEKTUR.md).
+
 Schichtung, damit UI-Framework austauschbar bleibt (Kernlogik framework-unabhängig):
 
 ```

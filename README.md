@@ -95,7 +95,7 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
 
 ## Installation
 
-**Aktuelle Version: v0.2.0** – fertige Builds liegen unter
+**Aktuelle Version: v0.3.0** – fertige Builds liegen unter
 **[Releases](https://github.com/DrGonzales/epuby/releases/latest)** (neuestes
 Release; jede Version ist an ihren Git-Tag gebunden, ohne Installer und
 unsigniert – beim ersten Start ggf. eine Sicherheitswarnung des Systems
@@ -455,6 +455,7 @@ epuby/
 ├── epuby.py         # App-Starter (python epuby.py)
 ├── tests/           # unittest (core, db, config, ui-smoke)
 ├── resources/       # Jahreszeiten-Bilder (Splashscreen) + Anwendungs-Icon (icon.png/icon.ico)
+├── ARCHITEKTUR.md   # Architekturübersicht mit Mermaid-Diagrammen
 └── KONZEPT.md       # Anforderungen, Framework-/DB-Prüfung, Roadmap, Stand
 ```
 
