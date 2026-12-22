@@ -40,8 +40,10 @@ Fortschrittsprozent, Änderungen an EPUB-Dateien, Umbau des Zen-Fensterhandlings
    (Speicher bei langen Büchern); WebView-Paginierung (auf Linux/Windows-Desktop
    mit Flet 1.1.4 nicht verfügbar, siehe KONZEPT §10).
    *Konsequenz:* weiterhin nur das aktuelle Kapitel im Control-Baum; `scroll_col`
-   erhält eine feste `height` (= Viewport) und `scroll=ft.ScrollMode.HIDDEN`,
-   damit `on_scroll` Extents liefert, aber keine Scrollleiste sichtbar ist.
+   füllt mit `expand=True` die sichtbare Lesefläche und nutzt
+   `scroll=ft.ScrollMode.HIDDEN`, damit `on_scroll` die tatsächliche
+   `viewport_dimension` (inkl. Fenster-Resize) und `extent_total` liefert, ohne
+   dass eine Scrollleiste sichtbar ist.
 
 2. **Framework-freie Seitenlogik in `epuby/ui/pagination.py`.** Analog zu
    `epuby/ui/selection.py` kapseln reine Funktionen/Datenstrukturen:

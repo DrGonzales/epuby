@@ -174,7 +174,7 @@ class ReaderView:
         self.scroll_col = ft.Column(
             [self.md],
             scroll=ft.ScrollMode.HIDDEN,
-            height=self.viewport,
+            expand=True,
             spacing=0,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             on_scroll=self._on_scroll,
@@ -188,10 +188,10 @@ class ReaderView:
             [self.width_container],
             expand=True,
             alignment=ft.MainAxisAlignment.CENTER,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
         )
-        self.prev_zone = ft.GestureDetector(on_tap=lambda e: self._turn(-1))
-        self.next_zone = ft.GestureDetector(on_tap=lambda e: self._turn(1))
+        self.prev_zone = ft.GestureDetector(expand=True, on_tap=lambda e: self._turn(-1))
+        self.next_zone = ft.GestureDetector(expand=True, on_tap=lambda e: self._turn(1))
         self.prev_zone_box = ft.Container(
             left=0,
             top=0,
@@ -581,8 +581,6 @@ class ReaderView:
         self.state["page"] = pagination.clamp_page(self.state["page"], pages)
         self._sync_page_controls()
         if changed:
-            self.scroll_col.height = self.viewport
-            _update(self.scroll_col)
             self._scroll_to_page(self.state["page"])
             self._save_position()
         if e.event_type == ft.ScrollType.END:

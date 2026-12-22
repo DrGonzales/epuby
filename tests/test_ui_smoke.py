@@ -754,20 +754,20 @@ class ReaderViewTest(unittest.TestCase):
 
         view = ReaderView(self.ctx, self.book, lambda: None)
         self.assertEqual(view.viewport, DEFAULT_VIEWPORT)
-        self.assertEqual(view.scroll_col.height, DEFAULT_VIEWPORT)
+        self.assertTrue(view.scroll_col.expand)
         self.assertEqual(view.scroll_col.scroll.value, "hidden")
 
         view._on_scroll(self._scroll_event(extent=1800, viewport=600))
+        self.assertEqual(view.viewport, 600)
         self.assertEqual(view.state["pages"], 3)
         self.assertEqual(view.page_counts[0], 3)
-        self.assertEqual(view.scroll_col.height, 600)
         self.assertEqual(view.page_label.value, "Seite 1 von 3")
 
         view._turn(1)
         self.assertEqual(view.state["page"], 1)
         view._on_scroll(self._scroll_event(extent=1800, viewport=900, pixels=600))
+        self.assertEqual(view.viewport, 900)
         self.assertEqual(view.state["pages"], 2)
-        self.assertEqual(view.scroll_col.height, 900)
         self.assertEqual(view.state["page"], 1)
         self.assertEqual(view.page_label.value, "Seite 2 von 2")
         view.close()
