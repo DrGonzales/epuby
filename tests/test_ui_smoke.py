@@ -788,6 +788,31 @@ class ReaderViewTest(unittest.TestCase):
         )
         view.close()
 
+    def test_partial_last_page_is_reachable_and_stays_selected(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        view._on_scroll(self._scroll_event(extent=1201, viewport=600))
+        self.assertEqual(view.state["pages"], 3)
+        self.assertAlmostEqual(view.bottom_spacer.height, 599)
+        view._turn(1)
+        view._turn(1)
+        self.assertEqual(view.state["page"], 2)
+        self.assertTrue(view.page_next_btn.disabled)
+
+        # Bei aufgefülltem Inhalt liegt die letzte Seite exakt bei page*viewport.
+        view._on_scroll(
+            self._scroll_event(extent=1800, viewport=600, pixels=1200, event_type=ft.ScrollType.END)
+        )
+        self.assertEqual(view.state["page"], 2)
+        self.assertEqual(view.page_label.value, "Seite 3 von 3")
+        self.assertEqual(
+            self.lib.repo.get_reading_position(self.book.id), {"chapter": 0, "page": 2}
+        )
+        view.close()
+
     def test_page_turning_across_chapters_and_book_bounds(self):
         from epuby.ui.views.reader import ReaderView
 

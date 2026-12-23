@@ -18,16 +18,45 @@ def page_count(extent: float, viewport: float) -> int:
     return max(1, math.ceil(max(0.0, float(extent)) / float(viewport)))
 
 
-def page_offset(page: int, viewport: float) -> float:
-    """Scroll-Offset der Seite ``page`` (0-basiert)."""
-    return max(0, int(page)) * max(0.0, float(viewport))
+def page_offset(page: int, viewport: float, extent: float | None = None) -> float:
+    """Scroll-Offset der Seite ``page`` (0-basiert), optional am Ende geklemmt.
+
+    ``extent`` ist die gemessene Inhaltshöhe. Die letzte Seite ist bei
+    Teilfüllung kürzer; ihr Offset liegt dann bei ``extent - viewport`` statt
+    bei ``page * viewport``.
+    """
+    if viewport <= 0:
+        return 0.0
+    offset = max(0, int(page)) * float(viewport)
+    if extent is not None:
+        offset = min(offset, max(0.0, float(extent) - float(viewport)))
+    return offset
 
 
-def page_from_offset(offset: float, viewport: float) -> int:
-    """Nächste Seite zu einem gemessenen Scroll-Offset (0-basiert)."""
+def page_from_offset(offset: float, viewport: float, extent: float | None = None) -> int:
+    """Nächste Seite zu einem gemessenen Scroll-Offset (0-basiert).
+
+    Mit ``extent`` werden die tatsächlich erreichbaren Seitenoffsets
+    (inklusive geklemmter letzter Seite) verglichen, damit eine kürzere letzte
+    Seite nicht auf die vorherige Seite zurückspringt.
+    """
     if viewport <= 0:
         return 0
-    return max(0, round(max(0.0, float(offset)) / float(viewport)))
+    x = max(0.0, float(offset))
+    if extent is None:
+        return max(0, round(x / float(viewport)))
+    count = page_count(extent, viewport)
+    if count <= 1:
+        return 0
+    x = min(x, max(0.0, float(extent) - float(viewport)))
+    best_page = 0
+    best_distance = x
+    for page in range(1, count):
+        distance = abs(page_offset(page, viewport, extent) - x)
+        if distance < best_distance:
+            best_page = page
+            best_distance = distance
+    return best_page
 
 
 def clamp_page(page: int, count: int) -> int:

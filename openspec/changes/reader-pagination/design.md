@@ -33,8 +33,13 @@ Fortschrittsprozent, Änderungen an EPUB-Dateien, Umbau des Zen-Fensterhandlings
 ## Decisions
 
 1. **Extent-Messung statt Textzerlegung.** Die Seitenanzahl je Kapitel ergibt
-   sich aus `ceil(extent_total / viewport_dimension)` (mindestens 1), der
-   Seiten-Offset aus `page * viewport_dimension`.
+   sich aus `ceil(inhaltshöhe / viewport_dimension)` (mindestens 1, Inhaltshöhe
+   = `extent_total` abzüglich `bottom_spacer`), der Seiten-Offset aus
+   `page * viewport_dimension`. Ein dynamischer `bottom_spacer` füllt die
+   letzte, ggf. kürzere Seite bis zur vollen Viewporthöhe auf
+   (`seiten * viewport - inhaltshöhe`), sodass auch die letzte Seite exakt bei
+   `page * viewport` liegt, nicht überlappt und nicht am Scroll-Maximum
+   klemmt; die Offset-Rückrechnung vergleicht die tatsächlichen Seitenkanten.
    *Alternativen:* Markdown in Blöcke zerlegen und Zeilenhöhen schätzen (scheitert
    an Bildern/Überschriften/Schriftarten); ganzes Buch in eine Column rendern
    (Speicher bei langen Büchern); WebView-Paginierung (auf Linux/Windows-Desktop

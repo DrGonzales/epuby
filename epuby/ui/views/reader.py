@@ -171,8 +171,11 @@ class ReaderView:
             md_style_sheet=self._stylesheet(fs),
             on_tap_link=self._on_link,
         )
+        # Füllt die letzte, ggf. kürzere Seite bis zur vollen Viewporthöhe auf,
+        # damit jede Seite exakt bei page * viewport beginnt (kein Überlappen).
+        self.bottom_spacer = ft.Container(height=0)
         self.scroll_col = ft.Column(
-            [self.md],
+            [self.md, self.bottom_spacer],
             scroll=ft.ScrollMode.HIDDEN,
             expand=True,
             spacing=0,
@@ -572,10 +575,20 @@ class ReaderView:
         if viewport > 0 and abs(viewport - self.viewport) > 0.5:
             self.viewport = viewport
             changed = True
-        if extent > 0 and abs(extent - self.extent) > 0.5:
-            self.extent = extent
+        spacer = float(self.bottom_spacer.height or 0)
+        measured = extent if extent > 0 else self.extent
+        content = max(0.0, measured - spacer) if measured > 0 else 0.0
+        if content <= 0:
+            content = self.viewport
+        pages = pagination.page_count(content, self.viewport)
+        total_extent = pages * self.viewport
+        desired_spacer = max(0.0, total_extent - content)
+        if abs(desired_spacer - spacer) > 0.5:
+            self.bottom_spacer.height = desired_spacer
+            _update(self.bottom_spacer)
+        if extent > 0 and abs(total_extent - self.extent) > 0.5:
+            self.extent = total_extent
             changed = True
-        pages = pagination.page_count(self.extent, self.viewport)
         self.page_counts[self.state["idx"]] = pages
         self.state["pages"] = pages
         self.state["page"] = pagination.clamp_page(self.state["page"], pages)
@@ -584,7 +597,8 @@ class ReaderView:
             self._scroll_to_page(self.state["page"])
             self._save_position()
         if e.event_type == ft.ScrollType.END:
-            measured = pagination.page_from_offset(float(e.pixels), self.viewport)
+            extent = self.extent if self.extent > 0 else None
+            measured = pagination.page_from_offset(float(e.pixels), self.viewport, extent)
             page = pagination.clamp_page(measured, pages)
             edge = pagination.page_offset(page, self.viewport)
             if page != self.state["page"] or abs(float(e.pixels) - edge) > 1:
@@ -635,8 +649,9 @@ class ReaderView:
         if not self.chapters:
             return
         idx = max(0, min(len(self.chapters) - 1, idx))
+        if idx != self.state["idx"]:
+            self.extent = 0.0  # Neues Kapitel wird erst neu gemessen
         self.state["idx"] = idx
-        self.state["extent"] = 0.0  # Neues Kapitel wird erst neu gemessen
         self.state["pages"] = max(1, self.page_counts[idx])
         self.state["page"] = max(0, int(page))
         self.md.value = self.reader.chapter_markdown(idx)
@@ -655,7 +670,8 @@ class ReaderView:
     def _scroll_to_page(self, page: int, duration: int = 0) -> None:
         if not hasattr(self.page, "run_task"):
             return
-        offset = pagination.page_offset(page, self.viewport)
+        extent = self.extent if self.extent > 0 else None
+        offset = pagination.page_offset(page, self.viewport, extent)
 
         async def scroller() -> None:
             await asyncio.sleep(0.05)

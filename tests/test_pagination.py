@@ -37,6 +37,20 @@ class PageGeometryTest(unittest.TestCase):
         self.assertEqual(pagination.clamp_page(9, 4), 3)
         self.assertEqual(pagination.clamp_page(5, 0), 0)
 
+    def test_partial_last_page_offsets_and_mapping(self):
+        self.assertEqual(pagination.page_count(601, 600), 2)
+        self.assertEqual(pagination.page_offset(1, 600), 600)
+        self.assertEqual(pagination.page_offset(1, 600, 601), 1)
+        self.assertEqual(pagination.page_from_offset(0, 600, 601), 0)
+        self.assertEqual(pagination.page_from_offset(1, 600, 601), 1)
+
+        self.assertEqual(pagination.page_count(1201, 600), 3)
+        self.assertEqual(pagination.page_offset(2, 600, 1201), 601)
+        self.assertEqual(pagination.page_from_offset(600, 600, 1201), 1)
+        self.assertEqual(pagination.page_from_offset(601, 600, 1201), 2)
+        self.assertEqual(pagination.page_from_offset(9999, 600, 1201), 2)
+        self.assertEqual(pagination.page_from_offset(500, 600, 600), 0)
+
     def test_page_label(self):
         self.assertEqual(pagination.page_label(0, 1), "Seite 1 von 1")
         self.assertEqual(pagination.page_label(2, 5), "Seite 3 von 5")
