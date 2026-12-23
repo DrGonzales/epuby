@@ -908,12 +908,41 @@ class SelectionTest(SelectionBase):
         self.assertFalse(self.view.selection_bar.visible)
         self.assertEqual(self.view.selection_count.value, "0 ausgewählt")
 
-    def test_selection_survives_filter_change(self):
+    def test_selection_discarded_when_filter_changes_visible_count(self):
         books = self._books()
         self.view._handle_primary(books["Alpha"])
-        self.view._set_filter("language", "en")  # Alpha (de) wird ausgeblendet
-        self.assertIn(books["Alpha"].id, self.view.state["selected"])
+        self.view._set_filter("language", "en")  # sichtbar: Beta (3 → 1)
+        self.assertEqual(self.view.state["selected"], set())
+        self.assertIsNone(self.view.state["anchor_id"])
+        self.assertFalse(self.view.selection_bar.visible)
+        self.assertEqual(self.view.selection_count.value, "0 ausgewählt")
+
+        self.view._set_filter("language", "")
+        self.view._handle_primary(books["Alpha"])
+        self.view._set_filter("author", "Müller, Anna")  # sichtbar: Alpha, Gamma (3 → 2)
+        self.assertEqual(self.view.state["selected"], set())
+        self.assertIsNone(self.view.state["anchor_id"])
+
+    def test_selection_kept_when_sort_changes_visible_count(self):
+        books = self._books()
+        self.view._handle_primary(books["Alpha"])
+        self.view._set_filter("sort", "author")
+        self.assertEqual(self.view.state["selected"], {books["Alpha"].id})
         self.assertEqual(self.view.state["anchor_id"], books["Alpha"].id)
+        self.assertTrue(self.view.selection_bar.visible)
+
+    def test_selection_discarded_when_search_changes_visible_count(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        books = self._books()
+        self.view._handle_primary(books["Alpha"])
+        event = SimpleNamespace(control=SimpleNamespace(value="Beta"))
+        with mock.patch("epuby.ui.views.library.asyncio.sleep", new=mock.AsyncMock()):
+            asyncio.run(self.view._on_search(event))  # sichtbar: Beta (3 → 1)
+        self.assertEqual(self.view.state["selected"], set())
+        self.assertIsNone(self.view.state["anchor_id"])
+        self.assertFalse(self.view.selection_bar.visible)
 
     def test_select_all_visible_and_clear(self):
         self.view._set_filter("language", "en")
@@ -1176,7 +1205,7 @@ class SelectionGestureTest(SelectionBase):
         self.view._handle_primary(beta)
         self.assertEqual(self.view.state["selected"], {alpha.id, beta.id})
 
-        # Anker ausgeblendet: Shift+Klick wählt nur das geklickte Buch.
+        # Filterwechsel verwirft Auswahl und Anker: Shift+Klick wählt nur das Buch.
         self.view._set_filter("language", "en")
         self.now += 1.0
         self.view._handle_primary(beta)
@@ -1193,7 +1222,9 @@ class SelectionGestureTest(SelectionBase):
         alpha, beta, gamma = books["Alpha"], books["Beta"], books["Gamma"]
         self.view._handle_primary(alpha)
         self.view._set_filter("language", "de")  # sichtbar: Alpha, Gamma
+        self.assertEqual(self.view.state["selected"], set())
         self.now += 1.0
+        self.view._handle_primary(alpha)
         self.view.modifier_tracker.on_key_down(_key_event("Shift"))
         self.view._handle_primary(gamma)
         self.assertEqual(self.view.state["selected"], {alpha.id, gamma.id})

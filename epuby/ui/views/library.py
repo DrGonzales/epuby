@@ -1,7 +1,8 @@
 """Bibliotheks-Ansicht: Toolbar (Suche/Filter/Sortierung), Cover-Raster, Statuszeile.
 
 Mehrfachauswahl ohne Modus: Umrandung an Kacheln, Auswahl-Leiste unter der
-stets sichtbaren Toolbar; Auswahl und Anker bleiben über Filterwechsel erhalten.
+stets sichtbaren Toolbar; ändern Suche oder Filter die Anzahl der sichtbaren
+Bücher, werden Auswahl und Anker verworfen.
 """
 
 from __future__ import annotations
@@ -358,12 +359,12 @@ class LibraryView:
         await asyncio.sleep(0.25)
         if seq == self.state["seq"]:
             self.refresh_filters()
-            self.refresh()
+            self.refresh(reset_selection_on_count_change=True)
 
     def _set_filter(self, key: str, value: str) -> None:
         self.state[key] = value
         self.refresh_filters()
-        self.refresh()
+        self.refresh(reset_selection_on_count_change=key != "sort")
 
     # ---------------------------------------------------------- Auswahl
 
@@ -996,8 +997,12 @@ class LibraryView:
             self._collection_id(),
         )
 
-    def refresh(self) -> None:
+    def refresh(self, *, reset_selection_on_count_change: bool = False) -> None:
         shown = self._shown_books()
+        if reset_selection_on_count_change and len(shown) != len(self._items):
+            selection = self._selection_state()
+            selection.clear()
+            self.state["anchor_id"] = selection.anchor_id
         # Auswahl und Anker prunen: nur die tatsächlich betroffenen IDs prüfen.
         selection = self._selection_state()
         tracked = set(self.state["selected"])

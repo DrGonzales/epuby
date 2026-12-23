@@ -279,8 +279,10 @@ einmal mit `epuby` prüfen:
    mit der ersten Auswahl darunter. Einfachklick auf eine Kachel wählt nur
    dieses Buch aus (Umrandung, „1 ausgewählt“); `Strg+Klick` schaltet weitere
    Bücher einzeln hinzu/weg, `Shift+Klick` wählt den Bereich ab dem zuletzt
-   angeklickten Buch in sichtbarer Reihenfolge. Suche/Filter ändern → Auswahl
-   bleibt erhalten; „Aufheben“ oder `Esc` leert sie und blendet die Leiste aus.
+   angeklickten Buch in sichtbarer Reihenfolge; ändern Suche oder Filter die
+   Anzahl der angezeigten Bücher, werden Auswahl und Anker verworfen (sonst
+   bleiben sie erhalten). „Aufheben“ oder `Esc` leert die Auswahl und blendet
+   die Leiste aus.
    Es gibt keinen Auswahl-Modus, keine Checkboxen, keinen Ansichts-Umschalter
    und keine Listenansicht; Toolbar und übrige Kacheln bleiben dabei stehen,
    ohne Flackern oder Layoutsprung.

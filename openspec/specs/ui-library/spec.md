@@ -50,17 +50,22 @@ Die Bibliothek SHALL eine Mehrfachauswahl ohne Auswahl-Modus und ohne Checkboxen
 bieten: Ausgewählte Kacheln sind ausschließlich durch eine Umrandung
 gekennzeichnet; die Filter-Toolbar bleibt sichtbar, und eine Auswahl-Leiste
 (Anzahl, Exportieren, Bearbeiten, Löschen, Alle sichtbaren, Aufheben) erscheint
-darunter, sobald Bücher ausgewählt sind. Die Auswahl bleibt bei Suche, Filter-
-und Ansichtswechsel erhalten; Änderungen werden unmittelbar ohne Flackern oder
-Neusortierung sichtbar.
+darunter, sobald Bücher ausgewählt sind. Ändern Suche oder Filter die Anzahl
+der angezeigten Bücher, werden Auswahl und Anker verworfen; Sortierwechsel und
+Refresh ohne geänderte Trefferzahl erhalten sie. Änderungen werden unmittelbar
+ohne Flackern oder Neusortierung sichtbar.
 
 #### Scenario: Zwei Bücher auswählen
 - **WHEN** der Nutzer zwei Bücher auswählt
 - **THEN** bleibt die Filter-Toolbar sichtbar, erscheint darunter die Auswahl-Leiste mit „2 ausgewählt“, sind Exportieren, Bearbeiten und Löschen verfügbar und tragen die ausgewählten Kacheln eine Umrandung
 
-#### Scenario: Auswahl überlebt Filterwechsel
-- **WHEN** Bücher ausgewählt sind und der Nutzer Suche/Filter ändert
-- **THEN** bleiben die zuvor gewählten Bücher ausgewählt (auch wenn ausgeblendet)
+#### Scenario: Filterwechsel mit geänderter Trefferzahl
+- **WHEN** Bücher ausgewählt sind und der Nutzer Suche oder Filter ändert, sodass sich die Anzahl der angezeigten Bücher ändert
+- **THEN** werden Auswahl und Anker verworfen, die Auswahl-Leiste verschwindet und die Filter-Toolbar bleibt sichtbar
+
+#### Scenario: Sortierung oder Filter mit gleicher Trefferzahl
+- **WHEN** Bücher ausgewählt sind und der Nutzer nur sortiert oder Suche/Filter ändert, ohne die Anzahl der angezeigten Bücher zu ändern
+- **THEN** bleiben Auswahl und Anker erhalten
 
 #### Scenario: Auswahl aufheben
 - **WHEN** der Nutzer „Aufheben“ klickt, `Esc` drückt oder die letzte Auswahl abwählt
