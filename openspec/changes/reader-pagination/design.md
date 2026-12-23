@@ -32,23 +32,27 @@ Fortschrittsprozent, Änderungen an EPUB-Dateien, Umbau des Zen-Fensterhandlings
 
 ## Decisions
 
-1. **Extent-Messung statt Textzerlegung.** Die Seitenanzahl je Kapitel ergibt
-   sich aus `ceil(inhaltshöhe / viewport_dimension)` (mindestens 1, Inhaltshöhe
-   = `extent_total` abzüglich `bottom_spacer`), der Seiten-Offset aus
-   `page * viewport_dimension`. Ein dynamischer `bottom_spacer` füllt die
-   letzte, ggf. kürzere Seite bis zur vollen Viewporthöhe auf
+1. **Layout-Messung statt Textzerlegung.** Die Seitenanzahl je Kapitel ergibt
+   sich aus `ceil(inhaltshöhe / viewport_dimension)` (mindestens 1). Gemessen
+   wird die tatsächlich gerenderte Höhe des `ft.Markdown`-Controls sowie die
+   sichtbare Höhe des Scroll-Controls über `on_size_change` (Flet 1.1.4,
+   `LayoutControl`); damit werden auch Fenster-Resize, Schriftgröße und
+   Lesebreite ohne Scrollereignis erkannt. Ein dynamischer `bottom_spacer`
+   füllt die letzte, ggf. kürzere Seite bis zur vollen Viewporthöhe auf
    (`seiten * viewport - inhaltshöhe`), sodass auch die letzte Seite exakt bei
    `page * viewport` liegt, nicht überlappt und nicht am Scroll-Maximum
    klemmt; die Offset-Rückrechnung vergleicht die tatsächlichen Seitenkanten.
+   Hat ein neues Kapitel zufällig exakt dieselbe Höhe (kein Größenereignis),
+   greift nach kurzer Frist ein Fallback mit der bekannten Höhe.
    *Alternativen:* Markdown in Blöcke zerlegen und Zeilenhöhen schätzen (scheitert
    an Bildern/Überschriften/Schriftarten); ganzes Buch in eine Column rendern
    (Speicher bei langen Büchern); WebView-Paginierung (auf Linux/Windows-Desktop
    mit Flet 1.1.4 nicht verfügbar, siehe KONZEPT §10).
    *Konsequenz:* weiterhin nur das aktuelle Kapitel im Control-Baum; `scroll_col`
    füllt mit `expand=True` die sichtbare Lesefläche und nutzt
-   `scroll=ft.ScrollMode.HIDDEN`, damit `on_scroll` die tatsächliche
-   `viewport_dimension` (inkl. Fenster-Resize) und `extent_total` liefert, ohne
-   dass eine Scrollleiste sichtbar ist.
+   `scroll=ft.ScrollMode.HIDDEN`, damit `on_size_change` die tatsächliche
+   Viewport-Höhe (inkl. Fenster-Resize) liefert, ohne dass eine Scrollleiste
+   sichtbar ist.
 
 2. **Framework-freie Seitenlogik in `epuby/ui/pagination.py`.** Analog zu
    `epuby/ui/selection.py` kapseln reine Funktionen/Datenstrukturen:
@@ -60,12 +64,18 @@ Fortschrittsprozent, Änderungen an EPUB-Dateien, Umbau des Zen-Fensterhandlings
 
 3. **Navigation & Synchronisation.** Explizites Blättern setzt `state["page"]`,
    ruft `scroll_to(offset=page * viewport, duration=180)` und speichert die
-   Position sofort. `on_scroll` aktualisiert bei `UPDATE` `viewport`/`extent`
-   und damit die Seitenanzahl; bei Benutzer-Scrollen (Mausrad/Touch) wird die
-   nächste Seite aus `round(pixels / viewport)` abgeleitet und auf die
-   Seitenkante gesnappt, damit diskrete Seiten erhalten bleiben. Bei
-   Fenstergröße-, Schriftgröße- oder Breitenänderung bleibt die aktuelle
-   Seitenzahl erhalten und der Offset wird neu berechnet (ggf. begrenzt).
+   Position sofort. Beim Kapitelwechsel wird der alte Scroll-Offset sofort auf
+   0 zurückgesetzt, bevor der neue Inhalt sichtbar wird; bis zur neuen
+   Höhenmessung werden Seitenwechsel und Scroll-Endereignisse ignoriert, damit
+   ein verspätetes Ereignis des alten Kapitels nicht mitten in das neue springt.
+   `on_scroll` dient nur noch dem Einrasten nach Benutzer-Scrollen
+   (Mausrad/Touch): am Ende einer Benutzerbewegung wird die nächste Seite aus
+   dem Offset abgeleitet und auf die Seitenkante gesnappt. Eigene
+   `scroll_to`-Aufrufe und layoutbedingte Scrollmeldungen werden während des
+   Setups ignoriert. Bei Fenstergröße-, Schriftgröße- oder Breitenänderung wird
+   die Seitenzahl anhand der neuen Messung berechnet, die aktuelle Seite
+   begrenzt und der Offset nachgeführt; andere Kapitel werden dafür als nicht
+   mehr vermessen markiert.
    Ein `KeyboardListener` um den Inhalt wird bewusst nicht verwendet (bekannter
    Layout-Befund in Flet 1.1.4, siehe Phase H); `page.on_keyboard_event` bleibt
    die einzige Tastaturquelle.
@@ -93,10 +103,12 @@ Fortschrittsprozent, Änderungen an EPUB-Dateien, Umbau des Zen-Fensterhandlings
 
 ## Risks / Trade-offs
 
-- **[Risiko] `OnScrollEvent` wird gedrosselt (`scroll_interval=10`) und page
-  count ist bei schnellen Resize-/Schriftänderungen kurz veraltet** → Mitigation:
-  bei jedem `UPDATE` neu messen, Seitenzahl begrenzen und Offset nachführen;
-  kein Absturz bei `viewport <= 0` (Fallback auf Default-Seitenhöhe).
+- **[Risiko] `on_size_change` ist gedrosselt (`size_change_interval=10`) und
+  die Seitenzahl ist bei schnellen Resize-/Schriftänderungen kurz veraltet** →
+  Mitigation: jede gemeldete Endgröße löst eine Neuberechnung aus, Seitenzahl
+  wird begrenzt und der Offset nachgeführt; während Kapitelwechseln werden
+  Eingaben bis zur Messung zurückgehalten; kein Absturz bei `viewport <= 0`
+  (Fallback auf Default-Seitenhöhe).
 - **[Risiko] Kein pixelgenauer Zeilenumbruch bei sehr großen Bildern/Tabellen**
   → Mitigation: messbare Extents statt Schätzung; Seitenfenster springt um
   genau eine Viewporthöhe, Überlänge wird als weitere Seite gezählt.

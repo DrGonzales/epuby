@@ -337,6 +337,20 @@ class ReaderViewTest(unittest.TestCase):
             extent_total=float(extent),
         )
 
+    @staticmethod
+    def _size_event(height, width=720.0):
+        """Simuliert ein Flet-LayoutSizeChangeEvent (gerenderte Größe)."""
+        from types import SimpleNamespace
+
+        return SimpleNamespace(width=float(width), height=float(height))
+
+    def _measure(self, view, height, viewport=None):
+        """Liefert Größenereignisse; der programmatische Scroll gilt als beendet."""
+        if viewport is not None:
+            view._on_viewport_size(self._size_event(viewport))
+        view._on_content_size(self._size_event(height))
+        view._syncing = False
+
     def test_view_build_and_settings(self):
         from types import SimpleNamespace
 
@@ -375,6 +389,7 @@ class ReaderViewTest(unittest.TestCase):
 
         import flet as ft
 
+        self._measure(view, 1800)
         view._on_scroll(self._scroll_event(extent=1800, pixels=600, event_type=ft.ScrollType.END))
         self.assertEqual(view.state["pages"], 3)
         self.assertEqual(view.state["page"], 1)
@@ -406,7 +421,7 @@ class ReaderViewTest(unittest.TestCase):
         self.assertEqual(view.state["width"], 860)
         self.assertEqual(view.width_container.width, 860)
         self.assertEqual(view.state["page"], 7)
-        view._on_scroll(self._scroll_event(extent=4800))
+        self._measure(view, 4800)
         self.assertEqual(view.state["pages"], 8)
         self.assertEqual(view.page_label.value, "Seite 8 von 8")
         view.close()
@@ -723,13 +738,15 @@ class ReaderViewTest(unittest.TestCase):
 
         book = self._two_chapter_book()
         view = ReaderView(self.ctx, book, lambda: None)
-        view._on_scroll(self._scroll_event(extent=1800))
+        self._measure(view, 1800)
         for key in ("PageDown", " ", "ArrowDown"):
             view._on_keyboard(_key_event(key))
         self.assertEqual(view.state["idx"], 1)  # Kapitelgrenze vorwärts
         self.assertEqual(view.state["page"], 0)
+        self._measure(view, 600)  # Kapitel 1 vermessen (1 Seite)
         view._on_keyboard(_key_event("ArrowUp"))
         self.assertEqual((view.state["idx"], view.state["page"]), (0, 2))
+        self._measure(view, 1800)  # Kapitel 0 erneut vermessen
         view._on_keyboard(_key_event("PageUp"))
         self.assertEqual(view.state["page"], 1)
         self.assertAlmostEqual(view.state["temperature"], 0.0)
@@ -757,7 +774,7 @@ class ReaderViewTest(unittest.TestCase):
         self.assertTrue(view.scroll_col.expand)
         self.assertEqual(view.scroll_col.scroll.value, "hidden")
 
-        view._on_scroll(self._scroll_event(extent=1800, viewport=600))
+        self._measure(view, 1800, viewport=600)
         self.assertEqual(view.viewport, 600)
         self.assertEqual(view.state["pages"], 3)
         self.assertEqual(view.page_counts[0], 3)
@@ -765,7 +782,7 @@ class ReaderViewTest(unittest.TestCase):
 
         view._turn(1)
         self.assertEqual(view.state["page"], 1)
-        view._on_scroll(self._scroll_event(extent=1800, viewport=900, pixels=600))
+        self._measure(view, 1800, viewport=900)
         self.assertEqual(view.viewport, 900)
         self.assertEqual(view.state["pages"], 2)
         self.assertEqual(view.state["page"], 1)
@@ -778,7 +795,7 @@ class ReaderViewTest(unittest.TestCase):
         from epuby.ui.views.reader import ReaderView
 
         view = ReaderView(self.ctx, self.book, lambda: None)
-        view._on_scroll(self._scroll_event(extent=1800, viewport=600))
+        self._measure(view, 1800, viewport=600)
         view._on_scroll(
             self._scroll_event(extent=1800, viewport=600, pixels=450, event_type=ft.ScrollType.END)
         )
@@ -788,13 +805,35 @@ class ReaderViewTest(unittest.TestCase):
         )
         view.close()
 
+    def test_stale_scroll_end_during_programmatic_scroll_is_ignored(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self._measure(view, 1800, viewport=600)
+        view._turn(1)
+        self.assertEqual(view.state["page"], 1)
+        self.assertTrue(view._syncing)
+        # Verspätetes Ende des alten Scrolls darf die neue Seite nicht zurücksetzen.
+        view._on_scroll(
+            self._scroll_event(extent=1800, viewport=600, pixels=0, event_type=ft.ScrollType.END)
+        )
+        self.assertEqual(view.state["page"], 1)
+        view._syncing = False
+        view._on_scroll(
+            self._scroll_event(extent=1800, viewport=600, pixels=0, event_type=ft.ScrollType.END)
+        )
+        self.assertEqual(view.state["page"], 0)
+        view.close()
+
     def test_partial_last_page_is_reachable_and_stays_selected(self):
         import flet as ft
 
         from epuby.ui.views.reader import ReaderView
 
         view = ReaderView(self.ctx, self.book, lambda: None)
-        view._on_scroll(self._scroll_event(extent=1201, viewport=600))
+        self._measure(view, 1201, viewport=600)
         self.assertEqual(view.state["pages"], 3)
         self.assertAlmostEqual(view.bottom_spacer.height, 599)
         view._turn(1)
@@ -818,15 +857,16 @@ class ReaderViewTest(unittest.TestCase):
 
         book = self._two_chapter_book()
         view = ReaderView(self.ctx, book, lambda: None)
-        view._on_scroll(self._scroll_event(extent=1800))  # Kapitel 0: 3 Seiten
+        self._measure(view, 1800)  # Kapitel 0: 3 Seiten
         self.assertTrue(view.page_prev_btn.disabled)
         self.assertFalse(view.page_next_btn.disabled)
 
+        heights = {0: 1800, 1: 1200}
         visited = [(view.state["idx"], view.state["page"])]
         while not view.page_next_btn.disabled:
             view.page_next_btn.on_click(None)
-            if view.state["idx"] == 1 and view.state["pages"] == 1:
-                view._on_scroll(self._scroll_event(extent=1200))  # Kapitel 1: 2 Seiten
+            if view._loading_chapter:
+                self._measure(view, heights[view.state["idx"]])
             visited.append((view.state["idx"], view.state["page"]))
         self.assertEqual(visited, [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1)])
         self.assertEqual(self.lib.repo.get_reading_position(book.id), {"chapter": 1, "page": 1})
@@ -836,6 +876,8 @@ class ReaderViewTest(unittest.TestCase):
         backwards = [(view.state["idx"], view.state["page"])]
         while not view.page_prev_btn.disabled:
             view.page_prev_btn.on_click(None)
+            if view._loading_chapter:
+                self._measure(view, heights[view.state["idx"]])
             backwards.append((view.state["idx"], view.state["page"]))
         self.assertEqual(backwards, list(reversed(visited)))
         self.assertEqual(self.lib.repo.get_reading_position(book.id), {"chapter": 0, "page": 0})
@@ -849,7 +891,7 @@ class ReaderViewTest(unittest.TestCase):
         view = ReaderView(self.ctx, self.book, lambda: None)
         self.assertEqual(view.prev_zone_box.width, CLICK_ZONE_WIDTH)
         self.assertEqual(view.next_zone_box.width, CLICK_ZONE_WIDTH)
-        view._on_scroll(self._scroll_event(extent=1200))
+        self._measure(view, 1200)
         view.next_zone.on_tap(None)
         self.assertEqual(view.state["page"], 1)
         view.prev_zone.on_tap(None)
@@ -862,12 +904,86 @@ class ReaderViewTest(unittest.TestCase):
         from epuby.ui.views.reader import ReaderView
 
         view = ReaderView(self.ctx, self.book, lambda: None)
-        view._on_scroll(self._scroll_event(extent=1200))
+        self._measure(view, 1200)
         view._enter_zen()
         view.next_zone.on_tap(None)
         self.assertTrue(view.state["zen"])
         self.assertEqual(view.state["page"], 1)
         self.assertEqual(self.lib.repo.get_reading_position(self.book.id)["page"], 1)
+        view.close()
+
+    def test_page_turn_waits_for_first_measurement(self):
+        from epuby.ui.views.reader import ReaderView
+
+        book = self._two_chapter_book()
+        view = ReaderView(self.ctx, book, lambda: None)
+        self.assertTrue(view._loading_chapter)
+        view._turn(1)
+        # Ohne Messung darf nicht blind ins nächste Kapitel gesprungen werden.
+        self.assertEqual((view.state["idx"], view.state["page"]), (0, 0))
+        self._measure(view, 1800)
+        self.assertEqual(view.state["pages"], 3)
+        view._turn(1)
+        self.assertEqual(view.state["page"], 1)
+        view.close()
+
+    def test_chapter_change_ignores_stale_scroll_and_starts_on_first_page(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        book = self._two_chapter_book()
+        view = ReaderView(self.ctx, book, lambda: None)
+        self._measure(view, 1800)
+        view._turn(1)
+        view._turn(1)
+        self.assertEqual(view.state["page"], 2)
+
+        view._turn(1)  # Kapitelgrenze vorwärts -> Kapitel 1, Seite 0
+        self.assertEqual((view.state["idx"], view.state["page"]), (1, 0))
+        # Ein verspätetes Scroll-Ende des alten Kapitels darf die neue Position
+        # nicht mitten ins Kapitel verschieben.
+        view._on_scroll(
+            self._scroll_event(extent=1800, viewport=600, pixels=1200, event_type=ft.ScrollType.END)
+        )
+        self.assertEqual((view.state["idx"], view.state["page"]), (1, 0))
+        self._measure(view, 1800)
+        self.assertEqual(view.state["pages"], 3)
+        self.assertEqual(view.state["page"], 0)
+        self.assertEqual(view.page_label.value, "Seite 1 von 3")
+        view.close()
+
+    def test_previous_unmeasured_chapter_lands_on_last_page(self):
+        from epuby.ui.views.reader import ReaderView
+
+        book = self._two_chapter_book()
+        view = ReaderView(self.ctx, book, lambda: None)
+        view._go(1, page=0, save=True)
+        self.assertTrue(view._loading_chapter)
+        self._measure(view, 1200)  # Kapitel 1: 2 Seiten
+        view._turn(-1)
+        self.assertEqual(view.state["idx"], 0)
+        self.assertEqual(view.state["page"], 0)
+        self._measure(view, 1800)  # Kapitel 0: 3 Seiten -> letzte Seite
+        self.assertEqual(view.state["page"], 2)
+        self.assertEqual(view.page_label.value, "Seite 3 von 3")
+        self.assertEqual(self.lib.repo.get_reading_position(book.id), {"chapter": 0, "page": 2})
+        view.close()
+
+    def test_content_reflow_after_font_change_updates_pages_and_clamps(self):
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self._measure(view, 1800)
+        view._turn(1)
+        view._turn(1)
+        self.assertEqual(view.state["page"], 2)
+        view._change_font(2)
+        self._measure(view, 900)  # größere Schrift -> weniger Text pro Seite
+        self.assertEqual(view.state["pages"], 2)
+        self.assertEqual(view.state["page"], 1)
+        self.assertEqual(view.page_label.value, "Seite 2 von 2")
+        self.assertAlmostEqual(view.bottom_spacer.height, 300)
         view.close()
 
     def test_keyboard_tooltips_mention_shortcuts(self):
