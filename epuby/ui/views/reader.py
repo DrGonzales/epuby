@@ -154,6 +154,11 @@ class ReaderView:
             tooltip="Zen-Modus (F11)",
             on_click=lambda e: self._toggle_zen(),
         )
+        self.shortcuts_btn = ft.IconButton(
+            ft.Icons.KEYBOARD,
+            tooltip="Tastenkürzel (F1)",
+            on_click=self._show_shortcuts,
+        )
         self.title_text = ft.Text(
             self.book.title,
             size=17,
@@ -168,7 +173,7 @@ class ReaderView:
                 spacing=8,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            actions=[self.zen_btn, self.external_btn, ft.Container(width=8)],
+            actions=[self.zen_btn, self.shortcuts_btn, self.external_btn, ft.Container(width=8)],
         )
 
         self.md = ft.Markdown(
@@ -391,6 +396,7 @@ class ReaderView:
             self.back_btn,
             self.external_btn,
             self.zen_btn,
+            self.shortcuts_btn,
             self.prev_btn,
             self.next_btn,
             self.page_prev_btn,
@@ -431,6 +437,7 @@ class ReaderView:
             self.back_btn,
             self.external_btn,
             self.zen_btn,
+            self.shortcuts_btn,
             self.zen_exit,
             self.temp_icon,
             self.font_label,
@@ -518,13 +525,19 @@ class ReaderView:
         else:
             self._enter_zen()
 
+    def _show_shortcuts(self, e=None) -> None:
+        """Öffnet den Tastenkürzel-Dialog (AppBar-Button oder F1)."""
+        if self.state["closed"] or is_dialog_open(self.page):
+            return
+        self.page.show_dialog(build_shortcuts_dialog(self.page))
+
     def _on_keyboard(self, e) -> None:
         if handle_dialog_escape(self.page, e):
             return
         if is_dialog_open(self.page):
             return
         if matches(e, "F1"):
-            self.page.show_dialog(build_shortcuts_dialog(self.page))
+            self._show_shortcuts()
         elif matches(e, "F11"):
             self._toggle_zen()
         elif matches(e, "Esc"):

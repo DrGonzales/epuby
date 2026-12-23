@@ -149,9 +149,10 @@ Beim **ersten Start**:
 
 ### Tastenkürzel
 
-Die wichtigsten Aktionen sind auch per Tastatur erreichbar. `F1` öffnet in der
-Bibliothek und im Reader einen Überblick über alle Kürzel; die Tooltips der
-Schaltflächen nennen ihr Kürzel ebenfalls.
+Die wichtigsten Aktionen sind auch per Tastatur erreichbar. `F1` oder der
+Tastatur-Button in der AppBar öffnet in der Bibliothek und im Reader einen
+Überblick über alle Kürzel; die Tooltips der Schaltflächen nennen ihr Kürzel
+ebenfalls.
 
 | Bereich | Kürzel | Aktion |
 |---|---|---|
@@ -330,8 +331,9 @@ einmal mit `epuby` prüfen:
     Snack nennt Bücher/EPUBs/Größe. Danach „Sicherung wiederherstellen …“ →
     gleiche ZIP wählen → Bestätigung → Bibliothek wird neu geladen; Datei in
     `.trash/` und lokale `config.toml` bleiben erhalten.
-11. **Tastenkürzel:** `F1` öffnet in Bibliothek und Reader „Tastenkürzel“,
-    `Esc` oder „Schließen“ schließt den Dialog. In der Bibliothek fokussiert
+11. **Tastenkürzel:** `F1` oder der Tastatur-Button in der AppBar öffnet in
+    Bibliothek und Reader „Tastenkürzel“, `Esc` oder „Schließen“ schließt den
+    Dialog. In der Bibliothek fokussiert
     `Strg+F` die Suche, `Strg+A` wählt direkt alle sichtbaren Bücher aus (ohne
     Modus), `Esc` hebt die Auswahl auf, `Strg+I` öffnet den Import; `Strg+E`
     und `Entf` wirken nur mit Auswahl

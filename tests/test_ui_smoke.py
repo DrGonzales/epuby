@@ -581,6 +581,28 @@ class ReaderViewTest(unittest.TestCase):
         self.assertFalse(self.page.window.full_screen)
         view.close()
 
+    def test_shortcuts_appbar_button_opens_dialog(self):
+        import flet as ft
+
+        from epuby.ui.views.reader import ReaderView
+
+        view = ReaderView(self.ctx, self.book, lambda: None)
+        self.assertIn("Tastenkürzel", view.shortcuts_btn.tooltip)
+        self.assertIn("F1", view.shortcuts_btn.tooltip)
+
+        view.shortcuts_btn.on_click(None)
+        alerts = [d for d in self.page.dialogs if isinstance(d, ft.AlertDialog)]
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("Tastenkürzel", _all_texts(alerts[0]))
+
+        # Kein zweiter Dialog, solange der Help-Dialog offen ist.
+        view.shortcuts_btn.on_click(None)
+        self.assertEqual(len([d for d in self.page.dialogs if isinstance(d, ft.AlertDialog)]), 1)
+
+        view._on_keyboard(_key_event("Escape"))
+        self.assertEqual([d for d in self.page.dialogs if isinstance(d, ft.AlertDialog)], [])
+        view.close()
+
     def _two_chapter_book(self):
         import zipfile
 
