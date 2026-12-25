@@ -103,7 +103,7 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
 
 ## Installation
 
-**Aktuelle Version: v0.3.1** – fertige Builds liegen unter
+**Aktuelle Version: v1.0.0** – fertige Builds liegen unter
 **[Releases](https://github.com/DrGonzales/epuby/releases/latest)** (neuestes
 Release; jede Version ist an ihren Git-Tag gebunden, ohne Installer und
 unsigniert – beim ersten Start ggf. eine Sicherheitswarnung des Systems
