@@ -1,17 +1,4 @@
-"""Backup und Restore: ZIP mit konsistenter DB, Covern und Archiv (Todo 23).
-
-Inhalt einer Sicherung:
-
-- ``library.db`` – Snapshot über die SQLite-Backup-API (WAL-sicher)
-- ``covers/`` – Cover-Cache (ohne ihn müssten Cover neu erzeugt werden)
-- ``archive/`` – EPUBs; ``.trash/`` bleibt bewusst draußen
-- ``config.toml`` – Referenz der aktiven Konfiguration
-- ``epuby-backup.json`` – Manifest mit Formatversion und Zählern
-
-Der Reader-Cache (``reader/``) wird nicht gesichert: Er wird beim Lesen aus
-den EPUBs neu erzeugt. Beim Restore wird die Konfiguration nicht überschrieben,
-damit lokale Pfade erhalten bleiben.
-"""
+"""Sicherung erstellen sowie Restore-Archiv entpacken und validieren."""
 
 from __future__ import annotations
 
@@ -23,45 +10,25 @@ import sqlite3
 import tempfile
 import zipfile
 from contextlib import closing
-from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+from epuby.core.backup.manifest import now_iso, read_manifest
+from epuby.core.backup.models import (
+    _KNOWN_TOP_LEVEL,
+    ARCHIVE_NAME,
+    CONFIG_NAME,
+    COVERS_NAME,
+    DB_NAME,
+    FORMAT_VERSION,
+    MANIFEST_NAME,
+    TRASH_NAME,
+    BackupError,
+    PreparedRestore,
+)
 from epuby.core.config import Config
 from epuby.core.version import app_version
 
 log = logging.getLogger(__name__)
-
-FORMAT_VERSION = 1
-MANIFEST_NAME = "epuby-backup.json"
-DB_NAME = "library.db"
-ARCHIVE_NAME = "archive"
-COVERS_NAME = "covers"
-CONFIG_NAME = "config.toml"
-TRASH_NAME = ".trash"
-_KNOWN_TOP_LEVEL = {DB_NAME, MANIFEST_NAME, ARCHIVE_NAME, COVERS_NAME, CONFIG_NAME}
-
-
-class BackupError(Exception):
-    """Sicherung/Restore nicht möglich (ungültige Datei, fehlende DB …)."""
-
-
-@dataclass
-class PreparedRestore:
-    """Entpackte, validierte Sicherung in einem temporären Arbeitsordner."""
-
-    work_dir: Path
-    db_path: Path
-    archive_dir: Path
-    covers_dir: Path
-    manifest: dict
-
-    def cleanup(self) -> None:
-        shutil.rmtree(self.work_dir, ignore_errors=True)
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _iter_files(root: Path, skip: set[Path] | None = None):
@@ -135,7 +102,7 @@ def create_backup(cfg: Config, target: Path) -> dict:
 
             manifest = {
                 "format": FORMAT_VERSION,
-                "created_at": _now(),
+                "created_at": now_iso(),
                 "app_version": app_version(),
                 "books": books,
                 "epubs": epubs,
@@ -170,34 +137,6 @@ def create_backup(cfg: Config, target: Path) -> dict:
         "epubs": epubs,
         "covers": cover_count,
     }
-
-
-def _read_manifest(zf: zipfile.ZipFile) -> dict:
-    try:
-        raw = zf.read(MANIFEST_NAME)
-    except KeyError as exc:
-        raise BackupError("Keine epuby-Sicherung: Manifest fehlt") from exc
-    try:
-        manifest = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise BackupError(f"Manifest ist beschädigt: {exc}") from exc
-    if not isinstance(manifest, dict) or manifest.get("format") != FORMAT_VERSION:
-        raise BackupError("Nicht unterstütztes Sicherungsformat")
-    if manifest.get("database", DB_NAME) != DB_NAME:
-        raise BackupError("Manifest nennt eine unbekannte Datenbank")
-    return manifest
-
-
-def inspect_backup(source: Path) -> dict:
-    """Liest das Manifest einer Sicherung, ohne Daten anzufassen."""
-    source = Path(source).expanduser()
-    if not source.is_file():
-        raise BackupError(f"Sicherung nicht gefunden: {source}")
-    try:
-        with zipfile.ZipFile(source) as zf:
-            return _read_manifest(zf)
-    except zipfile.BadZipFile as exc:
-        raise BackupError("Datei ist keine gültige ZIP-Sicherung") from exc
 
 
 def _extract(zf: zipfile.ZipFile, target: Path) -> None:
@@ -254,7 +193,7 @@ def prepare_restore(source: Path, work_dir: Path) -> PreparedRestore:
     try:
         try:
             with zipfile.ZipFile(source) as zf:
-                manifest = _read_manifest(zf)
+                manifest = read_manifest(zf)
                 _extract(zf, tmp)
         except zipfile.BadZipFile as exc:
             raise BackupError("Datei ist keine gültige ZIP-Sicherung") from exc
@@ -270,78 +209,3 @@ def prepare_restore(source: Path, work_dir: Path) -> PreparedRestore:
     except Exception:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-
-
-def _replace_tree(source: Path, target: Path) -> None:
-    """Ersetzt ein Verzeichnis; bei Fehlern wird der alte Stand zurückgeholt."""
-    old = target.with_name(target.name + ".epuby-old")
-    shutil.rmtree(old, ignore_errors=True)
-    had_old = target.exists()
-    if had_old:
-        os.replace(target, old)
-    try:
-        shutil.copytree(source, target)
-    except Exception:
-        shutil.rmtree(target, ignore_errors=True)
-        if had_old:
-            os.replace(old, target)
-        raise
-    shutil.rmtree(old, ignore_errors=True)
-
-
-def _replace_archive(source: Path, target: Path) -> None:
-    """Ersetzt das Archiv, behält aber den lokalen Papierkorb ``.trash``."""
-    old = target.with_name(target.name + ".epuby-old")
-    shutil.rmtree(old, ignore_errors=True)
-    had_old = target.exists()
-    if had_old:
-        os.replace(target, old)
-    try:
-        shutil.copytree(source, target)
-        if had_old and (old / TRASH_NAME).is_dir():
-            shutil.move(str(old / TRASH_NAME), str(target / TRASH_NAME))
-    except Exception:
-        shutil.rmtree(target, ignore_errors=True)
-        if had_old:
-            os.replace(old, target)
-        raise
-    shutil.rmtree(old, ignore_errors=True)
-
-
-def apply_restore(cfg: Config, prepared: PreparedRestore) -> dict:
-    """Schreibt eine vorbereitete Sicherung über die aktuellen Daten.
-
-    Die Datenbank muss geschlossen sein (Windows-Dateisperren); die
-    Konfiguration wird bewusst nicht überschrieben.
-    """
-    cfg.db_dir.mkdir(parents=True, exist_ok=True)
-    cfg.archive_dir.mkdir(parents=True, exist_ok=True)
-
-    for suffix in ("-wal", "-shm"):
-        Path(f"{cfg.db_path}{suffix}").unlink(missing_ok=True)
-    os.replace(prepared.db_path, cfg.db_path)
-
-    _replace_tree(prepared.covers_dir, cfg.db_dir / COVERS_NAME)
-    _replace_archive(prepared.archive_dir, cfg.archive_dir)
-
-    manifest = prepared.manifest
-    log.info(
-        "Sicherung wiederhergestellt: %d Bücher, %d EPUBs",
-        int(manifest.get("books") or 0),
-        int(manifest.get("epubs") or 0),
-    )
-    return {
-        "books": int(manifest.get("books") or 0),
-        "epubs": int(manifest.get("epubs") or 0),
-        "covers": int(manifest.get("covers") or 0),
-        "config_in_backup": bool(manifest.get("config")),
-    }
-
-
-def restore_backup(cfg: Config, source: Path) -> dict:
-    """Stellt eine Sicherung wieder her (Datei-API, DB vorher schließen)."""
-    prepared = prepare_restore(source, cfg.db_dir)
-    try:
-        return apply_restore(cfg, prepared)
-    finally:
-        prepared.cleanup()
