@@ -20,7 +20,7 @@ from epuby.core.authors import append_authors, dedupe_authors, updated_author_so
 from epuby.core.config import Config, load_config
 from epuby.core.epub import extract_cover, image_extension, read_metadata
 from epuby.core.naming import build_filename
-from epuby.core.storage import cover_rel_path, unique_path
+from epuby.core.storage import cover_rel_path, reader_cache_key, unique_path
 from epuby.db.repository import Repository
 
 log = logging.getLogger(__name__)
@@ -142,6 +142,15 @@ class Library:
             st = p.stat()
             old = existing.get(rel)
             if old and old["file_size"] == st.st_size and old["file_mtime"] == st.st_mtime:
+                if old.get("cover_path") and not self._cover_file_exists(old["cover_path"]):
+                    try:
+                        cover_rel = self._cache_cover(p, old.get("file_hash") or sha256_of(p))
+                        if cover_rel and cover_rel != old["cover_path"]:
+                            self.repo.update_book(old["id"], cover_path=cover_rel)
+                        elif not cover_rel:
+                            log.warning("Fehlendes Cover nicht erzeugbar: %s", p.name)
+                    except Exception:
+                        log.exception("Cover-Reparatur fehlgeschlagen: %s", p.name)
                 stats["unchanged"] += 1
                 continue
             try:
@@ -169,6 +178,8 @@ class Library:
                     "cover_path": cover_rel,
                 }
                 self.repo.upsert_book(data)
+                if old:
+                    self._cleanup_derived(old)
                 stats["updated" if old else "added"] += 1
             except Exception as exc:
                 log.error("Fehler beim Import von %s: %s", p.name, exc)
@@ -177,6 +188,7 @@ class Library:
         for rel, old in existing.items():
             if rel not in seen:
                 self.repo.delete_book(old["id"])
+                self._cleanup_derived(old)
                 stats["removed"] += 1
         return stats
 
@@ -186,9 +198,72 @@ class Library:
             return ""
         rel = cover_rel_path(file_hash, image_extension(cover))
         target = self.data_dir / rel
-        if not target.exists():
+        if not target.exists() and not target.is_symlink():
             target.write_bytes(cover)
         return rel
+
+    def _safe_cover_file(self, cover_rel: str) -> Path | None:
+        """Liefert den sicheren Cover-Pfad innerhalb von ``covers/`` oder None."""
+        if not cover_rel:
+            return None
+        rel = Path(cover_rel)
+        if rel.is_absolute() or ".." in rel.parts:
+            return None
+        target = self.data_dir / rel
+        try:
+            root = self.covers_dir.resolve()
+            parent = target.parent.resolve()
+            if parent != root and root not in parent.parents:
+                return None
+            if target.is_symlink():
+                return None
+            if target.exists() and not target.is_file():
+                return None
+        except OSError:
+            return None
+        return target
+
+    def _cover_file_exists(self, cover_rel: str) -> bool:
+        target = self._safe_cover_file(cover_rel)
+        return bool(target and target.is_file())
+
+    def _remove_cover_if_unreferenced(self, cover_rel: str) -> None:
+        """Entfernt ein Cover nur, wenn kein DB-Eintrag mehr darauf verweist."""
+        if not cover_rel or self.repo.cover_referenced(cover_rel):
+            return
+        target = self._safe_cover_file(cover_rel)
+        if target is not None and target.is_file():
+            target.unlink()
+
+    def _remove_reader_cache_for(
+        self, rel_path: str, file_size: object, file_mtime: object
+    ) -> None:
+        """Entfernt den Reader-Cache zu einer alten Datei (Schlüssel aus DB-Werten)."""
+        if not rel_path or file_size is None or file_mtime is None:
+            return
+        key = reader_cache_key(Path(rel_path), size=int(file_size), mtime=float(file_mtime))
+        root = (self.data_dir / "reader").resolve()
+        target = root / key
+        if not target.exists() and not target.is_symlink():
+            return
+        if target.is_symlink() or not target.is_dir():
+            return
+        if target.resolve().parent != root:
+            return
+        shutil.rmtree(target)
+
+    def _cleanup_derived(self, row: dict) -> None:
+        """Räumt Reader-Cache und unreferenziertes Cover einer alten DB-Zeile auf."""
+        try:
+            self._remove_reader_cache_for(
+                row.get("file_path") or "", row.get("file_size"), row.get("file_mtime")
+            )
+        except Exception:
+            log.exception("Reader-Cache konnte nicht entfernt werden: %s", row.get("file_path"))
+        try:
+            self._remove_cover_if_unreferenced(row.get("cover_path") or "")
+        except Exception:
+            log.exception("Cover konnte nicht entfernt werden: %s", row.get("cover_path"))
 
     def import_books(
         self,
@@ -240,7 +315,7 @@ class Library:
                         meta = read_metadata(path)
                         title = meta["title"] or path.stem
                         filename = build_filename({"title": title, "authors": meta["authors"]})
-                        target = _unique_path(self.archive_dir / filename)
+                        target = unique_path(self.archive_dir / filename)
                         shutil.copy2(path, target)
                         batch.add(file_hash)
                         entry.update(status="importiert", target=str(target))
@@ -378,7 +453,7 @@ class Library:
         """Kopiert die EPUB an den Zielort (Original bleibt unverändert)."""
         target = Path(target)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target = _unique_path(target)
+        target = unique_path(target)
         shutil.copy2(book.path, target)
         self.repo.mark_exported([book.id])
         return target
@@ -408,7 +483,7 @@ class Library:
         ok_ids: list[int] = []
         for book in books:
             try:
-                target = _unique_path(target_dir / book.suggested_filename())
+                target = unique_path(target_dir / book.suggested_filename())
                 shutil.copy2(book.path, target)
                 exported.append(target)
                 ok_ids.append(book.id)
@@ -424,13 +499,17 @@ class Library:
 
         Papierkorb = ``.trash/`` im Archiv (vom Sync ignoriert); die Datei
         bleibt dort wiederherstellbar. Liefert den Papierkorb-Pfad zurück.
+        Reader-Cache und nicht mehr referenziertes Cover werden mit entfernt.
         """
+        row = self.repo.get_book(book.id)
         trash = self.archive_dir / ".trash"
         trash.mkdir(parents=True, exist_ok=True)
-        target = _unique_path(trash / book.path.name)
+        target = unique_path(trash / book.path.name)
         if book.path.exists():
             shutil.move(str(book.path), str(target))
         self.repo.delete_book(book.id)
+        if row is not None:
+            self._cleanup_derived(row)
         log.info("Gelöscht: %s -> %s", book.path.name, target)
         return target
 

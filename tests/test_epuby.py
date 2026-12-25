@@ -13,11 +13,13 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from epuby.core.library import Library, import_csv, sha256_of  # noqa: E402
+from epuby.core.storage import reader_cache_key  # noqa: E402
 from epuby.db.repository import Repository  # noqa: E402
 
 PNG_1PX = base64.b64decode(
@@ -689,6 +691,118 @@ class LibraryTest(unittest.TestCase):
         stats = self.lib.sync()
         self.assertEqual(stats["added"], 0)
         self.assertEqual(self.lib.repo.count(), 1)
+
+    def _make_reader_cache(self, book) -> Path:
+        cache = self.data / "reader" / reader_cache_key(book.path)
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / "marker.txt").write_text("cache", encoding="utf-8")
+        return cache
+
+    def test_delete_removes_unreferenced_cover_and_reader_cache(self):
+        self.lib.sync()
+        book = self.lib.books(query="drachen")[0]
+        cover = self.data / book.cover_src
+        cache = self._make_reader_cache(book)
+        old_trash = self.archive / ".trash" / "alt.epub"
+        old_trash.parent.mkdir(parents=True)
+        old_trash.write_bytes(b"alt")
+
+        target = self.lib.delete(book)
+
+        self.assertTrue(target.exists())
+        self.assertFalse(cover.exists())
+        self.assertFalse(cache.exists())
+        self.assertEqual(old_trash.read_bytes(), b"alt")
+        self.assertIsNone(self.lib.get(book.id))
+
+    def test_delete_keeps_cover_referenced_by_another_book(self):
+        self.lib.sync()
+        book = self.lib.books(query="drachen")[0]
+        other = next(b for b in self.lib.books() if b.title == "Ritterbuch")
+        self.lib.repo.update_book(other.id, cover_path=book.cover_src)
+        cover = self.data / book.cover_src
+        cache = self._make_reader_cache(book)
+
+        self.lib.delete(book)
+
+        self.assertTrue(cover.exists())
+        self.assertFalse(cache.exists())
+
+    def test_delete_survives_cleanup_errors(self):
+        self.lib.sync()
+        book = self.lib.books(query="drachen")[0]
+        cover = self.data / book.cover_src
+        cache = self._make_reader_cache(book)
+        with (
+            mock.patch.object(
+                self.lib, "_remove_reader_cache_for", side_effect=OSError("cache kaputt")
+            ),
+            mock.patch.object(
+                self.lib, "_remove_cover_if_unreferenced", side_effect=OSError("cover kaputt")
+            ),
+            self.assertLogs("epuby.core.library", level="ERROR"),
+        ):
+            target = self.lib.delete(book)
+
+        self.assertTrue(target.exists())
+        self.assertIsNone(self.lib.get(book.id))
+        self.assertFalse(book.path.exists())
+        # Die Cleanup-Helfer wurden übersprungen; Fehler dürfen das Löschen nicht verhindern.
+        self.assertTrue(cover.exists())
+        self.assertTrue(cache.exists())
+
+    def test_sync_replaced_epub_cleans_old_cover_and_reader_cache(self):
+        self.lib.sync()
+        old = self.lib.books(query="drachen")[0]
+        old_cover = self.data / old.cover_src
+        old_cache = self._make_reader_cache(old)
+        make_epub(
+            self.archive / "buch1.epub",
+            title="Drachenbuch Neuauflage",
+            authors=("Müller, Anna",),
+            date="2024-05-05",
+        )
+
+        stats = self.lib.sync()
+
+        new = self.lib.books(query="drachen")[0]
+        self.assertEqual(stats["updated"], 1)
+        self.assertNotEqual(new.cover_src, old.cover_src)
+        self.assertTrue((self.data / new.cover_src).exists())
+        self.assertFalse(old_cover.exists())
+        self.assertFalse(old_cache.exists())
+
+    def test_sync_removed_epub_cleans_cover_and_reader_cache(self):
+        self.lib.sync()
+        book = self.lib.books(query="drachen")[0]
+        cover = self.data / book.cover_src
+        cache = self._make_reader_cache(book)
+        old_trash = self.archive / ".trash" / "alt.epub"
+        old_trash.parent.mkdir(parents=True)
+        old_trash.write_bytes(b"alt")
+        (self.archive / "buch1.epub").unlink()
+
+        stats = self.lib.sync()
+
+        self.assertEqual(stats["removed"], 1)
+        self.assertIsNone(self.lib.get(book.id))
+        self.assertFalse(cover.exists())
+        self.assertFalse(cache.exists())
+        self.assertEqual(old_trash.read_bytes(), b"alt")
+
+    def test_sync_repairs_missing_cover_of_unchanged_epub(self):
+        self.lib.sync()
+        book = self.lib.books(query="drachen")[0]
+        cover = self.data / book.cover_src
+        cover.unlink()
+        self.assertFalse(cover.exists())
+
+        stats = self.lib.sync()
+
+        self.assertEqual(stats["unchanged"], 2)
+        self.assertTrue(cover.exists())
+        self.assertTrue(self.lib.get(book.id).has_cover)
+        self.assertEqual((self.data / self.lib.get(book.id).cover_src).read_bytes(), PNG_1PX)
 
     def test_delete_collision_numbers_file(self):
         self.lib.sync()

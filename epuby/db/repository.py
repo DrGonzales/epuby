@@ -473,6 +473,13 @@ class Repository:
             "SELECT count(*) FROM books WHERE cover_path IS NOT NULL AND cover_path != ''"
         ).fetchone()[0]
 
+    def cover_referenced(self, cover_path: str) -> bool:
+        """Gibt an, ob noch ein Buch auf den Cover-Pfad verweist."""
+        row = self.conn.execute(
+            "SELECT 1 FROM books WHERE cover_path = ? LIMIT 1", (cover_path,)
+        ).fetchone()
+        return row is not None
+
     def authors(self) -> list[str]:
         rows = self.conn.execute(
             "SELECT DISTINCT value FROM books, json_each(books.authors) "

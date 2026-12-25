@@ -7,9 +7,9 @@
 
 ## 2. Prävention bei Löschen und Sync
 
-- [ ] 2.1 `Library.delete()` um Cache-Bereinigung erweitern: vorherige DB-Zeile lesen, Reader-Cache über alten Schlüssel entfernen, Cover nur entfernen, wenn nach DB-Löschung kein Eintrag mehr darauf verweist; Fehler nur loggen. Tests in `tests/test_epuby.py` für verwaistes Cover + Reader-Cache, gemeinsam referenziertes Cover, Fehlertoleranz und unberührten Papierkorb ergänzen; `.venv/bin/python -m unittest tests.test_epuby -v` grün.
-- [ ] 2.2 `Library.sync()` erweitern: fehlendes Cover unveränderter Bücher neu extrahieren, bei ersetzten/entfernten Büchern altes unreferenziertes Cover und alten Reader-Cache entfernen; Papierkorb bleibt unberührt. Tests in `tests/test_epuby.py` für Ersetzen, Entfernen, unverändertes Buch mit fehlendem Cover und Papierkorb ergänzen (mit `make_epub`); `.venv/bin/python -m unittest tests.test_epuby -v` grün.
-- [ ] 2.3 Gesamtlauf `.venv/bin/python -m unittest discover -s tests`, `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .` sauber.
+- [x] 2.1 `Library.delete()` um Cache-Bereinigung erweitern: vorherige DB-Zeile lesen, Reader-Cache über alten Schlüssel entfernen, Cover nur entfernen, wenn nach DB-Löschung kein Eintrag mehr darauf verweist; Fehler nur loggen. Tests in `tests/test_epuby.py` für verwaistes Cover + Reader-Cache, gemeinsam referenziertes Cover, Fehlertoleranz und unberührten Papierkorb ergänzen; `.venv/bin/python -m unittest tests.test_epuby -v` grün.
+- [x] 2.2 `Library.sync()` erweitern: fehlendes Cover unveränderter Bücher neu extrahieren, bei ersetzten/entfernten Büchern altes unreferenziertes Cover und alten Reader-Cache entfernen; Papierkorb bleibt unberührt. Tests in `tests/test_epuby.py` für Ersetzen, Entfernen, unverändertes Buch mit fehlendem Cover und Papierkorb ergänzen (mit `make_epub`); `.venv/bin/python -m unittest tests.test_epuby -v` grün.
+- [x] 2.3 Gesamtlauf `.venv/bin/python -m unittest discover -s tests`, `.venv/bin/ruff check .` und `.venv/bin/ruff format --check .` sauber.
 
 ## 3. Framework-freier Wartungskern
 
