@@ -1236,7 +1236,7 @@ class SelectionTest(SelectionBase):
         books = self._books()
         self.view._handle_primary(books["Alpha"])
         event = SimpleNamespace(control=SimpleNamespace(value="Beta"))
-        with mock.patch("epuby.ui.views.library.asyncio.sleep", new=mock.AsyncMock()):
+        with mock.patch("epuby.ui.views.library.importing.asyncio.sleep", new=mock.AsyncMock()):
             asyncio.run(self.view._on_search(event))  # sichtbar: Beta (3 → 1)
         self.assertEqual(self.view.state["selected"], set())
         self.assertIsNone(self.view.state["anchor_id"])
@@ -1366,7 +1366,7 @@ class SelectionTest(SelectionBase):
         books = self._books()
         beta = self.view._items[books["Beta"].id]
         with (
-            mock.patch("epuby.ui.views.library._update") as view_update,
+            mock.patch("epuby.ui.views.library.common._update") as view_update,
             mock.patch("epuby.ui.components.books._update") as item_update,
         ):
             self.view.select_all_visible()
@@ -1375,7 +1375,7 @@ class SelectionTest(SelectionBase):
             self.assertTrue(beta.selected)
             item_update.assert_not_called()
         with (
-            mock.patch("epuby.ui.views.library._update") as view_update,
+            mock.patch("epuby.ui.views.library.common._update") as view_update,
             mock.patch("epuby.ui.components.books._update") as item_update,
         ):
             self.view.clear_selection()
@@ -1402,7 +1402,7 @@ class SelectionTest(SelectionBase):
         books = self._books()
         alpha = self.view._items[books["Alpha"].id]
         with (
-            mock.patch("epuby.ui.views.library._update") as view_update,
+            mock.patch("epuby.ui.views.library.common._update") as view_update,
             mock.patch("epuby.ui.components.books._update") as item_update,
         ):
             self.view._handle_primary(books["Alpha"])
@@ -1416,7 +1416,7 @@ class SelectionTest(SelectionBase):
         # Erneuter Klick nach dem Doppelklick-Fenster ändert nichts.
         self.now += 1.0
         with (
-            mock.patch("epuby.ui.views.library._update") as view_update,
+            mock.patch("epuby.ui.views.library.common._update") as view_update,
             mock.patch("epuby.ui.components.books._update") as item_update,
         ):
             self.view._handle_primary(books["Alpha"])
@@ -1585,7 +1585,7 @@ class SelectionGestureTest(SelectionBase):
         opened = []
         self.view.on_open_detail = opened.append
         self.view._handle_primary(alpha)
-        with mock.patch("epuby.ui.views.library._update") as view_update:
+        with mock.patch("epuby.ui.views.library.common._update") as view_update:
             self.now += 0.2
             self.view._handle_primary(alpha)
             view_update.assert_not_called()
