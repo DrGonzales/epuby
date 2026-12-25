@@ -30,6 +30,7 @@ from epuby.core.window import (
     save_window_size,
 )
 from epuby.ui.components.about import build_about_dialog, version_label
+from epuby.ui.components.maintenance import open_maintenance_dialog
 from epuby.ui.components.shortcuts import build_shortcuts_dialog
 from epuby.ui.components.splash import set_app_icon, show_splash
 from epuby.ui.context import AppContext
@@ -185,99 +186,123 @@ def main(page: ft.Page) -> None:
 
     async def backup_clicked(e) -> None:
         view.reset_modifiers()
-        target = await ctx.file_picker.save_file(
-            dialog_title="Sicherung speichern unter …",
-            file_name=f"epuby-backup-{datetime.now():%Y%m%d-%H%M%S}.zip",
-            initial_directory=str(cfg.export_dir),
-            allowed_extensions=["zip"],
-        )
-        if not target:
+        if not ctx.begin_operation("Sicherung"):
+            ctx.snack("Es läuft bereits eine Datenoperation – bitte warten.")
             return
         try:
-            result = await asyncio.to_thread(create_backup, cfg, Path(target))
-        except Exception as exc:
-            log.exception("Sicherung fehlgeschlagen")
-            ctx.snack(f"Sicherung fehlgeschlagen: {exc}")
-            return
-        size = _format_size(result["size"])
-        ctx.snack(f"Sicherung erstellt: {result['path'].name} ({result['books']} Bücher, {size})")
+            target = await ctx.file_picker.save_file(
+                dialog_title="Sicherung speichern unter …",
+                file_name=f"epuby-backup-{datetime.now():%Y%m%d-%H%M%S}.zip",
+                initial_directory=str(cfg.export_dir),
+                allowed_extensions=["zip"],
+            )
+            if not target:
+                return
+            try:
+                result = await asyncio.to_thread(create_backup, cfg, Path(target))
+            except Exception as exc:
+                log.exception("Sicherung fehlgeschlagen")
+                ctx.snack(f"Sicherung fehlgeschlagen: {exc}")
+                return
+            size = _format_size(result["size"])
+            ctx.snack(
+                f"Sicherung erstellt: {result['path'].name} ({result['books']} Bücher, {size})"
+            )
+        finally:
+            ctx.end_operation()
 
     async def restore_clicked(e) -> None:
         view.reset_modifiers()
-        picked = await ctx.file_picker.pick_files(
-            dialog_title="Sicherung auswählen …",
-            initial_directory=str(cfg.export_dir),
-            allowed_extensions=["zip"],
-            allow_multiple=False,
-        )
-        if not picked or not picked[0].path:
+        if not ctx.begin_operation("Wiederherstellung"):
+            ctx.snack("Es läuft bereits eine Datenoperation – bitte warten.")
             return
-        source = Path(picked[0].path)
+        keep_busy = False
         try:
-            manifest = await asyncio.to_thread(inspect_backup, source)
-        except Exception as exc:
-            log.error("Sicherung nicht lesbar: %s", exc)
-            ctx.snack(f"Keine gültige Sicherung: {exc}")
-            return
+            picked = await ctx.file_picker.pick_files(
+                dialog_title="Sicherung auswählen …",
+                initial_directory=str(cfg.export_dir),
+                allowed_extensions=["zip"],
+                allow_multiple=False,
+            )
+            if not picked or not picked[0].path:
+                return
+            source = Path(picked[0].path)
+            try:
+                manifest = await asyncio.to_thread(inspect_backup, source)
+            except Exception as exc:
+                log.error("Sicherung nicht lesbar: %s", exc)
+                ctx.snack(f"Keine gültige Sicherung: {exc}")
+                return
 
-        def confirm(e2) -> None:
-            page.pop_dialog()
-            page.run_task(do_restore, source)
+            def confirm(e2) -> None:
+                page.pop_dialog()
+                page.run_task(do_restore, source)
 
-        def cancel(e2) -> None:
-            page.pop_dialog()
+            def cancel(e2) -> None:
+                ctx.end_operation()
+                page.pop_dialog()
 
-        dialog = ft.AlertDialog(
-            modal=True,
-            title=ft.Text("Sicherung wiederherstellen?"),
-            content=ft.Column(
-                [
-                    ft.Text(f"Datei: {source.name}"),
-                    ft.Text(f"Erstellt: {_format_backup_time(manifest.get('created_at', '–'))}"),
-                    ft.Text(
-                        f"Bücher: {manifest.get('books', 0)} · "
-                        f"EPUBs: {manifest.get('epubs', 0)} · "
-                        f"Cover: {manifest.get('covers', 0)}"
-                    ),
-                    ft.Text(
-                        "Datenbank, Cover und Archiv werden ersetzt. Die Konfiguration "
-                        "bleibt unverändert. Die App bleibt geöffnet und lädt die "
-                        "Bibliothek neu.",
-                        size=12,
-                        color=ft.Colors.ON_SURFACE_VARIANT,
+            dialog = ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Sicherung wiederherstellen?"),
+                content=ft.Column(
+                    [
+                        ft.Text(f"Datei: {source.name}"),
+                        ft.Text(
+                            f"Erstellt: {_format_backup_time(manifest.get('created_at', '–'))}"
+                        ),
+                        ft.Text(
+                            f"Bücher: {manifest.get('books', 0)} · "
+                            f"EPUBs: {manifest.get('epubs', 0)} · "
+                            f"Cover: {manifest.get('covers', 0)}"
+                        ),
+                        ft.Text(
+                            "Datenbank, Cover und Archiv werden ersetzt. Die Konfiguration "
+                            "bleibt unverändert. Die App bleibt geöffnet und lädt die "
+                            "Bibliothek neu.",
+                            size=12,
+                            color=ft.Colors.ON_SURFACE_VARIANT,
+                        ),
+                    ],
+                    spacing=8,
+                    tight=True,
+                ),
+                actions=[
+                    ft.TextButton("Abbrechen", on_click=cancel),
+                    ft.FilledButton(
+                        "Wiederherstellen",
+                        icon=ft.Icons.RESTORE,
+                        on_click=confirm,
+                        style=ft.ButtonStyle(bgcolor=ft.Colors.ERROR, color=ft.Colors.ON_ERROR),
                     ),
                 ],
-                spacing=8,
-                tight=True,
-            ),
-            actions=[
-                ft.TextButton("Abbrechen", on_click=cancel),
-                ft.FilledButton(
-                    "Wiederherstellen",
-                    icon=ft.Icons.RESTORE,
-                    on_click=confirm,
-                    style=ft.ButtonStyle(bgcolor=ft.Colors.ERROR, color=ft.Colors.ON_ERROR),
-                ),
-            ],
-            actions_alignment=ft.MainAxisAlignment.END,
-        )
-        page.show_dialog(dialog)
+                actions_alignment=ft.MainAxisAlignment.END,
+                data={"esc": cancel},
+            )
+            page.show_dialog(dialog)
+            keep_busy = True
+        finally:
+            if not keep_busy:
+                ctx.end_operation()
 
     async def do_restore(source: Path) -> None:
         ctx.snack("Sicherung wird wiederhergestellt …")
         ctx.lib.close()
         try:
-            result = await asyncio.to_thread(restore_backup, cfg, source)
-        except Exception as exc:
-            log.exception("Wiederherstellung fehlgeschlagen")
+            try:
+                result = await asyncio.to_thread(restore_backup, cfg, source)
+            except Exception as exc:
+                log.exception("Wiederherstellung fehlgeschlagen")
+                reload_library()
+                ctx.snack(f"Wiederherstellung fehlgeschlagen: {exc}")
+                return
             reload_library()
-            ctx.snack(f"Wiederherstellung fehlgeschlagen: {exc}")
-            return
-        reload_library()
-        ctx.snack(
-            f"Wiederhergestellt: {result['books']} Bücher, "
-            f"{result['epubs']} EPUBs, {result['covers']} Cover"
-        )
+            ctx.snack(
+                f"Wiederhergestellt: {result['books']} Bücher, "
+                f"{result['epubs']} EPUBs, {result['covers']} Cover"
+            )
+        finally:
+            ctx.end_operation()
 
     backup_btn = ft.PopupMenuButton(
         icon=ft.Icons.ARCHIVE,
@@ -307,6 +332,16 @@ def main(page: ft.Page) -> None:
     def show_about(e=None) -> None:
         view.reset_modifiers()
         page.show_dialog(build_about_dialog(cfg, page))
+
+    def show_maintenance(e=None) -> None:
+        view.reset_modifiers()
+        open_maintenance_dialog(ctx, on_changed=on_changed)
+
+    maintenance_btn = ft.IconButton(
+        ft.Icons.CLEANING_SERVICES,
+        tooltip="Wartung …",
+        on_click=show_maintenance,
+    )
 
     def show_shortcuts(e=None) -> None:
         if not is_dialog_open(page):
@@ -339,6 +374,7 @@ def main(page: ft.Page) -> None:
         ),
         actions=[
             view.import_btn,
+            maintenance_btn,
             backup_btn,
             theme_btn,
             shortcuts_btn,

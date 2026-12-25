@@ -18,11 +18,26 @@ class AppContext:
     page: ft.Page
     lib: Library
     cfg: Config
+    busy: bool = False
+    busy_label: str = ""
     file_picker: ft.FilePicker = field(init=False)
 
     def __post_init__(self) -> None:
         self.file_picker = ft.FilePicker()
         self.page.services.append(self.file_picker)
+
+    def begin_operation(self, label: str = "") -> bool:
+        """Reserviert das Betriebs-Flag für eine Datenoperation."""
+        if self.busy:
+            return False
+        self.busy = True
+        self.busy_label = label
+        return True
+
+    def end_operation(self) -> None:
+        """Gibt das Betriebs-Flag frei (auch im Fehlerfall aufzurufen)."""
+        self.busy = False
+        self.busy_label = ""
 
     def snack(self, msg: str) -> None:
         self.page.show_dialog(ft.SnackBar(ft.Text(msg), duration=3500))

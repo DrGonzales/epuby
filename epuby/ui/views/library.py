@@ -491,8 +491,18 @@ class LibraryView:
         return str(candidate if candidate.is_dir() else Path.home())
 
     async def _import_clicked(self, e) -> None:
-        """Ordner wählen, EPUBs mit Fortschritt im Worker kopieren, danach indizieren."""
+        """Import mit Betriebs-Flag; parallele Datenoperationen werden abgelehnt."""
         self.reset_modifiers()
+        if not self.ctx.begin_operation("Import"):
+            self.ctx.snack("Es läuft bereits eine Datenoperation – bitte warten.")
+            return
+        try:
+            await self._import_flow()
+        finally:
+            self.ctx.end_operation()
+
+    async def _import_flow(self) -> None:
+        """Ordner wählen, EPUBs mit Fortschritt im Worker kopieren, danach indizieren."""
         page = self.ctx.page
         source = await self.ctx.file_picker.get_directory_path(
             dialog_title="EPUB-Ordner wählen",

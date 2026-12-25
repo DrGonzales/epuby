@@ -134,6 +134,7 @@ class UiSmokeTest(unittest.TestCase):
         import epuby.ui.components.books as books
         import epuby.ui.components.collections as collections
         import epuby.ui.components.context_menu as context_menu
+        import epuby.ui.components.maintenance as maintenance
         import epuby.ui.components.shortcuts as shortcut_dialog
         import epuby.ui.context as context
         import epuby.ui.pagination as pagination
@@ -154,6 +155,7 @@ class UiSmokeTest(unittest.TestCase):
         self.assertTrue(callable(collections.open_manage_collections_dialog))
         self.assertTrue(callable(books.book_card))
         self.assertTrue(callable(shortcut_dialog.build_shortcuts_dialog))
+        self.assertTrue(callable(maintenance.open_maintenance_dialog))
         self.assertTrue(callable(shortcuts.matches))
         self.assertTrue(callable(pagination.page_count))
         self.assertIsNotNone(theme.SEED)
@@ -299,10 +301,9 @@ class ReaderViewTest(unittest.TestCase):
             coro.close()
 
     def setUp(self):
-        from test_epuby import make_epub
-
         from epuby.core.config import Config
         from epuby.core.library import Library
+        from tests.test_epuby import make_epub
 
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
@@ -606,7 +607,7 @@ class ReaderViewTest(unittest.TestCase):
     def _two_chapter_book(self):
         import zipfile
 
-        from test_epuby import CONTAINER
+        from tests.test_epuby import CONTAINER
 
         path = self.cfg.archive_dir / "mehr.epub"
         opf = """<?xml version="1.0"?>
@@ -1713,12 +1714,11 @@ class UiLibraryBase(unittest.TestCase):
             return str(self.target) if self.target else None
 
     def setUp(self):
-        from test_epuby import make_epub
-
         from epuby.core.config import Config
         from epuby.core.library import Library
         from epuby.ui.context import AppContext
         from epuby.ui.views.library import LibraryView
+        from tests.test_epuby import make_epub
 
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
@@ -1956,7 +1956,7 @@ class ImportUiTest(UiLibraryBase):
         return source
 
     def test_picker_and_import(self):
-        from test_epuby import make_epub
+        from tests.test_epuby import make_epub
 
         source = self._source()
         make_epub(source / "a.epub", title="Neues Buch")
@@ -1974,6 +1974,35 @@ class ImportUiTest(UiLibraryBase):
         self.assertIn("2 importiert, 0 Dubletten", self._snack_texts()[-1])
         self.assertIn("2 importiert", self.view.status.value)
         self.assertFalse(self.view.import_btn.disabled)
+        self.assertFalse(self.ctx.busy)
+        self.assertEqual(self.ctx.busy_label, "")
+
+    def test_import_rejected_while_other_operation_busy(self):
+        source = self._source()
+        (source / "a.epub").write_bytes(b"epub")
+        self.ctx.file_picker = self.StubPicker(source)
+        self.assertTrue(self.ctx.begin_operation("Wartung"))
+
+        asyncio.run(self.view._import_clicked(None))
+
+        self.assertEqual(self.ctx.file_picker.calls, [])
+        self.assertEqual(self.lib.repo.count(), 3)
+        self.assertTrue(self.ctx.busy)
+        self.assertEqual(self.ctx.busy_label, "Wartung")
+        self.assertIn("bereits eine Datenoperation", self._snack_texts()[-1])
+        self.ctx.end_operation()
+        self.assertFalse(self.ctx.busy)
+
+    def test_import_releases_busy_flag_after_error(self):
+        from unittest import mock
+
+        source = self._source()
+        (source / "a.epub").write_bytes(b"epub")
+        self.ctx.file_picker = self.StubPicker(source)
+        with mock.patch.object(self.lib, "import_books", side_effect=OSError("kaputt")):
+            asyncio.run(self.view._import_clicked(None))
+        self.assertFalse(self.ctx.busy)
+        self.assertIn("Import fehlgeschlagen", self._snack_texts()[-1])
 
     def test_cancel_changes_nothing(self):
         self.ctx.file_picker = self.StubPicker(None)
@@ -1992,7 +2021,7 @@ class ImportUiTest(UiLibraryBase):
         self.assertIn("0 importiert, 1 Dubletten", self._snack_texts()[-1])
 
     def test_broken_file_reported(self):
-        from test_epuby import make_epub
+        from tests.test_epuby import make_epub
 
         source = self._source()
         make_epub(source / "gut.epub", title="Gutes Buch")
@@ -2013,7 +2042,7 @@ class ImportUiTest(UiLibraryBase):
         self.assertIn("Keine EPUB-Dateien", self._snack_texts()[-1])
 
     def test_result_dialog_lists_entries(self):
-        from test_epuby import make_epub
+        from tests.test_epuby import make_epub
 
         source = self._source()
         make_epub(source / "a.epub", title="A")
@@ -2057,7 +2086,7 @@ class ImportUiTest(UiLibraryBase):
         self.assertIn("Import abgeschlossen", _all_texts(alerts[0]))
 
     def test_save_log_writes_csv_via_picker(self):
-        from test_epuby import make_epub
+        from tests.test_epuby import make_epub
 
         source = self._source()
         make_epub(source / "a.epub", title="A")
@@ -3567,6 +3596,275 @@ class AboutDialogTest(unittest.TestCase):
         handler = build_library_keyboard_handler(self.page, lambda: None)
         handler(_key_event("Escape"))
         self.assertEqual(self.page.dialogs, [])
+
+
+class MaintenanceDialogTest(UiLibraryBase):
+    """Wartungsdialog headless: Vorschau, Bestätigung, Lauf und Bericht."""
+
+    def _open(self, **kwargs):
+        from epuby.ui.components.maintenance import open_maintenance_dialog
+
+        self.changed = []
+        dialog = open_maintenance_dialog(self.ctx, lambda: self.changed.append(True), **kwargs)
+        self.assertIsNotNone(dialog)
+        return dialog
+
+    def _checkboxes(self, dialog):
+        import flet as ft
+
+        return [c for c in _all_controls(dialog) if isinstance(c, ft.Checkbox)]
+
+    def _by_label(self, dialog):
+        return {cb.label: cb for cb in self._checkboxes(dialog)}
+
+    def _prepare_findings(self):
+        book = self.lib.books()[0]
+        waise = self.cfg.db_dir / "covers" / "waise.png"
+        waise.write_bytes(b"12345")
+        cache = self.cfg.db_dir / "reader" / "alter_cache"
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / "x.bin").write_bytes(b"123456")
+        cover = self.cfg.db_dir / book.cover_src
+        cover.unlink()
+        trash = self.archive / ".trash"
+        trash.mkdir(exist_ok=True)
+        (trash / "alt.epub").write_bytes(b"abc")
+        kaputt = self.archive / "kaputt.epub"
+        kaputt.write_bytes(b"defekt")
+        self.lib.repo.upsert_book({"title": "Fehlt", "file_path": "weg.epub", "cover_path": ""})
+        from tests.test_epuby import make_epub
+
+        make_epub(self.archive / "neu.epub", title="Neu")
+        return book, cover, cache
+
+    def test_clean_library_shows_ok_without_run_button(self):
+        import flet as ft
+
+        dialog = self._open()
+
+        texts = _all_texts(dialog)
+        self.assertIn("Wartung …", texts)
+        self.assertTrue(any("in Ordnung" in t for t in texts))
+        self.assertIsInstance(_find_button(dialog, "Schließen"), ft.TextButton)
+        with self.assertRaises(AssertionError):
+            _find_button(dialog, "Ausführen")
+        self.assertEqual(self.page.dialogs, [dialog])
+
+    def test_preview_lists_categories_and_safe_defaults(self):
+        book, cover, cache = self._prepare_findings()
+
+        dialog = self._open()
+
+        boxes = self._by_label(dialog)
+        texts = "\n".join([*_all_texts(dialog), *boxes])
+        self.assertIn("Verwaiste Cover entfernen", texts)
+        self.assertIn("Veraltete Reader-Caches entfernen", texts)
+        self.assertIn("Fehlende Cover neu erzeugen", texts)
+        self.assertIn("Abgleich zwischen Datenbank und Archiv", texts)
+        self.assertIn("Papierkorb endgültig leeren", texts)
+        self.assertIn("Defekte EPUBs in den Papierkorb verschieben", texts)
+        self.assertIn("Fehlende Archivdatei: weg.epub", texts)
+        self.assertIn("Unindiziertes EPUB: ", texts)
+        self.assertIn("Defektes EPUB: kaputt.epub", texts)
+        self.assertIn("File is not a zip file", texts)
+        self.assertTrue(boxes["Verwaiste Cover entfernen"].value)
+        self.assertTrue(boxes["Veraltete Reader-Caches entfernen"].value)
+        self.assertTrue(boxes["Fehlende Cover neu erzeugen"].value)
+        self.assertTrue(boxes["Abgleich zwischen Datenbank und Archiv"].value)
+        self.assertFalse(boxes["Papierkorb endgültig leeren"].value)
+        self.assertFalse(boxes["Defekte EPUBs in den Papierkorb verschieben"].value)
+        self.assertFalse(_find_button(dialog, "Ausführen").disabled)
+        # Vorschau hat nichts verändert.
+        self.assertTrue((self.cfg.db_dir / "covers" / "waise.png").exists())
+        self.assertTrue(cache.exists())
+        self.assertFalse(cover.exists())
+
+    def test_default_run_fixes_safe_items_and_keeps_trash_and_invalid(self):
+        book, cover, cache = self._prepare_findings()
+        kaputt = self.archive / "kaputt.epub"
+
+        dialog = self._open()
+        _find_button(dialog, "Ausführen").on_click(None)
+
+        self.assertTrue(cover.exists())
+        self.assertFalse((self.cfg.db_dir / "covers" / "waise.png").exists())
+        self.assertFalse(cache.exists())
+        self.assertTrue((self.archive / ".trash" / "alt.epub").exists())
+        self.assertTrue(kaputt.exists())
+        self.assertEqual(self.changed, [True])
+        self.assertFalse(self.ctx.busy)
+        texts = "\n".join(_all_texts(dialog))
+        self.assertIn("Verwaiste Cover entfernt: 1", texts)
+        self.assertIn("Veraltete Reader-Caches entfernt: 1", texts)
+        self.assertIn("Fehlende Cover neu erzeugt: 1", texts)
+        self.assertIn("Insgesamt freigegeben", texts)
+        self.assertIsNotNone(dialog.data)
+        self.assertNotEqual(dialog.data.get("esc", None), False)
+
+    def test_trash_requires_extra_confirmation_and_cancel_changes_nothing(self):
+        trash = self.archive / ".trash"
+        trash.mkdir()
+        old = trash / "alt.epub"
+        old.write_bytes(b"12345")
+
+        dialog = self._open()
+        boxes = self._by_label(dialog)
+        run_btn = _find_button(dialog, "Ausführen")
+        for box in boxes.values():
+            if box.value:
+                box.value = False
+                box.on_change(None)
+        self.assertTrue(run_btn.disabled)
+
+        boxes["Papierkorb endgültig leeren"].value = True
+        boxes["Papierkorb endgültig leeren"].on_change(None)
+        self.assertFalse(run_btn.disabled)
+        run_btn.on_click(None)
+
+        confirm = self.page.dialogs[-1]
+        self.assertIsNot(confirm, dialog)
+        self.assertIn("Wartung bestätigen", _all_texts(confirm))
+        self.assertIn("endgültig", "\n".join(_all_texts(confirm)))
+        _find_button(confirm, "Abbrechen").on_click(None)
+        self.assertEqual(self.page.dialogs, [dialog])
+        self.assertTrue(old.exists())
+        self.assertFalse(self.ctx.busy)
+
+        run_btn.on_click(None)
+        confirm = self.page.dialogs[-1]
+        _find_button(confirm, "Fortfahren").on_click(None)
+
+        self.assertFalse(old.exists())
+        self.assertTrue(trash.is_dir())
+        self.assertEqual(self.page.dialogs, [dialog])
+        self.assertFalse(self.ctx.busy)
+        self.assertIn("Papierkorb geleert: 1 Dateien", "\n".join(_all_texts(dialog)))
+
+    def test_invalid_epub_confirmation_moves_to_trash_and_removes_db_row(self):
+        kaputt = self.archive / "kaputt.epub"
+        kaputt.write_bytes(b"defekt")
+        self.lib.repo.upsert_book({"title": "Kaputt", "file_path": "kaputt.epub", "cover_path": ""})
+
+        dialog = self._open()
+        boxes = self._by_label(dialog)
+        for box in boxes.values():
+            if box.value:
+                box.value = False
+                box.on_change(None)
+        boxes["Defekte EPUBs in den Papierkorb verschieben"].value = True
+        boxes["Defekte EPUBs in den Papierkorb verschieben"].on_change(None)
+        _find_button(dialog, "Ausführen").on_click(None)
+
+        confirm = self.page.dialogs[-1]
+        self.assertIn("Defekte EPUBs", "\n".join(_all_texts(confirm)))
+        _find_button(confirm, "Fortfahren").on_click(None)
+
+        moved = self.archive / ".trash" / "kaputt.epub"
+        self.assertFalse(kaputt.exists())
+        self.assertEqual(moved.read_bytes(), b"defekt")
+        self.assertIsNone(
+            next(
+                (r for r in self.lib.repo.all_books() if r["file_path"] == "kaputt.epub"),
+                None,
+            )
+        )
+        self.assertEqual(self.changed, [True])
+        self.assertTrue(
+            any(
+                t.startswith("Defekte EPUBs in den Papierkorb verschoben: 1")
+                for t in _all_texts(dialog)
+            )
+        )
+
+    def test_busy_operation_blocks_open_and_start(self):
+        cover = self.cfg.db_dir / "covers" / "waise.png"
+        cover.write_bytes(b"123")
+        self.assertTrue(self.ctx.begin_operation("Import"))
+        from epuby.ui.components.maintenance import open_maintenance_dialog
+
+        self.assertIsNone(open_maintenance_dialog(self.ctx))
+        self.assertIn("bereits eine Datenoperation", self._snack_texts()[-1])
+        self.ctx.end_operation()
+
+        dialog = self._open()
+        self.assertTrue(self.ctx.begin_operation("Import"))
+        _find_button(dialog, "Ausführen").on_click(None)
+        self.assertTrue(cover.exists())
+        self.assertTrue(self.ctx.busy)
+        self.assertEqual(self.ctx.busy_label, "Import")
+        self.assertIn("bereits eine Datenoperation", self._snack_texts()[-1])
+        self.ctx.end_operation()
+
+    def test_run_error_is_reported_and_busy_flag_cleared(self):
+        cover = self.cfg.db_dir / "covers" / "waise.png"
+        cover.write_bytes(b"123")
+
+        def failing_run(archive_dir, data_dir, options):
+            raise RuntimeError("kaputt")
+
+        dialog = self._open(run_fn=failing_run)
+        _find_button(dialog, "Ausführen").on_click(None)
+
+        self.assertTrue(cover.exists())
+        self.assertFalse(self.ctx.busy)
+        self.assertEqual(self.changed, [])
+        texts = "\n".join(_all_texts(dialog))
+        self.assertIn("Fehler (1):", texts)
+        self.assertIn("Wartung fehlgeschlagen: kaputt", texts)
+
+    def test_result_builder_and_options_helpers(self):
+        from epuby.core.maintenance import (
+            InvalidEpub,
+            MaintenanceFile,
+            MaintenanceResult,
+            MaintenanceScan,
+            MissingArchive,
+            MissingCover,
+        )
+        from epuby.ui.components.maintenance import (
+            available_categories,
+            default_selection,
+            format_size,
+            needs_extra_confirmation,
+            options_from_selection,
+            result_lines,
+        )
+
+        scan = MaintenanceScan(
+            orphan_covers=[MaintenanceFile("covers/x.png", Path("x"), 2000)],
+            invalid_epubs=[InvalidEpub("kaputt.epub", Path("k"), 3, "zip")],
+            missing_archive=[MissingArchive(1, "Titel", "weg.epub")],
+            missing_covers=[MissingCover(2, "Titel 2", "b.epub", "covers/y.png")],
+        )
+        available = available_categories(scan)
+        self.assertEqual(available, {"orphan_covers", "missing_covers", "sync", "trash_invalid"})
+        defaults = default_selection(scan)
+        self.assertTrue(defaults["orphan_covers"])
+        self.assertTrue(defaults["missing_covers"])
+        self.assertTrue(defaults["sync"])
+        self.assertFalse(defaults["empty_trash"])
+        self.assertFalse(defaults["trash_invalid"])
+        options = options_from_selection(defaults)
+        self.assertFalse(needs_extra_confirmation(options))
+        options.trash_invalid = True
+        self.assertTrue(needs_extra_confirmation(options))
+        self.assertEqual(format_size(2000), "2 KB")
+        self.assertEqual(format_size(2_000_000), "2.0 MB")
+
+        result = MaintenanceResult(
+            orphan_covers_removed=1,
+            orphan_cover_bytes=2000,
+            covers_repaired=2,
+            sync={"added": 1, "updated": 0, "removed": 0, "unchanged": 3, "failed": 1},
+            errors=["Cover für „X“ erzeugen fehlgeschlagen: b.epub (kaputt)"],
+        )
+        lines = result_lines(result)
+        joined = "\n".join(lines)
+        self.assertIn("Verwaiste Cover entfernt: 1 (2 KB)", joined)
+        self.assertIn("Fehlende Cover neu erzeugt: 2", joined)
+        self.assertIn("Abgleich: 1 neu", joined)
+        self.assertIn("1 fehlgeschlagen", joined)
+        self.assertIn("Insgesamt freigegeben: 2 KB", joined)
 
 
 if __name__ == "__main__":
