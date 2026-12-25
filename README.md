@@ -80,6 +80,14 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
   exportiert hast, steht in der Detailansicht.
 - **Sicher löschen:** Gelöschte Bücher wandern in einen Papierkorb und lassen
   sich von dort wiederherstellen – es geht also nichts versehentlich verloren.
+- **Aufräumen & warten:** Über „Wartung …“ in der AppBar prüfst du die
+  Bibliothek ohne Änderungen auf Dateileichen und Abweichungen: verwaiste
+  Cover, veraltete Reader-Caches, fehlende Cover, Papierkorb-Dateien sowie
+  fehlende, unindizierte oder defekte EPUBs – jeweils mit Anzahl und Größe.
+  Die sichere Standardauswahl entfernt verwaiste Cover und Reader-Caches,
+  erzeugt fehlende Cover neu und gleicht DB und Archiv ab; Papierkorb leeren
+  und defekte EPUBs verschieben sind aus und brauchen eine zusätzliche
+  Bestätigung.
 - **Sichern & wiederherstellen:** Mit einem Klick (oder per Kommandozeile)
   sicherst du deine ganze Bibliothek als ZIP-Datei und stellst sie bei Bedarf
   wieder her. Vor dem Wiederherstellen fragt die App zur Sicherheit nach.
@@ -232,6 +240,42 @@ epuby -restore ~/epuby/backup.zip          # App vorher schließen
 Die Sicherung lässt sich gefahrlos bei laufender App erstellen; für den
 Restore per CLI muss die App beendet sein (Windows-Dateisperren).
 
+### Wartung
+
+Die AppBar-Schaltfläche „Wartung …“ prüft zuerst ohne Dateiänderung die
+Bibliothek und zeigt eine Vorschau:
+
+| Kategorie | Inhalt |
+|---|---|
+| Verwaiste Cover | Dateien unter `covers/`, auf die kein Datenbankeintrag mehr verweist |
+| Veraltete Reader-Caches | Ordner unter `reader/`, deren Schlüssel zu keiner Archiv-EPUB passt |
+| Fehlende Cover | Bücher, deren referenzierte Cover-Datei fehlt |
+| Abgleich | fehlende Archivdateien und unindizierte EPUBs; Details mit Titel bzw. Dateiname |
+| Papierkorb | Dateien unter `.trash/` inklusive Anzahl der EPUBs |
+| Defekte EPUBs | nicht indexierbare Archiv-EPUBs samt Grund |
+
+Jede Kategorie zeigt Anzahl und Größe und ist per Checkbox wählbar; fehlen
+Einträge, ist sie deaktiviert. Standardmäßig ausgewählt sind das Entfernen
+verwaister Cover, das Entfernen veralteter Reader-Caches, das Neuerzeugen
+fehlender Cover und der Abgleich zwischen Datenbank und Archiv. **Papierkorb
+endgültig leeren** und **defekte EPUBs in den Papierkorb verschieben** sind
+standardmäßig aus und verlangen vor der Ausführung eine zusätzliche
+Bestätigung. Das Leeren des Papierkorbs ist endgültig – die Dateien sind danach
+nicht wiederherstellbar; der Ordner `.trash/` bleibt bestehen. Defekte EPUBs
+werden nie direkt gelöscht, sondern kollisionssicher in `.trash/` verschoben und
+ihr DB-Eintrag wird entfernt. Der Abgleich entspricht dem Sync beim Start:
+fehlende Archivdateien verschwinden aus der DB, neue oder geänderte EPUBs
+werden eingelesen; defekte Dateien werden dabei nur gemeldet.
+
+Nach dem Lauf zeigt derselbe Dialog einen Bericht mit Anzahl und freigegebenen
+Bytes je Kategorie sowie Fehlern einzelner Einträge; die übrigen Einträge
+werden trotzdem bearbeitet. Die Wartung ändert keine EPUB-Inhalte, Exporte oder
+Backup-Dateien, arbeitet nur innerhalb der konfigurierten Ordner und folgt
+keinen Symlinks. Beim App-Start sowie durch Löschen und Sync wird der
+Papierkorb nie automatisch geleert. Während einer laufenden Datenoperation
+(Import, Sicherung/Wiederherstellung, Wartung) lehnt die App einen parallelen
+Start ab.
+
 ## Wie kann es geklont und selbst gebaut werden?
 
 ```bash
@@ -241,7 +285,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # inkl. ruff (Lint/Format)
 
-python -m unittest discover -s tests   # Tests (262)
+python -m unittest discover -s tests   # Tests (383)
 ruff check .                     # Lint
 ruff format --check .            # Format-Check
 
@@ -402,6 +446,20 @@ einmal mit `epuby` prüfen:
     (`Strg+Links/Rechts`) berechnen den Umbruch neu und halten die Seite
     lesbar. Schließen und erneutes Öffnen stellt Kapitel und Seite wieder her;
     im Zen-Modus (`F11`) blättern und die Klick-Zonen funktionieren ebenfalls.
+20. **Wartung:** AppBar „Wartung …“ → Ladeanzeige, dann Vorschau. Sind
+    Dateileichen vorhanden, zeigt der Dialog die Kategorien mit Anzahl/Größe,
+    Details bei fehlenden Archivdateien/Defekten und standardmäßig deaktivierte
+    Checkboxen für Papierkorb und defekte EPUBs; „Abbrechen“ verändert nichts.
+    „Ausführen“ mit Standardauswahl entfernt nur verwaiste Cover und alte
+    Reader-Caches, erzeugt fehlende Cover neu und lässt `.trash/` sowie defekte
+    EPUBs unverändert; der Bericht nennt Zähler, Bytes und ggf. Fehler. Ein
+    zweiter Aufruf zeigt nur noch nicht ausgewählte Einträge bzw. meldet „in
+    Ordnung“. Papierkorb-Leerung oder defekte EPUBs auswählen → zusätzlich
+    „Wartung bestätigen“ mit roter Warnung; „Abbrechen“ lässt alles unverändert,
+    „Fortfahren“ leert den Papierkorb endgültig (`.trash/` bleibt) bzw.
+    verschiebt defekte EPUBs kollisionssicher dorthin und entfernt ihren
+    DB-Eintrag. Während des Laufs lässt sich der Dialog nicht per `Esc`
+    schließen, und ein Doppelklick startet keinen zweiten Lauf.
 
 ### Build-&-Release-Checkliste
 
@@ -434,8 +492,9 @@ Tests, größere als eigenes Todo/Change.
 Spec-getriebene Entwicklung mit [OpenSpec](https://openspec.dev) (CLI ≥ 2.4,
 `npm install -g @fission-ai/openspec`):
 
-- `openspec/specs/` – Baseline-Specs des Ist-Zustands (14 Fähigkeiten, z. B.
-  `library-sync`, `export`, `reader`, `release`, `ci`, `keyboard-shortcuts`, `window-state`); Anforderungen mit WHEN/THEN-Szenarien.
+- `openspec/specs/` – Baseline-Specs des Ist-Zustands (16 Fähigkeiten, z. B.
+  `library-sync`, `export`, `reader`, `release`, `ci`, `keyboard-shortcuts`,
+  `window-state`, `maintenance`); Anforderungen mit WHEN/THEN-Szenarien.
 - `openspec/changes/` – geplante Änderungen als Proposal + Spec-Deltas + Design +
   Tasks; fertig implementierte Changes werden archiviert und mergen ihre Deltas
   in die Specs.
@@ -444,7 +503,7 @@ Spec-getriebene Entwicklung mit [OpenSpec](https://openspec.dev) (CLI ≥ 2.4,
   `/openspec-apply-change`, `/openspec-archive-change` u. a.
 - Nützlich: `openspec view` (Dashboard), `openspec list`, `openspec validate --all`.
 
-Alle bisherigen Changes sind implementiert und archiviert (u. a. Mehrfachauswahl/Massen-Export, Facetten-Zähler, Ordnerimport, Reader-Komfort/Zen, Sprachgruppierung, Autor:innen-Verwaltung, Tag-Releases, Tastenkürzel, Feedback & Stabilität); die Deltas sind in den Baseline-Specs (14 Fähigkeiten).
+Alle bisherigen Changes sind implementiert und archiviert (u. a. Mehrfachauswahl/Massen-Export, Facetten-Zähler, Ordnerimport, Reader-Komfort/Zen, Sprachgruppierung, Autor:innen-Verwaltung, Tag-Releases, Tastenkürzel, Feedback & Stabilität, Sammlungen, Seitenblättern, Wartung); die Deltas sind in den Baseline-Specs (16 Fähigkeiten).
 
 ### Commit-Konvention (Git)
 

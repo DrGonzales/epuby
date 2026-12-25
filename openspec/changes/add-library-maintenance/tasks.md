@@ -25,9 +25,9 @@
 
 ## 5. Dokumentation und Abschluss
 
-- [ ] 5.1 `README.md` um den Wartungsdialog (AppBar, Kategorien, Standardauswahl, Zusatzbestätigung, Papierkorb-Warnung, Bericht) und einen manuellen GUI-Prüfpunkt ergänzen; Sichtprüfung der Abschnitte und `.venv/bin/ruff format --check .` sauber.
-- [ ] 5.2 `KONZEPT.md` (Umsetzungsstand, Entscheidung zu Wartung/Dateileichen, OpenSpec-Historie) und `todos.md` (Todo 25 abhaken mit Change-Verweis) fortschreiben; Sichtprüfung per `git diff` und sicherstellen, dass keine persönlichen Daten committet werden.
-- [ ] 5.3 Abschlussprüfung: `.venv/bin/python -m unittest discover -s tests`, `.venv/bin/ruff check .`, `.venv/bin/ruff format --check .` und `openspec validate add-library-maintenance --strict` sauber.
+- [x] 5.1 `README.md` um den Wartungsdialog (AppBar, Kategorien, Standardauswahl, Zusatzbestätigung, Papierkorb-Warnung, Bericht) und einen manuellen GUI-Prüfpunkt ergänzen; Sichtprüfung der Abschnitte und `.venv/bin/ruff format --check .` sauber.
+- [x] 5.2 `KONZEPT.md` (Umsetzungsstand, Entscheidung zu Wartung/Dateileichen, OpenSpec-Historie) und `todos.md` (Todo 25 abhaken mit Change-Verweis) fortschreiben; Sichtprüfung per `git diff` und sicherstellen, dass keine persönlichen Daten committet werden.
+- [x] 5.3 Abschlussprüfung: `.venv/bin/python -m unittest discover -s tests`, `.venv/bin/ruff check .`, `.venv/bin/ruff format --check .` und `openspec validate add-library-maintenance --strict` sauber.
 
 ## Workflow follow-up
 
