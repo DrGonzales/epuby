@@ -440,7 +440,7 @@ class MaintenanceActionsTest(unittest.TestCase):
                 raise OSError("keine Rechte")
             return real_rmtree(path, *args, **kwargs)
 
-        with mock.patch("epuby.core.maintenance.shutil.rmtree", side_effect=failing_rmtree):
+        with mock.patch("epuby.core.maintenance.actions.shutil.rmtree", side_effect=failing_rmtree):
             result = run_maintenance(
                 self.archive,
                 self.data,
