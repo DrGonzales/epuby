@@ -17,6 +17,7 @@ from bs4 import BeautifulSoup
 from markdownify import markdownify
 
 from epuby.core.epub import NS, find_opf
+from epuby.core.storage import reader_cache_key
 
 XHTML_NS = "http://www.w3.org/1999/xhtml"
 EPUB_NS = "http://www.idpf.org/2007/ops"
@@ -93,8 +94,7 @@ class EpubReader:
                     ch.title = toc[ch.href]
 
         # Einmalig extrahieren; Key enthält Größe/mtime, damit Änderungen neu laden
-        st = self.epub_path.stat()
-        key = re.sub(r"\W+", "_", self.epub_path.stem)[:60] + f"_{st.st_size}_{int(st.st_mtime)}"
+        key = reader_cache_key(self.epub_path)
         self.extract_dir = Path(cache_root) / "reader" / key
         self.asset_prefix = f"reader/{key}"
         if not self.extract_dir.exists():

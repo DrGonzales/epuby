@@ -20,11 +20,14 @@ from epuby.core.authors import append_authors, dedupe_authors, updated_author_so
 from epuby.core.config import Config, load_config
 from epuby.core.epub import extract_cover, image_extension, read_metadata
 from epuby.core.naming import build_filename
+from epuby.core.storage import cover_rel_path, unique_path
 from epuby.db.repository import Repository
 
 log = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+_unique_path = unique_path
 
 
 def sha256_of(path: Path) -> str:
@@ -33,18 +36,6 @@ def sha256_of(path: Path) -> str:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
-
-
-def _unique_path(target: Path) -> Path:
-    """Hängt bei Namenskollisionen eine Nummer an: name (2).epub."""
-    if not target.exists():
-        return target
-    i = 2
-    while True:
-        cand = target.with_name(f"{target.stem} ({i}){target.suffix}")
-        if not cand.exists():
-            return cand
-        i += 1
 
 
 def import_csv(result: dict) -> str:
@@ -193,7 +184,7 @@ class Library:
         cover = extract_cover(epub_path)
         if not cover:
             return ""
-        rel = f"covers/{file_hash[:16]}{image_extension(cover)}"
+        rel = cover_rel_path(file_hash, image_extension(cover))
         target = self.data_dir / rel
         if not target.exists():
             target.write_bytes(cover)
