@@ -800,6 +800,7 @@ class LibraryTest(unittest.TestCase):
         stats = self.lib.sync()
 
         self.assertEqual(stats["unchanged"], 2)
+        self.assertEqual(stats["covers_repaired"], 1)
         self.assertTrue(cover.exists())
         self.assertTrue(self.lib.get(book.id).has_cover)
         self.assertEqual((self.data / self.lib.get(book.id).cover_src).read_bytes(), PNG_1PX)

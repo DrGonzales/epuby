@@ -130,7 +130,14 @@ class Library:
         Schnellprüfung über Größe + mtime; SHA-256 nur bei Verdacht auf Änderung.
         Manuelle Felder (series, tags, rating, sort_title) bleiben erhalten.
         """
-        stats = {"added": 0, "updated": 0, "removed": 0, "unchanged": 0, "failed": 0}
+        stats = {
+            "added": 0,
+            "updated": 0,
+            "removed": 0,
+            "unchanged": 0,
+            "failed": 0,
+            "covers_repaired": 0,
+        }
         existing = {b["file_path"]: b for b in self.repo.all_books()}
         seen = set()
 
@@ -147,7 +154,9 @@ class Library:
                         cover_rel = self._cache_cover(p, old.get("file_hash") or sha256_of(p))
                         if cover_rel and cover_rel != old["cover_path"]:
                             self.repo.update_book(old["id"], cover_path=cover_rel)
-                        elif not cover_rel:
+                        if cover_rel:
+                            stats["covers_repaired"] += 1
+                        else:
                             log.warning("Fehlendes Cover nicht erzeugbar: %s", p.name)
                     except Exception:
                         log.exception("Cover-Reparatur fehlgeschlagen: %s", p.name)
@@ -211,6 +220,8 @@ class Library:
             return None
         target = self.data_dir / rel
         try:
+            if self.covers_dir.is_symlink():
+                return None
             root = self.covers_dir.resolve()
             parent = target.parent.resolve()
             if parent != root and root not in parent.parents:
@@ -242,7 +253,10 @@ class Library:
         if not rel_path or file_size is None or file_mtime is None:
             return
         key = reader_cache_key(Path(rel_path), size=int(file_size), mtime=float(file_mtime))
-        root = (self.data_dir / "reader").resolve()
+        reader_root = self.data_dir / "reader"
+        if reader_root.is_symlink():
+            return
+        root = reader_root.resolve()
         target = root / key
         if not target.exists() and not target.is_symlink():
             return
@@ -503,6 +517,10 @@ class Library:
         """
         row = self.repo.get_book(book.id)
         trash = self.archive_dir / ".trash"
+        if trash.is_symlink():
+            raise OSError("Papierkorb ist ein Symlink")
+        if trash.exists() and not trash.is_dir():
+            raise OSError("Papierkorb ist kein Ordner")
         trash.mkdir(parents=True, exist_ok=True)
         target = unique_path(trash / book.path.name)
         if book.path.exists():
