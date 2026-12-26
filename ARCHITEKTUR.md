@@ -139,13 +139,13 @@ Große Module sind als Pakete mit schmalen, fachlich kohäsiven Dateien organisi
 Die `__init__.py` erhalten die öffentlichen Symbole und Re-Exports stabil:
 
 - `ui/app/` – `application.py` (Fenster/Theme/AppBar), `cli.py` (Start & `-backup`/`-restore`), `backup.py` (Sicherungsaktionen), `keyboard.py`, `window.py`, `formatting.py`
-- `ui/views/library/` – `view.py` (Fassade), `layout.py`, `selection.py`, `importing.py`, `actions.py`, `common.py`
+- `ui/views/library/` – `view.py` (Fassade), `layout.py`, `selection.py`, `importing.py`, `common.py`, `actions/` (Export, Verwaltung, Bearbeitung, Löschen)
 - `ui/views/reader/` – `view.py` (Fassade), `layout.py`, `appearance.py`, `zen.py`, `reading.py`, `styles.py`, `constants.py`, `external.py`, `common.py`
 - `ui/views/detail/` – `view.py` (Ablauf), `form.py` (Formularbausteine), `formatting.py`
-- `ui/components/maintenance/` – `flow.py` (Dialogablauf), `categories.py`, `text.py`, `dialogs.py`
+- `ui/components/maintenance/` – `flow.py` (Dialogablauf), `preview.py` (Vorschau), `report.py` (Bericht), `categories.py`, `text.py`, `dialogs.py`
 - `ui/components/collections/` – `assign.py`, `manage.py`, `helpers.py`
 - `ui/shortcuts/` – `keys.py` (Normalisierung/Matching), `dialogs.py` (Dialogschutz), `definitions.py` (Keymaps)
-- `core/library/` – `service.py`, `book.py`, `importing.py`, `exporting.py`, `sync.py`, `cache.py`
+- `core/library/` – `service.py` (Fassade), `edits.py`, `book.py`, `importing.py`, `exporting.py`, `sync.py`, `cache.py`
 - `core/maintenance/` – `models.py`, `fs.py`, `scan.py` (read-only), `actions.py`, `runner.py`
 - `core/backup/` – `models.py`, `manifest.py`, `archive.py`, `restore.py`
 - `db/repository/` – `base.py`, `codec.py`, `service.py` und fachliche Mixins `books.py`, `collections.py`, `search.py`, `settings.py`
