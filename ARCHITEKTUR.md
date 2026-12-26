@@ -18,28 +18,28 @@ Papierkorb `.trash/` · Daten und Konfiguration liegen außerhalb der Binary.
 ```mermaid
 flowchart TB
     subgraph Entry["Einstieg"]
-        START["epuby / python epuby.py / python -m epuby<br/>epuby/__main__.py → ui/app.py:run()"]
+        START["epuby / python epuby.py / python -m epuby<br/>epuby/__main__.py → ui/app/cli.py:run()"]
     end
 
     subgraph UI["UI-Schicht · Flet 1.1.4 (framework-abhängig)"]
-        APP["ui/app.py<br/>Fenster, Theme, AppBar, Navigation, CLI-Flags"]
+        APP["ui/app/<br/>application · backup · cli · keyboard · window"]
         CTX["ui/context.py<br/>AppContext: page, lib, cfg, FilePicker, Snack"]
         VIEWS["ui/views/<br/>library · detail · reader"]
         COMP["ui/components/<br/>books · context_menu · collections · author_rename ·<br/>about · shortcuts · splash · modifiers"]
-        HELP["ui/selection.py · ui/pagination.py · ui/shortcuts.py · ui/theme.py"]
+        HELP["ui/selection.py · ui/pagination.py · ui/shortcuts/ · ui/theme.py"]
     end
 
     subgraph CORE["Core-Schicht · framework-frei"]
-        LIB["core/library.py<br/>Book, Library: Sync, Import, Export, Löschen"]
+        LIB["core/library/<br/>Book, Library: Sync, Import, Export, Löschen"]
         EPUB["core/epub.py<br/>OPF-Metadaten, Cover-Extraktion"]
         READ["core/reader.py<br/>Spine/TOC → Markdown-Cache"]
         CFG["core/config.py<br/>TOML-Pfade, Alt-Daten-Migration"]
-        BAK["core/backup.py<br/>ZIP-Sicherung, Restore"]
+        BAK["core/backup/<br/>models · manifest · archive · restore"]
         AUX["core/authors.py · core/languages.py · core/naming.py ·<br/>core/window.py · core/runtime.py · core/version.py"]
     end
 
     subgraph DB["Datenbank-Schicht"]
-        REPO["db/repository.py<br/>CRUD, FTS5-Suche, Facetten, Sammlungen, Settings"]
+        REPO["db/repository/<br/>Base + Mixins: CRUD, FTS5, Facetten, Sammlungen, Settings"]
         SCHEMA["db/schema.sql<br/>Tabellen, Trigger, Indizes"]
     end
 
@@ -86,18 +86,18 @@ keine Rückrichtung. Datei-I/O für Import, Export und Backup läuft im Worker-T
 ```mermaid
 flowchart LR
     subgraph U["ui"]
-        UAPP["app.py"]
+        UAPP["app/"]
         UVIEW["views/*"]
         UCOMP["components/*"]
-        UBASE["context.py · selection.py · pagination.py · shortcuts.py · theme.py"]
+        UBASE["context.py · selection.py · pagination.py · shortcuts/ · theme.py"]
     end
 
     subgraph C["core"]
-        LIB["library.py"]
+        LIB["library/"]
         EPUB["epub.py"]
         READ["reader.py"]
         CFG["config.py"]
-        BAK["backup.py"]
+        BAK["backup/"]
         AUTH["authors.py"]
         LANG["languages.py"]
         NAM["naming.py"]
@@ -107,7 +107,7 @@ flowchart LR
     end
 
     subgraph D["db"]
-        REPO["repository.py"]
+        REPO["repository/"]
     end
 
     UAPP --> LIB --> REPO
@@ -132,6 +132,23 @@ flowchart LR
     REPO --> LANG
     WIN -. "liest/schreibt settings über Repository" .-> REPO
 ```
+
+### Paketaufteilung ehemals großer Module
+
+Große Module sind als Pakete mit schmalen, fachlich kohäsiven Dateien organisiert.
+Die `__init__.py` erhalten die öffentlichen Symbole und Re-Exports stabil:
+
+- `ui/app/` – `application.py` (Fenster/Theme/AppBar), `cli.py` (Start & `-backup`/`-restore`), `backup.py` (Sicherungsaktionen), `keyboard.py`, `window.py`, `formatting.py`
+- `ui/views/library/` – `view.py` (Fassade), `layout.py`, `selection.py`, `importing.py`, `actions.py`, `common.py`
+- `ui/views/reader/` – `view.py` (Fassade), `layout.py`, `appearance.py`, `zen.py`, `reading.py`, `styles.py`, `constants.py`, `external.py`, `common.py`
+- `ui/views/detail/` – `view.py` (Ablauf), `form.py` (Formularbausteine), `formatting.py`
+- `ui/components/maintenance/` – `flow.py` (Dialogablauf), `categories.py`, `text.py`, `dialogs.py`
+- `ui/components/collections/` – `assign.py`, `manage.py`, `helpers.py`
+- `ui/shortcuts/` – `keys.py` (Normalisierung/Matching), `dialogs.py` (Dialogschutz), `definitions.py` (Keymaps)
+- `core/library/` – `service.py`, `book.py`, `importing.py`, `exporting.py`, `sync.py`, `cache.py`
+- `core/maintenance/` – `models.py`, `fs.py`, `scan.py` (read-only), `actions.py`, `runner.py`
+- `core/backup/` – `models.py`, `manifest.py`, `archive.py`, `restore.py`
+- `db/repository/` – `base.py`, `codec.py`, `service.py` und fachliche Mixins `books.py`, `collections.py`, `search.py`, `settings.py`
 
 ---
 
