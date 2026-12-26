@@ -101,6 +101,12 @@ alles auf deinem eigenen Rechner, ohne Konto und ohne Cloud.
   Umrandung; sobald etwas ausgewählt ist, erscheint unter der immer sichtbaren
   Toolbar die Auswahl-Leiste zum Exportieren, Bearbeiten und Löschen.
 
+## Vergleich mit anderen Lösungen
+
+Eine ausführliche Gegenüberstellung mit Calibre, Calibre-Web, Kavita/Komga,
+Magnitide/Shelfmark und reinen Reader-Apps (inkl. Stärken und Lücken von epuby)
+steht in [`VERGLEICH.md`](VERGLEICH.md).
+
 ## Installation
 
 **Aktuelle Version: v1.0.0** – fertige Builds liegen unter
