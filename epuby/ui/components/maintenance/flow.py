@@ -23,7 +23,12 @@ from epuby.ui.components.maintenance.categories import (
     options_from_selection,
 )
 from epuby.ui.components.maintenance.dialogs import build_extra_confirmation_dialog
-from epuby.ui.components.maintenance.text import format_size, result_lines, scan_details
+from epuby.ui.components.maintenance.preview import (
+    build_preview_controls,
+    clean_content,
+    loading_content,
+)
+from epuby.ui.components.maintenance.report import build_result_content
 from epuby.ui.context import AppContext
 
 log = logging.getLogger(__name__)
@@ -68,7 +73,7 @@ class MaintenanceFlow:
         if self.ctx.busy:
             self.ctx.snack("Es läuft bereits eine Datenoperation – bitte warten.")
             return None
-        loading = _loading_content("Bestand wird geprüft …")
+        loading = loading_content("Bestand wird geprüft …")
         self.dialog = ft.AlertDialog(
             modal=True,
             title=ft.Text("Wartung …"),
@@ -132,105 +137,20 @@ class MaintenanceFlow:
         self._update()
 
     def _show_clean(self, dialog: ft.AlertDialog) -> None:
-        dialog.content = ft.Column(
-            [
-                ft.Text(
-                    "Die Bibliothek ist in Ordnung – keine Dateileichen, "
-                    "fehlenden Cover oder Abweichungen gefunden."
-                )
-            ],
-            spacing=8,
-            tight=True,
-        )
+        dialog.content = clean_content()
         dialog.actions = [ft.TextButton("Schließen", on_click=lambda e: self.page.pop_dialog())]
         self._update()
 
     def _build_preview_controls(
         self, scan: MaintenanceScan
     ) -> tuple[list[ft.Control], dict[str, ft.Checkbox], ft.FilledButton]:
-        controls: list[ft.Control] = []
-        checkboxes: dict[str, ft.Checkbox] = {}
-        run_btn = ft.FilledButton(
-            "Ausführen",
-            icon=ft.Icons.CLEANING_SERVICES,
-            on_click=self.on_run_clicked,
+        return build_preview_controls(
+            scan,
+            self.selection,
+            self.available,
+            on_toggle=self._on_toggle,
+            on_run=self.on_run_clicked,
         )
-
-        def add_row(
-            key: str,
-            title: str,
-            detail: str,
-            *,
-            warning: bool = False,
-        ) -> None:
-            available = key in self.available
-            checkbox = ft.Checkbox(
-                label=title,
-                value=bool(self.selection.get(key)) if available else False,
-                disabled=not available,
-                on_change=lambda e, k=key: self._on_toggle(e, k, checkboxes, run_btn),
-            )
-            checkboxes[key] = checkbox
-            controls.append(checkbox)
-            controls.append(
-                ft.Container(
-                    content=ft.Text(
-                        detail,
-                        size=11,
-                        color=ft.Colors.ERROR if warning else ft.Colors.ON_SURFACE_VARIANT,
-                    ),
-                    padding=ft.Padding(left=32, right=0, top=0, bottom=4),
-                )
-            )
-
-        add_row(
-            "orphan_covers",
-            "Verwaiste Cover entfernen",
-            f"{len(scan.orphan_covers)} Dateien · "
-            f"{format_size(sum(item.size for item in scan.orphan_covers))}",
-        )
-        add_row(
-            "stale_caches",
-            "Veraltete Reader-Caches entfernen",
-            f"{len(scan.stale_reader_caches)} Cache-Ordner · "
-            f"{format_size(sum(item.size for item in scan.stale_reader_caches))}",
-        )
-        add_row(
-            "missing_covers",
-            "Fehlende Cover neu erzeugen",
-            f"{len(scan.missing_covers)} Bücher",
-        )
-        add_row(
-            "sync",
-            "Abgleich zwischen Datenbank und Archiv",
-            _sync_detail(scan),
-        )
-        trash_epubs = sum(1 for item in scan.trash_files if item.path.suffix.lower() == ".epub")
-        add_row(
-            "empty_trash",
-            "Papierkorb endgültig leeren",
-            f"{len(scan.trash_files)} Dateien · "
-            f"{format_size(sum(item.size for item in scan.trash_files))} · "
-            f"davon {trash_epubs} EPUBs",
-            warning=True,
-        )
-        add_row(
-            "trash_invalid",
-            "Defekte EPUBs in den Papierkorb verschieben",
-            f"{len(scan.invalid_epubs)} EPUBs · "
-            f"{format_size(sum(item.size for item in scan.invalid_epubs))}",
-            warning=True,
-        )
-        for _, line in scan_details(scan):
-            controls.append(
-                ft.Text(
-                    line,
-                    size=11,
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                    selectable=True,
-                )
-            )
-        return controls, checkboxes, run_btn
 
     def _on_toggle(
         self,
@@ -291,7 +211,7 @@ class MaintenanceFlow:
             self.running = False
             return
         dialog.data = {"esc": False}
-        dialog.content = _loading_content("Wartung läuft …")
+        dialog.content = loading_content("Wartung läuft …")
         dialog.actions = []
         self._update()
         result: MaintenanceResult
@@ -315,26 +235,7 @@ class MaintenanceFlow:
         if dialog is None:
             return
         dialog.data = {}
-        controls: list[ft.Control] = [ft.Text(line, size=13) for line in result_lines(result)]
-        if result.errors:
-            controls.append(
-                ft.Text(
-                    f"Fehler ({len(result.errors)}):",
-                    size=13,
-                    weight=ft.FontWeight.BOLD,
-                    color=ft.Colors.ERROR,
-                )
-            )
-            for error in result.errors:
-                controls.append(ft.Text(error, size=12, color=ft.Colors.ERROR, selectable=True))
-        dialog.content = ft.Column(
-            controls,
-            spacing=8,
-            tight=True,
-            scroll=ft.ScrollMode.AUTO,
-            height=min(420, 100 + 30 * len(controls)),
-            width=640,
-        )
+        dialog.content = build_result_content(result)
         dialog.actions = [ft.FilledButton("Schließen", on_click=lambda e: self.page.pop_dialog())]
         if result.library_changed and self.on_changed is not None:
             try:
@@ -342,32 +243,6 @@ class MaintenanceFlow:
             except Exception:
                 log.exception("Bibliotheksansicht nach Wartung konnte nicht aktualisiert werden")
         self._update()
-
-
-def _loading_content(label: str) -> ft.Column:
-    return ft.Column(
-        [
-            ft.Row(
-                [
-                    ft.ProgressRing(width=18, height=18),
-                    ft.Text(label),
-                ],
-                spacing=12,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            )
-        ],
-        spacing=8,
-        tight=True,
-    )
-
-
-def _sync_detail(scan: MaintenanceScan) -> str:
-    parts: list[str] = []
-    if scan.missing_archive:
-        parts.append(f"{len(scan.missing_archive)} fehlende Archivdateien")
-    if scan.unindexed_epubs:
-        parts.append(f"{len(scan.unindexed_epubs)} unindizierte EPUBs")
-    return " · ".join(parts) if parts else "Keine Abweichungen"
 
 
 def open_maintenance_dialog(
