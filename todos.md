@@ -3,6 +3,8 @@
 Reihenfolge-Logik: Fundament → Quick Wins & UX → Workflows → Reader → Alltag & Release → Ausbau nach v0.2.0 → Zurückgestellt.
 Aufwand: **S** = klein · **M** = mittel · **L** = groß. `(orig #n)` = Nummer aus der ursprünglichen Liste.
 
+**Stand 26.12.2026:** Alle Punkte in dieser Liste sind abgeschlossen (Release v1.0.0). Ausbau- und Folgepunkte stehen in [`todo_v2.md`](todo_v2.md).
+
 ## Phase A – Fundament (blockiert alles Weitere)
 
 - [x] **1 · Python-Umgebung** (S) – ✅ 12.12.2026: `pyproject.toml` (setuptools, editable installiert) mit gepinnten Dependencies `flet[all]==1.1.4`, `markdownify==1.2.4`, `beautifulsoup4==4.15.0`; Entry-Point `epuby` (App, via `epuby/__main__.py`). Tests laufen (15/15). *(orig #1)*
@@ -86,7 +88,7 @@ Nach Phase H folgen **31 → 32**; der zurückgestellte Punkt 25 (Wartung) ist a
 
 ## Quer laufend (kein eigener Rang)
 
-- [ ] **Unit-Tests für zentrale Komponenten** – 383 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter/Seitenblättern, Konfig, Backup/Restore, Runtime/LD_LIBRARY_PATH, Sprach-Mapping, About-Dialog, Tastenkürzel, Fenstergröße, Autor:innen-Logik/-Umbenennung, Wartung/Scan, Ablage-Helfer, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature Tests mitliefern. *(orig #6)*
+- [x] **Unit-Tests für zentrale Komponenten** – ✅ 26.12.2026: 383 Tests existieren (Repository, Library, EPUB, Reader/Frontmatter/Seitenblättern, Konfig, Backup/Restore, Runtime/LD_LIBRARY_PATH, Sprach-Mapping, About-Dialog, Tastenkürzel, Fenstergröße, Autor:innen-Logik/-Umbenennung, Wartung/Scan, Ablage-Helfer, UI-Auswahl/Export/Dialoge/Import/Facetten/Lesedesign/Zen). Zu jedem neuen Core-Feature werden Tests mitgeliefert. *(orig #6)*
 - [x] **prototype.py-Shim entfernen** (S) – ✅ 12.12.2026: `prototype.py` gelöscht; Smoke-Test prüft nur noch `epuby.py` und den Entry-Point; Verweise in README/KONZEPT/pyproject bereinigt.
 
 ## Entscheidung / optional
